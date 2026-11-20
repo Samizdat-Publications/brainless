@@ -1,5 +1,5 @@
 // BRAINLESS entry. `?harness=<scenario>` runs the QA harness; otherwise the
-// M0 placeholder. No three.js on this path.
+// look build (render/look.ts). three.js loads only on the look path.
 
 import { parseHarnessParams } from './core/harness/params';
 
@@ -20,7 +20,7 @@ async function boot(): Promise<void> {
     return;
   }
   if (!params) {
-    show('BRAINLESS: M0');
+    await bootLook();
     return;
   }
   const p = params;
@@ -35,6 +35,22 @@ async function boot(): Promise<void> {
       show(lines.join('\n'));
     },
   });
+}
+
+async function bootLook(): Promise<void> {
+  const canvas = document.getElementById('c') as HTMLCanvasElement | null;
+  if (!canvas) { show('BRAINLESS'); return; }
+  show('growing a slime mold');
+  try {
+    const { startLook } = await import('./render/look');
+    await startLook(canvas, app);
+  } catch (e) {
+    const msg = e instanceof Error ? `${e.message}
+${e.stack ?? ''}` : String(e);
+    show(`BRAINLESS could not start: ${msg}`);
+    console.error(e);
+    window.__LOOK__ = { ready: false, error: msg } as unknown as typeof window.__LOOK__;
+  }
 }
 
 void boot();

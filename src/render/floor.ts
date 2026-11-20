@@ -1,0 +1,204 @@
+// The dish floor: agar plus the living gel, in ONE material (no transparency sorting, and the
+// light-box backlight passes through agar and gel in the same shader). TECH 5.1.
+//
+// Inputs (gel texture from render/gelfield.ts, full mips): R coverage, G optical height,
+// B front-ness, A slime residue.
+//
+// Look recipe (ART_BIBLE "The gel"):
+// - Height = optical height plus a thin "fan sheet" in the front zone, pulsed by the shuttle
+//   streaming wave; normals from bicubic central differences at the pixel's own mip level.
+// - Beer-Lambert: blue is absorbed fastest, then green, so thin gel reads pale lemon and lets
+//   the agar show through, thick tubes read deep yellow-orange and opaque.
+// - Wet gloss: low roughness plus a clearcoat on gel, roughness raised by normal variance
+//   (fwidth) so thin tubes do not sparkle.
+// - Light box: backlight times agar transmission times gel transmittance, as emission
+//   (stained glass), eased by uLightBox.
+// - Slime residue: a faint glossy tan film where the mold has been and left.
+import * as THREE from 'three/webgpu';
+import {
+  texture, textureBicubicLevel, uniform, positionWorld, vec2, vec3, vec4, float, exp, mix, smoothstep, clamp,
+  max, min, dot, dFdx, dFdy, sin, length, log2, fwidth, normalize, transformNormalToView, mx_noise_float, mx_worley_noise_vec2, sqrt,
+} from 'three/tsl';
+
+export type UF = THREE.UniformNode<'float', number>;
+export type UV2 = THREE.UniformNode<'vec2', THREE.Vector2>;
+type V2 = THREE.Node<'vec2'>;
+
+export const AGAR_TOP = 0.042; // world units (1 unit = field width, about 96 mm)
+export const DISH_R = 0.47;
+
+/** Linear-space colors from the ART_BIBLE palette. */
+const lin = (hex: number) => new THREE.Color(hex).convertSRGBToLinear();
+
+export interface FloorUniforms {
+  lightBox: UF;
+  height: UF;
+  absorb: UF;
+  oscPhase: UF;
+  oscCenter: UV2;
+  oscAmp: UF;
+  sheet: UF;
+  backlight: UF;
+  time: UF;
+  /** 1 = plain bilinear at level 0 (the flicker metric's ceiling); 0 = the real filtering. */
+  aaOff: UF;
+  /** Specular anti-aliasing strength (normal variance to roughness). */
+  specAA: UF;
+  /** Mip bias in levels: prefilters the gel a little more than the pixel footprint (anti-shimmer). */
+  lodBias: UF;
+  /** Normal stencil width in footprints (wider = smoother relief, less shimmer). */
+  nStencil: UF;
+}
+
+export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THREE.Mesh; uniforms: FloorUniforms; material: THREE.MeshPhysicalNodeMaterial } {
+  const U: FloorUniforms = {
+    lightBox: uniform(0),
+    height: uniform(0.003),
+    absorb: uniform(2.6),
+    oscPhase: uniform(0),
+    oscCenter: uniform(new THREE.Vector2(0.5, 0.5)),
+    oscAmp: uniform(0.05),
+    sheet: uniform(1.0),
+    backlight: uniform(0.95),
+    time: uniform(0),
+    aaOff: uniform(0),
+    specAA: uniform(0.0),
+    nStencil: uniform(1.0),
+    lodBias: uniform(0.0),
+  };
+  const N = float(fieldSize);
+  const texel = float(1 / fieldSize);
+
+  // Albedos are pre-saturated so that after AgX the displayed gel matches the bible (#F6E27A thin, #E8A317 thick).
+  const thin = vec3(...lin(0xf6dc4a).toArray());
+  const thick = vec3(...lin(0xecad1c).toArray());
+  // Clear agar on a dark light box reads dark teal-gray (the surface below shows through), so the gel pops (style frame SF2).
+  const agarCol = vec3(...lin(0x4f6168).toArray());
+  const agarLit = vec3(...lin(0xe9f1f2).toArray());
+  const slimeTint = vec3(...lin(0xd9cfa0).toArray());
+
+  const mat = new THREE.MeshPhysicalNodeMaterial();
+  mat.metalness = 0;
+
+  // Field uv from world position (field u = x + 0.5, v = z + 0.5).
+  const fuv = vec2(positionWorld.x.add(0.5), positionWorld.z.add(0.5));
+  // The pixel's footprint in texels picks the mip; normals and coverage use the same level.
+  const fp = max(fwidth(fuv.x), fwidth(fuv.y)).mul(N);
+  const lod = max(float(0), log2(max(fp, float(1e-4))).add(U.lodBias)).mul(float(1).sub(U.aaOff));
+
+  // aaOff (flicker-metric ceiling): plain bilinear at level 0 instead of mip-matched bicubic.
+  const sampleAt = (p: V2) => mix(textureBicubicLevel(texture(gelTex, p), lod), texture(gelTex, p).level(float(0)), U.aaOff);
+
+  // The advancing front (M1 follow-up: one broad fan, not radial pseudopods). Like the real
+  // plasmodium, the leading margin is a solid sheet that perforates behind into a lace of
+  // holes, the holes growing with age until only veins are left:
+  // - extent: front-ness averaged over about 22 texels joins neighbouring pseudopods into one
+  //   fan; its margin is scalloped by low-frequency noise;
+  // - holes: agar windows around Worley feature points whose radius grows as the cells age
+  //   (fine front-ness falls), static in dish space so nothing boils, faded to their mean
+  //   coverage when a mesh cell gets smaller than a few pixels.
+  const frontLayers = (p: V2) => {
+    const fA = texture(gelTex, p).level(max(lod, float(4.5))).b;
+    const fN = texture(gelTex, p).level(max(lod, float(1.5))).b;
+    const lobes = mx_noise_float(vec3(p.mul(30.0), 0.0)).mul(0.35).add(mx_noise_float(vec3(p.mul(95.0), 2.0)).mul(0.15));
+    const extent = smoothstep(0.1, 0.3, fA.mul(float(1).add(lobes))).mul(U.sheet);
+    const jit = mx_noise_float(vec3(p.mul(60.0), 4.0)).mul(0.08);
+    const w = mx_worley_noise_vec2(p.mul(170.0).add(jit));
+    const age = float(1).sub(smoothstep(0.15, 0.8, fN));
+    const holeR = mix(float(-0.05), float(0.5), age).add(lobes.mul(0.15));
+    const fwE = max(fwidth(w.x), float(1e-4));
+    // Edges at least about 3 pixels wide: the film's relief makes highlights there, and a sharper
+    // edge shimmers under camera motion (flicker metric).
+    const ew = fwE.mul(1.6).add(0.07);
+    const holeRaw = float(1).sub(smoothstep(holeR.sub(ew), holeR.add(ew), w.x));
+    const meshFade = smoothstep(float(4.0), float(1.5), fp);
+    const hole = mix(age.mul(0.45), holeRaw, meshFade);
+    const film = extent.mul(float(1).sub(hole));
+    const rim = extent.mul(float(1).sub(age));
+    return { extent, film, rim };
+  };
+
+  const heightAt = (p: V2) => {
+    const s = sampleAt(p);
+    const f = frontLayers(p);
+    // Shuttle streaming: a traveling wave modulates tube height by about 5%.
+    const d = length(p.sub(U.oscCenter));
+    const pulse = float(1).add(sin(U.oscPhase.sub(d.mul(60.0))).mul(U.oscAmp));
+    const film = f.film.mul(0.1).add(f.rim.mul(0.05));
+    return max(s.g.mul(pulse), film).mul(U.height);
+  };
+
+  const shade = () => {
+    const s = sampleAt(fuv);
+    const cov = s.r;
+    const slime = s.a;
+    const f = frontLayers(fuv);
+
+    // Normal from central differences at a footprint-matched offset.
+    const e = max(texel, fp.mul(texel)).mul(U.nStencil);
+    const hx0 = heightAt(fuv.sub(vec2(e, 0)));
+    const hx1 = heightAt(fuv.add(vec2(e, 0)));
+    const hz0 = heightAt(fuv.sub(vec2(0, e)));
+    const hz1 = heightAt(fuv.add(vec2(0, e)));
+    const dx = hx1.sub(hx0).div(e.mul(2));
+    const dz = hz1.sub(hz0).div(e.mul(2));
+    // Agar micro-relief: very low amplitude, so the lamp highlight on bare agar is not a mirror.
+    const an = mx_noise_float(vec3(fuv.mul(140.0), 1.7)).mul(0.012);
+    const an2 = mx_noise_float(vec3(fuv.mul(140.0), 5.3)).mul(0.012);
+    const nW = normalize(vec3(dx.negate().add(an), 1.0, dz.negate().add(an2)));
+
+    // Optical depth: tube height plus the thin sheet, scaled by absorption.
+    const tubeH = s.g.mul(cov);
+    const film = f.film.mul(0.1).add(f.rim.mul(0.06));
+    const od = max(tubeH, film).mul(U.absorb);
+    const sigma = vec3(0.02, 0.14, 1.3);
+    const T = exp(sigma.mul(od).negate());
+    const gelAmt = clamp(max(cov, f.film), 0.0, 1.0);
+    // Physarum is strongly pigmented: even a thin film reads clearly yellow.
+    const opacity = float(1).sub(exp(od.mul(-4.0)));
+    const body = mix(thin, thick, smoothstep(0.15, 0.85, s.g));
+
+    // Albedo: agar seen through the gel (tinted by T), blended toward the gel body by opacity.
+    const agar = mix(agarCol, agarCol.mul(vec3(0.97, 0.985, 1.0)), mx_noise_float(vec3(fuv.mul(9.0), 3.1)).mul(0.5).add(0.5));
+    const agarSlimed = mix(agar, agar.mul(slimeTint), clamp(slime.mul(0.6), 0.0, 0.6));
+    const through = agarSlimed.mul(T);
+    const albedo = mix(through, body, opacity);
+
+    // Roughness: wet gel is glossy; bare agar a little less; raised by normal variance.
+    // Specular anti-aliasing (Tokuyoshi and Kaplanyan), OFF by default (specAA 0): measured in
+    // M2, per-quad derivatives of the normal flicker themselves and tripled pan shimmer.
+    const dnx = dFdx(nW); const dny = dFdy(nW);
+    const kVar = min(dot(dnx, dnx).add(dot(dny, dny)).mul(U.specAA), float(0.25));
+    const filt = (r: THREE.Node<'float'>) => sqrt(sqrt(r.mul(r).mul(r).mul(r).add(kVar)));
+    const baseR = mix(float(0.42), float(0.16), gelAmt);
+    const rough = clamp(filt(baseR), 0.08, 0.95);
+    const ccRough = clamp(filt(float(0.06)), 0.04, 0.95);
+
+    // Light box: backlight through agar, then through the gel. Thick tubes go deep orange.
+    // Backlit path length is longer (light crosses the whole gel), so absorption is stronger.
+    const Tb = exp(sigma.mul(od).mul(2.6).negate());
+    const back = agarLit.mul(Tb.mul(gelAmt).add(float(1).sub(gelAmt))).mul(U.backlight).mul(U.lightBox);
+    // A soft inner glow in thick gel even under the lamp (subsurface stand-in).
+    const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox));
+
+    return { albedo, nW, rough, ccRough, gelAmt, slime, emissive: back.add(glow) };
+  };
+
+  const r = shade();
+  mat.colorNode = vec4(r.albedo.mul(float(1).sub(U.lightBox.mul(0.85))), 1.0);
+  mat.normalNode = transformNormalToView(r.nW);
+  mat.roughnessNode = r.rough;
+  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35)), 0.0, 1.0);
+  mat.clearcoatRoughnessNode = r.ccRough;
+  mat.emissiveNode = r.emissive;
+  mat.specularIntensityNode = float(1);
+
+  const geo = new THREE.CircleGeometry(DISH_R, 256);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = AGAR_TOP;
+  // No shadow-map lookups on the agar: the shadow filter shimmered under camera motion (flicker
+  // metric, M2). Food and props carry soft contact-shadow decals instead.
+  mesh.receiveShadow = false;
+  return { mesh, uniforms: U, material: mat };
+}

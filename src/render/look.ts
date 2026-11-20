@@ -1,0 +1,240 @@
+// The M2 look build: a living dish on the bench with Macro, Light box and Bench views.
+// index.html?size=2048&cap=1000000&seed=1&preset=growth&warm=0&view=macro&lb=0
+// Keys: 1 Bench, 2 Macro, L light box, space pause, wheel zoom, drag pan.
+// Playwright drives it through window.__LOOK__ (tools/qa/shots.mjs).
+import * as THREE from 'three/webgpu';
+import { createGpu } from '../core/gpu/device.ts';
+import { TimestampProfiler } from '../core/gpu/timestamps.ts';
+import { PhysarumSim } from '../sim/physarum/sim.ts';
+import { PARAM_INDEX, type ParamKey } from '../sim/physarum/params.ts';
+import { GelField } from './gelfield.ts';
+import { World, type ViewName } from './world.ts';
+import { PRESETS, type Preset } from './presets.ts';
+import { panTest, zoomTest, staticTest, type FlickerHooks } from './flicker.ts';
+
+export interface LookApi {
+  ready: boolean;
+  error?: string;
+  sim: PhysarumSim;
+  gel: GelField;
+  world: World;
+  paused: boolean;
+  spf: number;
+  /** Runs n sim steps in watchdog-safe chunks (no rendering), then resets the gel history. */
+  runSteps(n: number): Promise<void>;
+  /** Renders n frames of `dt` real seconds each (sim stepping only if not paused), awaiting the GPU. */
+  frames(n: number, dt?: number): Promise<void>;
+  setView(v: ViewName, snap?: boolean): void;
+  setLightBox(on: boolean, snap?: boolean): void;
+  setZoom(z: number, panX?: number, panY?: number, snap?: boolean): void;
+  setGrain(on: boolean): void;
+  /** GPU timing summary over n frames (whole-frame span and per pass), sim running at spf. */
+  perf(n: number): Promise<Record<string, number>>;
+  errors(): string[];
+  /** Flicker metric (render/flicker.ts): pan, zoom and static tests in flicker mode. */
+  flicker(opts?: { zoom?: number; px?: number; py?: number; frames?: number; emaTau?: number }): Promise<unknown>;
+}
+
+declare global { interface Window { __LOOK__?: LookApi } }
+
+function wrapTexture(tex: GPUTexture, mips: number): THREE.ExternalTexture {
+  const ext = new THREE.ExternalTexture(tex);
+  ext.type = THREE.HalfFloatType;
+  ext.format = THREE.RGBAFormat;
+  ext.minFilter = mips > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  ext.magFilter = THREE.LinearFilter;
+  ext.generateMipmaps = false;
+  ext.colorSpace = THREE.NoColorSpace;
+  (ext as unknown as { image: unknown }).image = { width: tex.width, height: tex.height };
+  ext.needsUpdate = true;
+  return ext;
+}
+
+export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement | null): Promise<LookApi> {
+  const q = new URLSearchParams(location.search);
+  const num = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d);
+  const gpu = await createGpu();
+  const device = gpu.device;
+  const size = num('size', 2048);
+  const presetName = (q.get('preset') ?? 'growth') as keyof typeof PRESETS;
+  const preset: Preset = PRESETS[presetName] ?? PRESETS.growth;
+  const sim = new PhysarumSim(device, { size, capacity: num('cap', preset.capacity ?? 1_000_000), seed: num('seed', 1), humidity: preset.humidity ?? 0.85 });
+  for (const [k, v] of Object.entries(preset.params ?? {})) sim.params[0]![k as ParamKey] = v;
+  for (const [k, v] of q.entries()) if (k.startsWith('p.') && k.slice(2) in PARAM_INDEX) sim.params[0]![k.slice(2) as ParamKey] = Number(v);
+  sim.writeParams();
+  sim.seedInoculum(preset.inoculum.map((i) => ({ ...i, agents: Math.round(i.agents * (size / 1024) ** 2) })));
+  for (const f of preset.food) sim.addFood(f.x, f.y, f.r, f.P, f.C);
+  for (const p of preset.paint ?? []) sim.paint(p);
+
+  const gel = new GelField(device, sim.thickness);
+  // Tuning overrides: g.<gel field param>=v, f.<floor uniform>=v, x.<post uniform>=v.
+  for (const [k, v] of q.entries()) if (k.startsWith('g.') && k.slice(2) in gel.params) (gel.params as unknown as Record<string, number>)[k.slice(2)] = Number(v);
+  const w = num('w', Math.round(canvas.clientWidth * devicePixelRatio) || 1920);
+  const h = num('h', Math.round(canvas.clientHeight * devicePixelRatio) || 1080);
+  canvas.width = w; canvas.height = h;
+  const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size });
+  await world.init();
+  await world.bench.ready.catch((e: unknown) => console.warn('bench props failed to load', e));
+  for (const [k, v] of q.entries()) {
+    const fu = world.floor.uniforms as unknown as Record<string, { value: unknown }>;
+    const pu = world.post.uniforms as unknown as Record<string, { value: unknown }>;
+    if (k.startsWith('f.') && fu[k.slice(2)]) fu[k.slice(2)]!.value = Number(v);
+    if (k.startsWith('x.') && pu[k.slice(2)]) pu[k.slice(2)]!.value = Number(v);
+  }
+
+  const fieldFood = () => sim.food.map((f) => ({ id: f.id, kind: 'oat' as const, ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: f.r / size, remaining: (f.P + f.C) / Math.max(1e-6, f.P0 + f.C0) }));
+  const syncCpu = () => {
+    world.food.sync(fieldFood());
+    const c = sim.tracker.colonies[0];
+    if (c) {
+      const lw = size / 8;
+      world.floor.uniforms.oscCenter.value.set((c.cx + 0.5) / lw, (c.cy + 0.5) / lw);
+      world.floor.uniforms.oscPhase.value = c.oscPhase;
+    }
+  };
+
+  const api: LookApi = {
+    ready: false, sim, gel, world, paused: q.get('pause') === '1', spf: num('spf', preset.spf ?? 4),
+    async runSteps(n) {
+      for (let done = 0; done < n;) {
+        const k = Math.min(100, n - done);
+        const enc = device.createCommandEncoder();
+        sim.encodeSteps(enc, k);
+        device.queue.submit([enc.finish()]);
+        await device.queue.onSubmittedWorkDone();
+        await sim.update({ labelEverySteps: 300 });
+        done += k;
+        if (statusEl && done % 500 === 0) statusEl.textContent = `growing: step ${sim.stepIndex}`;
+      }
+      gel.resetHistory();
+      syncCpu();
+    },
+    async frames(n, dt = 1 / 60) {
+      for (let i = 0; i < n; i++) {
+        frame(dt);
+        await device.queue.onSubmittedWorkDone();
+      }
+    },
+    setView(v, snap = false) { world.setView(v); if (snap) world.snapCamera(); },
+    setLightBox(on, snap = false) { world.setLightBox(on); if (snap) world.snapCamera(); },
+    setZoom(z, px, py, snap = false) { world.zoom = z; if (px !== undefined) world.pan.set(px, py ?? 0); if (snap) world.snapCamera(); },
+    setGrain(on) { world.post.uniforms.grain.value = on ? 0.025 : 0; },
+    async perf(n) {
+      const prof = new TimestampProfiler(device);
+      const spans: number[] = []; const passes: Record<string, number[]> = {};
+      prof.onSample((s) => { if (s.spanMs > 0) spans.push(s.spanMs); for (const [k, v] of Object.entries(s.ms)) (passes[k] ??= []).push(v); });
+      for (let i = 0; i < n; i++) {
+        prof.beginFrame();
+        frame(1 / 60, prof);
+        const enc2 = device.createCommandEncoder();
+        const marker = enc2.beginComputePass({ timestampWrites: prof.writes('frameEnd') });
+        marker.end();
+        const after = prof.resolve(enc2);
+        device.queue.submit([enc2.finish()]);
+        after?.();
+        await device.queue.onSubmittedWorkDone();
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))]! : 0; };
+      const out: Record<string, number> = { frames: n, spanP50: pct(spans, 0.5), spanP95: pct(spans, 0.95), spanP99: pct(spans, 0.99) };
+      for (const [k, v] of Object.entries(passes)) out[`${k}P50`] = pct(v, 0.5);
+      return out;
+    },
+    errors: () => gpu.errors.slice(),
+    async flicker(o = {}) {
+      const hooks: FlickerHooks = {
+        world, canvas,
+        render(stepSim) {
+          const wasPaused = api.paused;
+          api.paused = !stepSim;
+          frame(1 / 60);
+          api.paused = wasPaused;
+        },
+        idle: () => device.queue.onSubmittedWorkDone(),
+        reset: () => gel.resetHistory(),
+      };
+      world.setView('macro');
+      world.setLightBox(false);
+      world.setFlickerMode(true);
+      world.zoom = o.zoom ?? 3; world.pan.set(o.px ?? 0, o.py ?? 0);
+      world.snapCamera();
+      const n = o.frames ?? 16;
+      for (let i = 0; i < 8; i++) { hooks.render(false); await hooks.idle(); }
+      const pan = await panTest(hooks, n, 1);
+      const zoom = await zoomTest(hooks, n, 1.25);
+      // Frozen first: running tests leave colony updates in flight that move the pulse phase.
+      const frozen = await staticTest(hooks, n, false);
+      const staticOurs = await staticTest(hooks, n);
+      // Static ceiling: the same with the temporal EMA off (raw field changes every frame).
+      const tau = gel.params.tau;
+      gel.params.tau = 1e-4;
+      const staticNoEma = await staticTest(hooks, n);
+      gel.params.tau = o.emaTau ?? tau;
+      world.setFlickerMode(false);
+      return { size: [canvas.width, canvas.height], zoom: world.zoom, pan, zoom_: zoom, static: { ours: staticOurs, noEma: staticNoEma, frozen } };
+    },
+  };
+
+  let frameNo = 0;
+  function frame(dt: number, prof?: TimestampProfiler): void {
+    const enc = device.createCommandEncoder();
+    if (!api.paused) sim.encodeSteps(enc, api.spf, prof);
+    sim.encodeExport(enc, prof);
+    gel.encode(enc, dt, prof?.writes('gel'));
+    device.queue.submit([enc.finish()]);
+    if (!api.paused && frameNo % 10 === 0) void sim.update().then(syncCpu);
+    world.floor.uniforms.time.value += dt;
+    if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
+    world.update(dt);
+    world.render();
+    frameNo++;
+  }
+
+  // Interaction (live mode).
+  let dragging = false; let lx = 0; let ly = 0;
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === '1') world.setView('bench');
+    else if (e.key === '2') world.setView('macro');
+    else if (e.key === 'l' || e.key === 'L') world.setLightBox(world.lightBoxTarget < 0.5);
+    else if (e.key === ' ') api.paused = !api.paused;
+  });
+  canvas.addEventListener('wheel', (e) => { world.zoom = Math.min(12, Math.max(1, world.zoom * Math.exp(-e.deltaY * 0.0015))); e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
+  window.addEventListener('pointerup', () => { dragging = false; });
+  window.addEventListener('pointermove', (e: PointerEvent) => {
+    if (!dragging || world.view !== 'macro') return;
+    const k = 1.1 / (world.zoom * canvas.clientHeight);
+    world.pan.x = Math.max(-0.45, Math.min(0.45, world.pan.x - (e.clientX - lx) * k));
+    world.pan.y = Math.max(-0.45, Math.min(0.45, world.pan.y - (e.clientY - ly) * k));
+    lx = e.clientX; ly = e.clientY;
+  });
+  window.addEventListener('resize', () => {
+    if (q.has('w')) return;
+    const nw = Math.round(canvas.clientWidth * devicePixelRatio); const nh = Math.round(canvas.clientHeight * devicePixelRatio);
+    canvas.width = nw; canvas.height = nh; world.resize(nw, nh);
+  });
+
+  world.setView((q.get('view') as ViewName) ?? 'macro');
+  world.setLightBox(q.get('lb') === '1');
+  world.zoom = num('zoom', 1);
+  world.pan.set(num('px', 0), num('py', 0));
+  world.snapCamera();
+  const warm = num('warm', preset.warm ?? 0);
+  if (warm > 0) await api.runSteps(warm);
+  syncCpu();
+  window.__LOOK__ = api;
+  api.ready = true;
+  if (statusEl) statusEl.textContent = '';
+
+  if (q.get('live') !== '0') {
+    let last = performance.now();
+    const loop = () => {
+      const now = performance.now();
+      frame(Math.min(0.1, (now - last) / 1000));
+      last = now;
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+  return api;
+}
