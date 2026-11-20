@@ -22,7 +22,7 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | Date | Milestone | Problem | Brief summary | Outcome |
 |---|---|---|---|---|
 | 2026-11-20 | M2 | S2 critic stuck at 3.75: the fan read as gold foam (isotropic perforated sheet), after two Opus passes (render-side film and lace; sim front pressure and crowding death) | Recipe for a fan of radiating veins converging into trunks within GPU, flicker and detector constraints | Prototyped flow accumulation over colonized arrival times into the guidance channel plus agent coupling; D1, D9, D11 5 of 5 in its scratch copy. Patch and images in `docs/evidence/m2/`; ported by an Opus builder |
-| 2026-11-20 | M5 | D6 habituation and transfer by fusion passes 2 to 3 of 5 after two Opus attempts (crossing time set by the first agent across is noisy; harder slowing strands the front) | Fix within the papers' protocol, prototyped in a scratch copy | pending |
+| 2026-11-20 | M5 | D6 habituation and transfer by fusion passes 2 to 3 of 5 after two Opus attempts (crossing time set by the first agent across is noisy; harder slowing strands the front) | Fix within the papers' protocol, prototyped in a scratch copy | Agents on repellent act one step in dil (stochastic clock) instead of moving 1/dil as fast, which curled paths and stranded the front; scenario repelSlow 4 and fuseBias 1 (Vogel and Dussutour 2016). D6 15 of 15 in its copy. Patch in docs/evidence/m5 |
 
 ## Log
 

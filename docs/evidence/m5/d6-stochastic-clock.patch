@@ -1,0 +1,105 @@
+diff --git a/qa/scenarios/d6-habituation.json b/qa/scenarios/d6-habituation.json
+index c940a88..acd39e6 100644
+--- a/qa/scenarios/d6-habituation.json
++++ b/qa/scenarios/d6-habituation.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "d6-habituation",
+   "kind": "physarum",
+-  "description": "D6 Habituation and transfer by fusion (Boisseau, Vogel and Dussutour 2016; Vogel and Dussutour 2016): 4 lanes (2 x 2), each a 90 mm dish split by a wall with one agar bridge 13 mm long and 15 mm wide, the inoculum on one side and an oat (2:1) just past the bridge. Every 6000 steps (200 sim minutes) is a day: each lane is reset (resetLane: the mold goes back to the start, the food is refilled, its habituation h carried over after 20 rest hours). Lanes 0 and 3 (trained) cross a quinine bridge every day; lane 1 (fused) trains the same way, and on day 3 starts as a trained piece and a naive piece (h 1) that fuse before they reach the bridge; lane 2 (naive) crosses a plain bridge on days 1 and 2 and meets the quinine bridge on day 3. The crossing delay is first contact with the bridge to first bite. Pass: every trained lane's delay falls each day over 3 days, and the fused lane's day 3 delay is within 20% of the trained lanes'. Sensing aversion is off (wRepel 0): the bridge acts by slowing the mold on it (repelSlow), so the delay grades with h. Metabolism is low and exploration long, as in D4, so an unfed plasmodium keeps advancing, and chemotaxis is raised (wChemo 10) so the oat draws it to the bridge.",
++  "description": "D6 Habituation and transfer by fusion (Boisseau, Vogel and Dussutour 2016; Vogel and Dussutour 2016): 4 lanes (2 x 2), each a 90 mm dish split by a wall with one agar bridge 13 mm long and 15 mm wide, the inoculum on one side and an oat (2:1) just past the bridge. Every 6000 steps (200 sim minutes) is a day: each lane is reset (resetLane: the mold goes back to the start, the food is refilled, its habituation h carried over after 20 rest hours). Lanes 0 and 3 (trained) cross a quinine bridge every day; lane 1 (fused) trains the same way, and on day 3 starts as a trained piece and a naive piece (h 1) that fuse before they reach the bridge; lane 2 (naive) crosses a plain bridge on days 1 and 2 and meets the quinine bridge on day 3. The crossing delay is first contact with the bridge to first bite. Pass: every trained lane's delay falls each day over 3 days, and the fused lane's day 3 delay is within 20% of the trained lanes'. Sensing aversion is off (wRepel 0): the bridge acts by slowing the mold's clock on it (repelSlow 4: an agent on quinine acts on one step in 1 + 4 x repel x h), so the delay grades with h. The fused mold takes the trained parent's h (fuseBias 1: in Vogel and Dussutour 2016 a merged entity with a habituated share above 0.4 responded like a fully habituated one). Metabolism is low and exploration long, as in D4, so an unfed plasmodium keeps advancing, and chemotaxis is raised (wChemo 10) so the oat draws it to the bridge.",
+   "ticks": 18000,
+   "seeds": [
+     1,
+@@ -25,7 +25,9 @@
+       "metabolicPerHour": 0.1,
+       "exploreHours": 200,
+       "wRepel": 0,
+-      "wChemo": 10
++      "wChemo": 10,
++      "repelSlow": 4,
++      "fuseBias": 1
+     },
+     "laneTemplate": {
+       "inoculum": {
+diff --git a/src/sim/physarum/kernels.ts b/src/sim/physarum/kernels.ts
+index ce387b5..f2635ed 100644
+--- a/src/sim/physarum/kernels.ts
++++ b/src/sim/physarum/kernels.ts
+@@ -166,10 +166,21 @@ fn agentStep(i: u32, step: u32) -> u32 {
+   // Front-ness: 1 on freshly colonized agar, 0 once a cell is older than frontAge steps.
+   // The front senses at a shorter offset (finer mesh) and is where division happens.
+   let col0 = F[L.oColonized + here];
+-  // On repellent agar the mold's clock runs slow (habituation-scaled time dilation, repelSlow): it moves, pushes and
+-  // divides slower, and its fresh margin stays front for longer, so a bitter bridge delays the crossing in proportion
+-  // to 1 + repelSlow * repel * h instead of stranding the front.
++  // On repellent agar the mold's clock runs slow (habituation-scaled time dilation, repelSlow): an agent there acts
++  // on one step in dil = 1 + repelSlow * repel * h (a stochastic clock) and holds its place on the others, still
++  // counted, depositing and exposed. Its path, growth and death are the plain ones in slowed time, and its fresh
++  // margin stays front dil times longer, so the front crosses a bitter bridge as on plain agar, dil times slower.
+   let dil = 1.0 + P(lane, P_repelSlow) * aver;
++  if (dil > 1.0 && rnd() * dil >= 1.0) {
++    atomicAdd(&U[L.oCount + here], 1u);
++    atomicAdd(&U[L.oDep + here], u32(P(lane, P_deposit) * FX));
++    if (P(lane, P_measureSpeed) > 0.5) { atomicAdd(&S[S_LANE_STEPS + (lane & 127u)], 1u); }
++    if (repHere >= max(P(lane, P_habContactMin), 1e-6)) {
++      atomicAdd(&S[S_REPEL_SLOT + eff], 1u);
++      atomicMin(&S[S_LANE_CONTACT + (lane & 127u)], step + 1u);
++    }
++    return eff + 1u;
++  }
+   let age = select(0.0, f32(step + 1u) - col0, col0 > 0.0) / dil;
+   let front = 1.0 - clamp(age / max(P(lane, P_frontAge), 1.0), 0.0, 1.0);
+   let SO = P(lane, P_SO) * mix(1.0, P(lane, P_frontSO), front);
+@@ -197,8 +208,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
+   // stable, porous-medium-like front) instead of running out along its own trail as fingers. An agent
+   // whose own density is below frontPushDens has run ahead of the sheet onto empty agar and is not
+   // pushed further. Behind the front the plain Jones rules (and crowding death) turn the sheet into a mesh.
+-  let push = P(lane, P_frontPush) * front * clamp(F[L.oDensity + here] / max(P(lane, P_frontPushDens), 1e-3), 0.0, 1.0)
+-           / dil;
++  let push = P(lane, P_frontPush) * front * clamp(F[L.oDensity + here] / max(P(lane, P_frontPushDens), 1e-3), 0.0, 1.0);
+   if (cstate == 0u && push > 0.0) {
+     let R = P(lane, P_frontPushR);
+     var g = vec2f(0.0);
+@@ -226,7 +236,6 @@ fn agentStep(i: u32, step: u32) -> u32 {
+   // Dry pulse (D7) and the colony's anticipatory slowdown (CPU, per slot after the food preferences; 0 = none).
+   spd = spd * max(0.1, 1.0 - P(lane, P_drySpeed) * max(0.0, P(lane, P_humidityRef) - hum));
+   spd = spd * (1.0 - clamp(colony[L.oFoodBal + ${MAX_FOOD}u + eff], 0.0, 0.95));
+-  spd = spd / dil;
+   // The margin advances by growth more than by running: front agents move slower, so mass piles
+   // up into a dense leading sheet instead of streaming out as thin runners.
+   spd = spd * mix(1.0, P(lane, P_frontSpeed), front);
+@@ -322,8 +331,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
+       pdie = pdie + P(lane, P_starveRate) * excess * f32(ge) * clamp(P(lane, P_densityRef) / max(sur, 0.01), 0.25, 4.0)
+            * (1.0 - P(lane, P_frontSpare) * front * fed) * (1.0 - P(lane, P_guideSpare) * smoothstep(0.0, 0.5, G));
+     }
+-    // Time dilation on repellent agar applies to dying too, so a slow probe across a bitter bridge is not culled first.
+-    if (rnd() * dil < pdie) {
++    if (rnd() < pdie) {
+       state[i] = st & ~1u;
+       agentKill(i);
+       return 0u;
+@@ -333,7 +341,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
+     // behind it (thin, old parts first): mass moves from the back to the front.
+     // Veins keep a division floor (guideDiv * G) so trunks refill as they carry mass.
+     let pdiv = P(lane, P_divProb) * max(max(room * mix(P(lane, P_divBehind), 1.0, front), P(lane, P_turnover) * fed * front), P(lane, P_guideDiv) * G)
+-             / (dil + P(lane, P_repelDiv) * aver);
++             / (1.0 + P(lane, P_repelDiv) * aver);
+     let divLimit = mix(P(lane, P_divMaxDensity), P(lane, P_frontDivMaxDensity), front) * gLim;
+     if ((cstate == 0u || cstate == 3u) && dens < divLimit && rnd() < pdiv) {
+       let ja = a + (rnd() - 0.5) * 1.2;
+diff --git a/src/sim/physarum/params.ts b/src/sim/physarum/params.ts
+index 2d96e90..bc5f72c 100644
+--- a/src/sim/physarum/params.ts
++++ b/src/sim/physarum/params.ts
+@@ -86,8 +86,8 @@ export const PARAM_DEFS = [
+   { key: 'habRecover', value: 0.005, min: 0, max: 1, step: 0.001, group: 'learning', gpu: false, note: 'recovery per sim hour without exposure: dh = habRecover * (1 - h) * dt (Boisseau: aversion partly back after 2 days of rest)' },
+   { key: 'habContactRef', value: 0.0002, min: 0.00001, max: 1, step: 0.00001, group: 'learning', gpu: false, note: 'share of the colony agent-steps on repellent agar that counts as full exposure (exposure = min(1, share / habContactRef); 0.0002 is about 4 agents of 20000, so any contact counts)' },
+   { key: 'habContactMin', value: 0.1, min: 0, max: 10, step: 0.01, group: 'learning', gpu: true, note: 'repellent value from which an agent counts as touching it (exposure, first-contact timing)' },
+-  { key: 'repelSlow', value: 2, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'time dilation on repellent agar: speed, front pressure and division are divided by 1 + repelSlow * repel * h and the front-ness clock runs that much slower, so a bitter bridge delays the crossing in proportion; deaths there are dilated too (the mold hesitates; habituation shortens it)' },
+-  { key: 'repelDiv', value: 0, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'extra division slowdown on repellent agar: division chance divided by 1 + (repelSlow + repelDiv) * repel * h (0 = division dilated like the rest)' },
++  { key: 'repelSlow', value: 2, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'time dilation on repellent agar: an agent there acts on one step in dil = 1 + repelSlow * repel * h (a stochastic clock) and holds its place on the others (still counted, depositing and exposed), and the front-ness clock runs dil times slower, so the front crosses a bitter bridge as on plain agar, dil times slower (the mold hesitates; habituation shortens it)' },
++  { key: 'repelDiv', value: 0, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'extra division slowdown on repellent agar: division chance on an acting step divided by 1 + repelDiv * repel * h (0 = division dilated like the rest)' },
+   { key: 'fuseBias', value: 0.9, min: 0, max: 1, step: 0.01, group: 'learning', gpu: false, note: 'fusion: merged h = mix(mass-weighted h, lowest parent h, fuseBias) (Vogel and Dussutour 2016: a fused naive mold behaves like the habituated one)' },
+   // growth
+   { key: 'growthEvery', value: 4, min: 1, max: 32, step: 1, group: 'growth', gpu: true, note: 'steps between growth and death checks per agent' },
