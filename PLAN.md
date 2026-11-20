@@ -234,7 +234,7 @@ Also watched: asset consistency and spend (style preamble, draft cheap, critic g
 14. **Cash ceilings with half as the target** (M2 $40, M4 $30, M5 $15, M8 $25), prepaid Meshy and ElevenLabs credits used freely; stop and ask at more than 25% over a ceiling.
 
 ## 6. Questions for Stewart
-None blocking. Keys, private repo and spend caps were answered on 2026-11-19. One optional help: the Tero et al. 2010 main paper is in hand (2026-11-19, notes in `docs/SCIENCE_NOTES.md`). Still useful if you can get them: its Supporting Online Material PDF (Figs S1 and S2, likely the exact metric formulas) and Nakagaki et al. 2000 (*Nature*); drop them in `docs/papers/`.
+None blocking. Keys, private repo and spend caps were answered on 2026-11-19. Papers for M3 are in hand (Tero 2010 with its supplement, Nakagaki 2000, plus a review and two theory papers; notes in `docs/SCIENCE_NOTES.md`). Open for Stewart: tighten the D2 maze rule from 1.15x to 1.05x of optimal (the paper's longest route is only 1.12x, so 1.15x would pass routes the real mold never picks).
 
 ## 7. What the build needs (APIs and tools)
 - **Needed:** Gemini (image generation plus the Flash critic), Meshy, ElevenLabs (Voice Design, TTS, SFX, Music), Sketchfab token. All approved to copy from the Noclip `.env`.
