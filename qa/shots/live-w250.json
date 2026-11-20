@@ -1,0 +1,141 @@
+{
+  "info": "step 3000 (1.67 h) alive 684392 failedBirths 0 | #1 s0 alive 684353 budget 683791 cells 6603 | #29 s0 alive 38 budget 1346 cells 13 | #30 s0 alive 0 budget 0 cells 7 | #31 s0 alive 0 budget 0 cells 13 | food 0.0,0.0,0.0,0.0,0.0",
+  "history": [
+    "step 50 (0.03 h) alive 35969 failedBirths 0 | #1 s0 alive 0 budget 43963 cells 295 | food 90.0,90.0,90.0,90.0,90.0",
+    "step 1050 (0.58 h) alive 316281 failedBirths 0 | #1 s0 alive 315260 budget 706663 cells 3153 | #19 s0 alive 6 budget 999 cells 7 | #20 s0 alive 190 budget 2283 cells 16 | #21 s0 alive 73 budget 0 cells 14 | food 0.0,0.0,0.0,0.0,0.0",
+    "step 2050 (1.14 h) alive 695130 failedBirths 0 | #1 s0 alive 694893 budget 698206 cells 6232 | #25 s0 alive 208 budget 0 cells 5 | food 0.0,0.0,0.0,0.0,0.0"
+  ],
+  "errors": [],
+  "colonies": [
+    {
+      "id": 1,
+      "slot": 1,
+      "cells": 6603,
+      "cx": 58.65901862789641,
+      "cy": 62.875586854460096,
+      "alive": 684353,
+      "massBudget": 683791.1334247115,
+      "h": 0,
+      "oscPhase": 6.283185307179556,
+      "oscPeriod": 120.00000000000004,
+      "state": 0,
+      "starveSeconds": 5288.958077788336,
+      "dryness": 0,
+      "intakeP": 298.497243361637,
+      "intakeC": 149.2486216808185,
+      "strain": 0
+    },
+    {
+      "id": 29,
+      "slot": 5,
+      "cells": 13,
+      "cx": 56.03846153846154,
+      "cy": 25.884615384615383,
+      "alive": 38,
+      "massBudget": 1346.2493918705516,
+      "h": 0,
+      "oscPhase": 6.283185307179563,
+      "oscPeriod": 120.00000000000003,
+      "state": 0,
+      "starveSeconds": 5294.4250303612625,
+      "dryness": 0,
+      "intakeP": 0.5876819875361624,
+      "intakeC": 0.2938409937680812,
+      "strain": 0
+    },
+    {
+      "massBudget": 0,
+      "h": 0,
+      "oscPhase": 1.7763568394002505e-15,
+      "oscPeriod": 120,
+      "state": 0,
+      "starveSeconds": 600,
+      "dryness": 0,
+      "intakeP": 0,
+      "intakeC": 0,
+      "strain": 0,
+      "id": 30,
+      "slot": 7,
+      "cells": 7,
+      "cx": 96.21428571428571,
+      "cy": 114.21428571428571,
+      "alive": 0
+    },
+    {
+      "massBudget": 0,
+      "h": 0,
+      "oscPhase": 1.7763568394002505e-15,
+      "oscPeriod": 120,
+      "state": 0,
+      "starveSeconds": 600,
+      "dryness": 0,
+      "intakeP": 0,
+      "intakeC": 0,
+      "strain": 0,
+      "id": 31,
+      "slot": 6,
+      "cells": 13,
+      "cx": 83.5,
+      "cy": 120.5,
+      "alive": 0
+    }
+  ],
+  "food": [
+    {
+      "id": 1,
+      "x": 805.4793694593861,
+      "y": 602.7838074863635,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 79152
+    },
+    {
+      "id": 2,
+      "x": 516.3495809774034,
+      "y": 819.169206049892,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 73425
+    },
+    {
+      "id": 3,
+      "x": 221.20881942146923,
+      "y": 611.0572021497896,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 61146
+    },
+    {
+      "id": 4,
+      "x": 327.9315857963561,
+      "y": 266.0515117091472,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 74950
+    },
+    {
+      "id": 5,
+      "x": 689.0306443453849,
+      "y": 260.93827260480776,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 47835
+    }
+  ],
+  "consoleErrors": []
+}

@@ -1,0 +1,106 @@
+// Physarum parameter table: one definition drives the GPU packing (per lane),
+// the WGSL index constants, the debug panel and scenario overrides.
+// `gpu: true` parameters are read by kernels; the rest are CPU-side dynamics.
+// Angles in radians, distances in field cells, times in simulated seconds or
+// hours as named.
+
+export interface ParamDef {
+  key: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'mass' | 'oscillator' | 'sclerotium' | 'env';
+  gpu: boolean;
+  note: string;
+}
+
+export const PARAM_DEFS = [
+  // movement
+  { key: 'SA', value: 0.6, min: 0.05, max: 1.6, group: 'movement', gpu: true, note: 'sensor angle (rad)' },
+  { key: 'RA', value: 0.6, min: 0.05, max: 1.6, group: 'movement', gpu: true, note: 'rotation angle (rad)' },
+  { key: 'SO', value: 9, min: 1, max: 40, step: 0.5, group: 'movement', gpu: true, note: 'sensor offset (cells)' },
+  { key: 'SS', value: 1, min: 0.1, max: 3, group: 'movement', gpu: true, note: 'step size (cells per step)' },
+  { key: 'turnNoise', value: 0.05, min: 0, max: 1, group: 'movement', gpu: true, note: 'random heading jitter (rad)' },
+  // sensing weights
+  { key: 'wTrail', value: 1, min: 0, max: 10, group: 'sensing', gpu: true, note: 'weight of own trail' },
+  { key: 'wChemo', value: 3, min: 0, max: 50, group: 'sensing', gpu: true, note: 'weight of food attractant' },
+  { key: 'wRepel', value: 6, min: 0, max: 50, group: 'sensing', gpu: true, note: 'weight of repellent (times colony h)' },
+  { key: 'wLight', value: 8, min: 0, max: 50, group: 'sensing', gpu: true, note: 'weight of light (aversion)' },
+  { key: 'wSlime', value: 0.5, min: 0, max: 10, group: 'sensing', gpu: true, note: 'aversion to slime residue where unoccupied' },
+  { key: 'wCrowd', value: 20, min: 0, max: 200, group: 'sensing', gpu: true, note: 'aversion to density above crowdTarget (soft exclusion that spreads the front)' },
+  { key: 'crowdTarget', value: 1, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'density (agents per cell) above which crowding repels' },
+  { key: 'wGuide', value: 0, min: 0, max: 10, group: 'sensing', gpu: true, note: 'weight of solver guidance (M3)' },
+  // trail
+  { key: 'deposit', value: 5, min: 0.1, max: 50, group: 'trail', gpu: true, note: 'trail deposited per agent step' },
+  { key: 'trailDecay', value: 0.1, min: 0, max: 0.5, step: 0.005, group: 'trail', gpu: false, note: 'trail fraction lost per step' },
+  { key: 'trailDiffuse', value: 1, min: 0, max: 1, group: 'trail', gpu: false, note: 'trail 3x3 diffusion rate' },
+  // chemo
+  { key: 'chemoEmit', value: 4, min: 0, max: 50, group: 'chemo', gpu: true, note: 'attractant emitted per food cell per chemo update' },
+  { key: 'chemoDecay', value: 0.02, min: 0, max: 0.3, step: 0.001, group: 'chemo', gpu: false, note: 'attractant decay per chemo update' },
+  { key: 'chemoDiffuse', value: 1, min: 0, max: 1, group: 'chemo', gpu: false, note: 'attractant diffusion rate (quarter resolution)' },
+  { key: 'chemoEvery', value: 2, min: 1, max: 16, step: 1, group: 'chemo', gpu: false, note: 'steps between chemo updates' },
+  { key: 'repelDecay', value: 0.002, min: 0, max: 0.1, step: 0.0005, group: 'chemo', gpu: true, note: 'repellent decay per step' },
+  // slime
+  { key: 'slimeRate', value: 0.002, min: 0, max: 0.05, step: 0.0005, group: 'slime', gpu: true, note: 'slime residue added per occupied step' },
+  { key: 'slimeDecay', value: 0.00002, min: 0, max: 0.001, step: 0.00001, group: 'slime', gpu: true, note: 'slime residue decay per step' },
+  // growth
+  { key: 'growthEvery', value: 4, min: 1, max: 32, step: 1, group: 'growth', gpu: true, note: 'steps between growth and death checks per agent' },
+  { key: 'growthRadius', value: 3, min: 1, max: 8, step: 1, group: 'growth', gpu: false, note: 'density box filter radius (cells)' },
+  { key: 'divProb', value: 0.02, min: 0, max: 0.5, step: 0.005, group: 'growth', gpu: true, note: 'division chance per check when there is room and budget' },
+  { key: 'divMaxDensity', value: 4, min: 0.1, max: 50, group: 'growth', gpu: true, note: 'divide only where local density is below this (agents per cell)' },
+  { key: 'deathMinDensity', value: 0.01, min: 0, max: 2, step: 0.005, group: 'growth', gpu: true, note: 'isolated agents below this density die' },
+  { key: 'deathMaxDensity', value: 800, min: 10, max: 5000, group: 'growth', gpu: true, note: 'crowding cap (agents per cell)' },
+  { key: 'densityRef', value: 8, min: 0.5, max: 100, group: 'growth', gpu: true, note: 'starvation deaths favor cells thinner than this' },
+  { key: 'lightDeath', value: 0.05, min: 0, max: 1, step: 0.005, group: 'growth', gpu: true, note: 'death chance per check per unit light' },
+  // mass budget
+  { key: 'eatRate', value: 0.002, min: 0, max: 0.05, step: 0.0005, group: 'mass', gpu: false, note: 'nutrient units taken per agent step on food' },
+  { key: 'massPerNutrient', value: 1500, min: 10, max: 20000, group: 'mass', gpu: false, note: 'agents of budget per nutrient unit' },
+  { key: 'metabolicPerHour', value: 0.03, min: 0, max: 0.5, step: 0.005, group: 'mass', gpu: false, note: 'budget fraction burned per sim hour' },
+  { key: 'starveRate', value: 0.05, min: 0, max: 1, step: 0.005, group: 'mass', gpu: true, note: 'death chance scale when over budget' },
+  // oscillator
+  { key: 'oscPeriod', value: 120, min: 30, max: 300, group: 'oscillator', gpu: false, note: 'shuttle streaming period (sim s)' },
+  { key: 'oscWavelength', value: 300, min: 20, max: 4000, group: 'oscillator', gpu: true, note: 'traveling wave length (cells)' },
+  { key: 'oscAmp', value: 0.15, min: 0, max: 0.8, step: 0.01, group: 'oscillator', gpu: true, note: 'speed modulation amplitude' },
+  // sclerotium
+  { key: 'starveHours', value: 6, min: 0.1, max: 72, group: 'sclerotium', gpu: false, note: 'hours without food before drying can start' },
+  { key: 'dryHumidity', value: 0.35, min: 0, max: 1, step: 0.01, group: 'sclerotium', gpu: false, note: 'humidity below which it dries' },
+  { key: 'dryingHours', value: 2, min: 0.1, max: 24, group: 'sclerotium', gpu: false, note: 'hours from drying to sclerotium' },
+  { key: 'scleroMassFraction', value: 0.3, min: 0.05, max: 1, step: 0.01, group: 'sclerotium', gpu: false, note: 'budget kept as a sclerotium' },
+  { key: 'wetHumidity', value: 0.6, min: 0, max: 1, step: 0.01, group: 'sclerotium', gpu: false, note: 'humidity that revives a sclerotium' },
+  { key: 'reviveHours', value: 1, min: 0.05, max: 12, group: 'sclerotium', gpu: false, note: 'hours from water to active' },
+  { key: 'reviveBudget', value: 1.6, min: 1, max: 5, step: 0.05, group: 'sclerotium', gpu: false, note: 'budget multiplier granted on revival (stored reserves)' },
+  // environment
+  { key: 'secondsPerStep', value: 2, min: 0.1, max: 60, group: 'env', gpu: false, note: 'simulated seconds per step' },
+  { key: 'temperatureSpeed', value: 0, min: 0, max: 2, step: 0.05, group: 'env', gpu: true, note: 'speed change per unit temperature away from 0.5' },
+] as const satisfies readonly ParamDef[];
+
+export type ParamKey = (typeof PARAM_DEFS)[number]['key'];
+export type Params = Record<ParamKey, number>;
+
+export const PARAM_COUNT = PARAM_DEFS.length;
+export const PARAM_INDEX: Record<ParamKey, number> = Object.fromEntries(PARAM_DEFS.map((d, i) => [d.key, i])) as Record<ParamKey, number>;
+
+export function defaultParams(): Params {
+  return Object.fromEntries(PARAM_DEFS.map((d) => [d.key, d.value])) as Params;
+}
+
+/** Applies overrides (unknown keys are reported, not silently ignored). */
+export function withOverrides(base: Params, overrides: Record<string, unknown> | undefined): { params: Params; unknown: string[] } {
+  const params = { ...base };
+  const unknown: string[] = [];
+  for (const [k, v] of Object.entries(overrides ?? {})) {
+    if (k in PARAM_INDEX && typeof v === 'number' && Number.isFinite(v)) params[k as ParamKey] = v;
+    else unknown.push(k);
+  }
+  return { params, unknown };
+}
+
+/** Packs one lane's parameters for the GPU (every parameter, in table order). */
+export function packParams(p: Params, out = new Float32Array(PARAM_COUNT), offset = 0): Float32Array {
+  PARAM_DEFS.forEach((d, i) => { out[offset + i] = p[d.key]; });
+  return out;
+}
+
+/** WGSL constants naming each parameter's index, e.g. `const P_SA = 0u;`. */
+export const PARAMS_WGSL = PARAM_DEFS.map((d, i) => `const P_${d.key} = ${i}u;`).join('\n') + `\nconst PARAM_COUNT = ${PARAM_COUNT}u;\n`;

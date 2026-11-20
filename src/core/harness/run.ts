@@ -85,9 +85,11 @@ export async function runHarness(params: HarnessParams, opts: RunHarnessOptions 
     await device.queue.onSubmittedWorkDone();
     timings.setupMs = performance.now() - t;
 
+    const metaByTick = new Map<number, Record<string, unknown>>();
     const onSnapshot = (s: ReadbackSnapshot): void => {
       for (const d of cfg.detectors) {
-        const r = runDetector(d.id, { tick: s.tick, seed: params.seed, data: s.data, params: cfg.params });
+        const meta = metaByTick.get(s.tick);
+        const r = runDetector(d.id, { tick: s.tick, seed: params.seed, data: s.data, params: cfg.params, ...(meta ? { meta } : {}) });
         samples.get(d.id)?.push({ ...r, tick: s.tick });
       }
     };
@@ -100,12 +102,14 @@ export async function runHarness(params: HarnessParams, opts: RunHarnessOptions 
         errors.push(`readback size changed from ${ring.byteLength} to ${src.byteLength} bytes`);
         return;
       }
+      const meta = live.meta?.();
+      if (meta) metaByTick.set(tick, structuredClone(meta));
       if (ring.request(src.buffer, tick)) lastRequestedTick = tick;
     };
 
     const hooks: RunnerHooks = {
       step: (n) => live.step(n),
-      waitIdle: () => device.queue.onSubmittedWorkDone(),
+      waitIdle: async () => { await device.queue.onSubmittedWorkDone(); if (live.update) await live.update(); },
       onReadbackDue: requestSnapshot,
       now: () => performance.now(),
     };

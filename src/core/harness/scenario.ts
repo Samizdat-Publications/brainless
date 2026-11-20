@@ -142,6 +142,13 @@ export interface ScenarioInstance {
   readback(): ReadbackSource;
   /** Frees GPU resources. */
   destroy(): void;
+  /**
+   * Optional CPU-side work between chunks (after the GPU is idle): readbacks for
+   * game logic, state machines, uploads. Awaited by the runner.
+   */
+  update?(): Promise<void>;
+  /** Optional CPU-side state captured with each snapshot and handed to detectors as `meta`. */
+  meta?(): Record<string, unknown>;
 }
 
 export interface ScenarioContext {

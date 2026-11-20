@@ -16,6 +16,8 @@ export interface DetectorInput {
   data: ArrayBuffer;
   /** Free-form per-scenario parameters from the scenario JSON. */
   params: Readonly<Record<string, unknown>>;
+  /** CPU-side scenario state captured with the snapshot (ScenarioInstance.meta), if the scenario provides it. */
+  meta?: Readonly<Record<string, unknown>>;
 }
 
 /** What a detector returns for one snapshot. */

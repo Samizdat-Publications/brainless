@@ -1,0 +1,560 @@
+// PhysarumSim: the living plasmodium. GPU step pipeline plus CPU-side slow
+// dynamics (mass budget, oscillator phase, sclerotium state machine, colony
+// labeling). See docs/M1_DESIGN.md.
+import { FieldSet, type FieldSpec } from '../../core/fields/fieldset.ts';
+import { FieldOps, type FieldPainter } from '../../core/fields/ops.ts';
+import { AgentBuffers, type AgentSeed } from '../../core/agents/agents.ts';
+import { makeLaneLayout, laneCount, laneDish, type LaneLayout } from '../../core/lanes/lanes.ts';
+import type { TimestampProfiler } from '../../core/gpu/timestamps.ts';
+import { defaultParams, packParams, PARAM_COUNT, type Params } from './params.ts';
+import {
+  AGENT_PASS_WGSL, AUX_WGSL, EMIT_WGSL, TICK_WGSL, CUT_WGSL, EXPORT_WGSL, VIEW_WGSL,
+  FX, S_ALIVE, S_FOOD, S_WORDS, MAX_FOOD,
+} from './kernels.ts';
+import { labelComponents, ColonyTracker, packColonyTable, ColonyState, type ColonyRecord } from './colonies/index.ts';
+
+export const PHYSARUM_FIELDS: readonly FieldSpec[] = [
+  { name: 'trail', div: 1 },
+  { name: 'density', div: 1 },
+  { name: 'colonized', div: 1 },
+  { name: 'barrier', div: 1 },
+  { name: 'chemo', div: 4 },
+  { name: 'repel', div: 2 },
+  { name: 'light', div: 2 },
+  { name: 'slime', div: 2 },
+  { name: 'guidance', div: 2 },
+  { name: 'humidity', div: 16 },
+  { name: 'temperature', div: 16 },
+  { name: 'dep', div: 1, kind: 'u32' },
+  { name: 'count', div: 1, kind: 'u32' },
+  { name: 'colonyGrid', div: 8, kind: 'u32' },
+  { name: 'foodGrid', div: 8, kind: 'u32' },
+];
+
+export interface FoodObject {
+  id: number;
+  /** Center and radius in field cells. */
+  x: number; y: number; r: number;
+  P: number; C: number;
+  P0: number; C0: number;
+  /** Cumulative bites seen at the last update. */
+  bitesSeen: number;
+}
+
+export interface PhysarumOptions {
+  size: number;
+  capacity: number;
+  lanes?: number; // lanes per side
+  seed?: number;
+  params?: Partial<Params>;
+  /** Mean humidity everywhere at start (0..1). */
+  humidity?: number;
+  /** Density threshold for colony labeling (mean agents per cell at 1/8 resolution). */
+  labelThreshold?: number;
+}
+
+export interface Inoculum { x: number; y: number; radius: number; agents: number; lane?: number }
+
+const LAYOUT_BYTES = 128;
+
+export class PhysarumSim {
+  readonly size: number;
+  readonly layout: LaneLayout;
+  readonly fields: FieldSet;
+  readonly ops: FieldOps;
+  readonly agents: AgentBuffers;
+  readonly thickness: GPUTexture;
+  readonly params: Params[];
+  readonly food: FoodObject[] = [];
+  readonly tracker = new ColonyTracker();
+  /** Steps encoded so far (matches the GPU step counter). */
+  stepIndex = 0;
+  /** Simulated seconds elapsed. */
+  get simSeconds(): number { return this.stepIndex * (this.params[0]?.secondsPerStep ?? 2); }
+  labelThreshold: number;
+  /** Agents alive per colony slot at the last update. */
+  alivePerSlot = new Uint32Array(64);
+  aliveTotal = 0;
+  birthsFailed = 0;
+  /** Humidity CPU mirror (coarse grid), uploaded when changed. */
+  readonly humidity: Float32Array;
+
+  private readonly device: GPUDevice;
+  private readonly seed: number;
+  private readonly layoutBuf: GPUBuffer;
+  private readonly prmBuf: GPUBuffer;
+  private readonly simState: GPUBuffer;
+  private readonly tableBuf: GPUBuffer;
+  private readonly foodBuf: GPUBuffer;
+  private readonly cutBuf: GPUBuffer;
+  private readonly cutRBuf: GPUBuffer;
+  private readonly staging: GPUBuffer;
+  private readonly labelDown: { buffer: GPUBuffer; w: number; bytes: number; encode(enc: GPUCommandEncoder): void };
+  private readonly labelStaging: GPUBuffer;
+  private readonly pipes: Record<'agent' | 'aux' | 'emit' | 'tick' | 'cut' | 'exp' | 'view', GPUComputePipeline>;
+  private readonly bgs: Record<'agent' | 'aux' | 'emit' | 'tick' | 'cut' | 'exp', GPUBindGroup>;
+  private readonly trailDiffuser: ReturnType<FieldOps['diffuser']>;
+  private readonly chemoDiffuser: ReturnType<FieldOps['diffuser']>;
+  private readonly densityFilter: ReturnType<FieldOps['boxFilter']>;
+  private readonly foodGrid: Uint32Array;
+  private lastUpdateStep = 0;
+  private humidityDirty = true;
+  private foodDirty = true;
+  private needsLabel = true;
+  private lastLabelStep = -1;
+  private updating = false;
+  private nextFoodId = 1;
+  private viewTex: GPUTexture | null = null;
+
+  constructor(device: GPUDevice, opts: PhysarumOptions) {
+    this.device = device;
+    this.size = opts.size;
+    this.seed = opts.seed ?? 1;
+    this.layout = makeLaneLayout(opts.size, opts.lanes ?? 1);
+    this.labelThreshold = opts.labelThreshold ?? 0.05;
+    const base = { ...defaultParams(), ...(opts.params ?? {}) } as Params;
+    this.params = Array.from({ length: laneCount(this.layout) }, () => ({ ...base }));
+    this.fields = new FieldSet(device, this.size, PHYSARUM_FIELDS);
+    this.ops = new FieldOps(device, this.fields);
+    this.agents = new AgentBuffers(device, opts.capacity);
+    const hum = this.fields.get('humidity');
+    this.humidity = new Float32Array(hum.w * hum.h).fill(opts.humidity ?? 0.8);
+    this.fields.fill('temperature', 0.5);
+    this.foodGrid = new Uint32Array(this.fields.get('foodGrid').w ** 2);
+
+    const U = GPUBufferUsage;
+    this.layoutBuf = device.createBuffer({ label: 'phys.layout', size: LAYOUT_BYTES, usage: U.UNIFORM | U.COPY_DST });
+    this.prmBuf = device.createBuffer({ label: 'phys.params', size: Math.max(16, this.params.length * PARAM_COUNT * 4), usage: U.STORAGE | U.COPY_DST });
+    this.simState = device.createBuffer({ label: 'phys.state', size: S_WORDS * 4, usage: U.STORAGE | U.COPY_DST | U.COPY_SRC });
+    this.tableBuf = device.createBuffer({ label: 'phys.colonies', size: 64 * 16 * 4, usage: U.STORAGE | U.COPY_DST });
+    this.foodBuf = device.createBuffer({ label: 'phys.food', size: MAX_FOOD * 16, usage: U.STORAGE | U.COPY_DST });
+    this.cutBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
+    this.cutRBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
+    this.staging = device.createBuffer({ size: S_WORDS * 4 + 32, usage: U.MAP_READ | U.COPY_DST });
+    this.labelDown = this.ops.downsampler('density', 8, 'mean');
+    this.labelStaging = device.createBuffer({ size: this.labelDown.bytes, usage: U.MAP_READ | U.COPY_DST });
+
+    this.thickness = device.createTexture({
+      label: 'thickness', size: [this.size, this.size], format: 'rgba16float',
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+    });
+
+    const mk = (code: string, label: string) => device.createComputePipeline({
+      label, layout: 'auto', compute: { module: device.createShaderModule({ label, code }), entryPoint: 'main' },
+    });
+    this.pipes = {
+      agent: mk(AGENT_PASS_WGSL, 'phys-agents'), aux: mk(AUX_WGSL, 'phys-aux'), emit: mk(EMIT_WGSL, 'phys-emit'),
+      tick: mk(TICK_WGSL, 'phys-tick'), cut: mk(CUT_WGSL, 'phys-cut'), exp: mk(EXPORT_WGSL, 'phys-export'), view: mk(VIEW_WGSL, 'phys-view'),
+    };
+    const a = this.agents;
+    const F = { buffer: this.fields.arenaF32 };
+    const Ua = { buffer: this.fields.arenaU32 };
+    const ent = (pipe: GPUComputePipeline, res: GPUBindingResource[]) => device.createBindGroup({
+      layout: pipe.getBindGroupLayout(0), entries: res.map((resource, binding) => ({ binding, resource })),
+    });
+    this.bgs = {
+      agent: ent(this.pipes.agent, [
+        { buffer: this.layoutBuf }, { buffer: this.prmBuf }, { buffer: a.pos }, { buffer: a.heading }, { buffer: a.state },
+        { buffer: a.counters }, { buffer: a.freeList }, { buffer: a.births }, F, Ua, { buffer: this.simState }, { buffer: this.tableBuf },
+      ]),
+      aux: ent(this.pipes.aux, [{ buffer: this.layoutBuf }, { buffer: this.prmBuf }, F, Ua]),
+      emit: ent(this.pipes.emit, [{ buffer: this.layoutBuf }, { buffer: this.prmBuf }, F, Ua, { buffer: this.foodBuf }]),
+      tick: ent(this.pipes.tick, [{ buffer: this.simState }]),
+      cut: ent(this.pipes.cut, [
+        { buffer: this.layoutBuf }, { buffer: this.cutBuf }, { buffer: this.cutRBuf }, { buffer: a.pos }, { buffer: a.state },
+        { buffer: a.counters }, { buffer: a.freeList },
+      ]),
+      exp: ent(this.pipes.exp, [{ buffer: this.layoutBuf }, F, this.thickness.createView()]),
+    };
+    const barrier = this.fields.get('barrier');
+    const p0 = this.params[0]!;
+    this.trailDiffuser = this.ops.diffuser('trail', {
+      rate: p0.trailDiffuse, decay: p0.trailDecay, barrier, deposit: this.fields.get('dep'), depositScale: 1 / FX, floor: 1e-4,
+    });
+    this.chemoDiffuser = this.ops.diffuser('chemo', { rate: p0.chemoDiffuse, decay: p0.chemoDecay, barrier, floor: 1e-5 });
+    this.densityFilter = this.ops.boxFilter('count', 'density', p0.growthRadius);
+    this.writeLayout();
+    this.writeParams();
+    this.paintDishRims();
+    this.uploadTable([]);
+  }
+
+  // ---------- setup ----------
+
+  private writeLayout(stamp = -1): void {
+    const b = new ArrayBuffer(LAYOUT_BYTES);
+    const u = new Uint32Array(b); const f = new Float32Array(b);
+    const o = (n: string) => this.fields.get(n).offset;
+    u[0] = this.size; u[1] = this.layout.side; u[2] = this.agents.capacity; u[3] = this.agents.maxBirthsPerStep;
+    f[4] = this.layout.tile; f[5] = this.layout.radiusFrac; f[6] = FX; u[7] = this.seed;
+    u[8] = o('trail'); u[9] = o('density'); u[10] = o('chemo'); u[11] = o('repel');
+    u[12] = o('light'); u[13] = o('slime'); u[14] = o('guidance'); u[15] = o('barrier');
+    u[16] = o('humidity'); u[17] = o('temperature'); u[18] = o('colonized');
+    u[20] = o('dep'); u[21] = o('count'); u[22] = o('colonyGrid'); u[23] = o('foodGrid');
+    f[24] = stamp; f[25] = 0.25; f[26] = 0.05;
+    this.device.queue.writeBuffer(this.layoutBuf, 0, b);
+  }
+
+  /** Uploads parameters (call after editing `params`). */
+  writeParams(): void {
+    const out = new Float32Array(this.params.length * PARAM_COUNT);
+    this.params.forEach((p, i) => packParams(p, out, i * PARAM_COUNT));
+    this.device.queue.writeBuffer(this.prmBuf, 0, out);
+    const p0 = this.params[0]!;
+    this.trailDiffuser?.set({ rate: p0.trailDiffuse, decay: p0.trailDecay });
+    this.chemoDiffuser?.set({ rate: p0.chemoDiffuse, decay: p0.chemoDecay });
+    this.densityFilter?.setRadius(Math.round(p0.growthRadius));
+  }
+
+  /** The plastic outside each lane's dish is barrier. */
+  private paintDishRims(): void {
+    const bw = this.fields.get('barrier').w;
+    const bar = new Float32Array(bw * bw);
+    for (let lane = 0; lane < laneCount(this.layout); lane++) {
+      const d = laneDish(this.layout, lane);
+      const t = this.layout.tile;
+      const tx = (lane % this.layout.side) * t; const ty = Math.floor(lane / this.layout.side) * t;
+      for (let y = Math.floor(ty); y < Math.floor(ty + t); y++) {
+        for (let x = Math.floor(tx); x < Math.floor(tx + t); x++) {
+          if (Math.hypot(x + 0.5 - d.cx, y + 0.5 - d.cy) > d.r) bar[y * bw + x] = 1;
+        }
+      }
+    }
+    this.fields.upload('barrier', bar);
+  }
+
+  /** Seeds a disc of agents (positions in dish units of a lane). Replaces nothing; appends via a CPU rebuild of the population. */
+  seedInoculum(list: readonly Inoculum[]): void {
+    const seeds: AgentSeed[] = [];
+    let s = (this.seed * 2654435761) >>> 0;
+    const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+    for (const ino of list) {
+      const lane = ino.lane ?? 0;
+      const t = this.layout.tile;
+      const ox = (lane % this.layout.side) * t; const oy = Math.floor(lane / this.layout.side) * t;
+      for (let k = 0; k < ino.agents; k++) {
+        const r = ino.radius * t * Math.sqrt(rnd());
+        const a = rnd() * Math.PI * 2;
+        seeds.push({ x: ox + ino.x * t + r * Math.cos(a), y: oy + ino.y * t + r * Math.sin(a), heading: rnd() * Math.PI * 2, state: (lane & 127) << 1 });
+      }
+    }
+    this.agents.reset(seeds);
+    this.aliveTotal = seeds.length;
+    this.tracker.reset();
+    this.needsLabel = true;
+    // Initial budget: the inoculum's own mass plus a little reserve, assigned at the first labeling.
+    this.pendingInitialBudget = seeds.length * 1.1;
+    // Until the first labeling, every agent reads row 0: give it the inoculum's budget so nothing starves at birth.
+    const t = new Float32Array(64 * 16);
+    t[0] = this.pendingInitialBudget; t[4] = this.params[0]!.oscPeriod; t[7] = ColonyState.ACTIVE; t[14] = 0;
+    this.device.queue.writeBuffer(this.tableBuf, 0, t);
+  }
+  private pendingInitialBudget = 0;
+
+  /** Adds an oat or other food (dish units of a lane). Returns its id. */
+  addFood(x: number, y: number, radius: number, P: number, C: number, lane = 0): number {
+    if (this.food.length >= MAX_FOOD) throw new Error('addFood: too many food objects');
+    const t = this.layout.tile;
+    const ox = (lane % this.layout.side) * t; const oy = Math.floor(lane / this.layout.side) * t;
+    const f: FoodObject = { id: this.nextFoodId++, x: ox + x * t, y: oy + y * t, r: radius * t, P, C, P0: P, C0: C, bitesSeen: 0 };
+    this.food.push(f);
+    this.foodDirty = true;
+    return f.id;
+  }
+
+  /** Paints a field (painter positions in dish units of lane 0, or whole-field units when lanes = 1). */
+  paint(p: FieldPainter): void {
+    if (p.channel === 'humidity') { this.paintHumidity(p); return; }
+    this.ops.paint(p);
+  }
+
+  private paintHumidity(p: FieldPainter): void {
+    const w = this.fields.get('humidity').w;
+    for (let y = 0; y < w; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = (x + 0.5) / w; const v = (y + 0.5) / w;
+        let inside: boolean;
+        const sh = p.shape;
+        if ('circle' in sh) inside = Math.hypot(u - sh.circle[0], v - sh.circle[1]) <= sh.circle[2];
+        else if ('capsule' in sh) {
+          const [x0, y0, x1, y1, r] = sh.capsule;
+          const bx = x1 - x0; const by = y1 - y0;
+          const t = Math.max(0, Math.min(1, ((u - x0) * bx + (v - y0) * by) / Math.max(1e-9, bx * bx + by * by)));
+          inside = Math.hypot(u - x0 - bx * t, v - y0 - by * t) <= r;
+        } else inside = true;
+        if (!inside) continue;
+        const i = y * w + x;
+        const old = this.humidity[i] ?? 0;
+        this.humidity[i] = p.mode === 'set' ? p.value : p.mode === 'add' ? old + p.value : p.mode === 'max' ? Math.max(old, p.value) : old * p.value;
+      }
+    }
+    this.humidityDirty = true;
+  }
+
+  /** Scalpel: kills agents and wipes trail inside a capsule (field units 0..1). */
+  cut(x0: number, y0: number, x1: number, y1: number, r: number): void {
+    const N = this.size;
+    this.device.queue.writeBuffer(this.cutBuf, 0, new Float32Array([x0 * N, y0 * N, x1 * N, y1 * N]));
+    this.device.queue.writeBuffer(this.cutRBuf, 0, new Float32Array([r * N, 0, 0, 0]));
+    const enc = this.device.createCommandEncoder();
+    const p = enc.beginComputePass({ label: 'phys-cut' });
+    p.setPipeline(this.pipes.cut); p.setBindGroup(0, this.bgs.cut);
+    p.dispatchWorkgroups(Math.ceil(this.agents.capacity / 256));
+    p.end();
+    this.device.queue.submit([enc.finish()]);
+    for (const ch of ['trail', 'density']) this.ops.paint({ channel: ch, shape: { capsule: [x0, y0, x1, y1, r] }, value: 0, mode: 'set' });
+    this.needsLabel = true;
+  }
+
+  // ---------- per step ----------
+
+  private flushUploads(): void {
+    if (this.humidityDirty) { this.fields.upload('humidity', this.humidity); this.humidityDirty = false; }
+    if (this.foodDirty) {
+      const fw = this.fields.get('foodGrid').w;
+      this.foodGrid.fill(0);
+      const data = new Float32Array(MAX_FOOD * 4);
+      this.food.forEach((f, idx) => {
+        const remain = (f.P + f.C) / Math.max(1e-9, f.P0 + f.C0);
+        data.set([f.x, f.y, f.r, remain > 0 ? Math.max(0.05, remain) : 0], idx * 4);
+        if (remain <= 0) return;
+        const k = this.size / fw;
+        const r = f.r / k;
+        const cx = f.x / k; const cy = f.y / k;
+        for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(fw - 1, Math.ceil(cy + r)); y++) {
+          for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(fw - 1, Math.ceil(cx + r)); x++) {
+            if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= Math.max(r, 0.75)) this.foodGrid[y * fw + x] = idx + 1;
+          }
+        }
+      });
+      this.device.queue.writeBuffer(this.foodBuf, 0, data);
+      this.fields.upload('foodGrid', this.foodGrid);
+      this.foodDirty = false;
+    }
+  }
+
+  /** Encodes `n` steps. */
+  encodeSteps(enc: GPUCommandEncoder, n: number, prof?: TimestampProfiler): void {
+    this.flushUploads();
+    const capWG = Math.ceil(this.agents.capacity / 256);
+    const half = this.size / 2;
+    const quarter = this.size / 4;
+    const p0 = this.params[0]!;
+    const chemoEvery = Math.max(1, Math.round(p0.chemoEvery));
+    for (let s = 0; s < n; s++) {
+      const last = s === n - 1;
+      const parity = this.stepIndex & 1;
+      this.fields.clear(enc, 'count');
+      enc.clearBuffer(this.simState, (S_ALIVE + parity * 64) * 4, 64 * 4);
+      const pa = enc.beginComputePass({ label: 'phys-agents', timestampWrites: last ? prof?.writes('agents') : undefined });
+      pa.setPipeline(this.pipes.agent); pa.setBindGroup(0, this.bgs.agent); pa.dispatchWorkgroups(capWG);
+      pa.end();
+      this.agents.encodeBirths(enc, last ? prof?.writes('births') : undefined);
+      this.trailDiffuser.encode(enc);
+      this.fields.clear(enc, 'dep');
+      this.densityFilter.encode(enc);
+      const px = enc.beginComputePass({ label: 'phys-aux' });
+      px.setPipeline(this.pipes.aux); px.setBindGroup(0, this.bgs.aux); px.dispatchWorkgroups(Math.ceil(half / 16), Math.ceil(half / 16));
+      if (this.stepIndex % chemoEvery === 0) {
+        px.setPipeline(this.pipes.emit); px.setBindGroup(0, this.bgs.emit); px.dispatchWorkgroups(Math.ceil(quarter / 16), Math.ceil(quarter / 16));
+      }
+      px.setPipeline(this.pipes.tick); px.setBindGroup(0, this.bgs.tick); px.dispatchWorkgroups(1);
+      px.end();
+      if (this.stepIndex % chemoEvery === 0) this.chemoDiffuser.encode(enc);
+      this.stepIndex++;
+    }
+  }
+
+  /** Encodes the thickness export (once per rendered frame). */
+  encodeExport(enc: GPUCommandEncoder, prof?: TimestampProfiler): void {
+    const p = enc.beginComputePass({ label: 'phys-export', timestampWrites: prof?.writes('export') });
+    p.setPipeline(this.pipes.exp); p.setBindGroup(0, this.bgs.exp);
+    p.dispatchWorkgroups(Math.ceil(this.size / 16), Math.ceil(this.size / 16));
+    p.end();
+  }
+
+  /** Debug false-color view of one channel into a texture of `outW` squared (scale multiplies values). */
+  encodeView(enc: GPUCommandEncoder, channel: string, scale: number, log: boolean, outW = 1024): GPUTexture {
+    if (!this.viewTex || this.viewTex.width !== outW) {
+      this.viewTex?.destroy();
+      this.viewTex = this.device.createTexture({ label: 'phys-view', size: [outW, outW], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
+    }
+    const f = this.fields.get(channel);
+    const ub = this.device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const b = new ArrayBuffer(32); const u = new Uint32Array(b); const fl = new Float32Array(b);
+    u[0] = f.offset; u[1] = f.w; u[2] = f.kind === 'u32' ? 1 : 0; u[3] = log ? 1 : 0; fl[4] = scale; u[5] = outW;
+    this.device.queue.writeBuffer(ub, 0, b);
+    const bg = this.device.createBindGroup({
+      layout: this.pipes.view.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: ub } }, { binding: 1, resource: { buffer: this.fields.arenaF32 } },
+        { binding: 2, resource: { buffer: this.fields.arenaU32 } }, { binding: 3, resource: this.viewTex.createView() },
+      ],
+    });
+    const p = enc.beginComputePass({ label: 'phys-view' });
+    p.setPipeline(this.pipes.view); p.setBindGroup(0, bg); p.dispatchWorkgroups(Math.ceil(outW / 16), Math.ceil(outW / 16));
+    p.end();
+    ub.destroy();
+    return this.viewTex;
+  }
+
+  // ---------- CPU side ----------
+
+  /**
+   * Reads back counters, food bites and (when due) the labeling grid, then
+   * advances budgets, the oscillator and the sclerotium state machine and
+   * uploads the colony table. Safe to call when the GPU is idle (harness) or
+   * every few frames in the game (re-entrancy guarded).
+   */
+  async update(opts: { labelEverySteps?: number } = {}): Promise<void> {
+    if (this.updating) return;
+    this.updating = true;
+    try {
+      const labelEvery = opts.labelEverySteps ?? 300;
+      const doLabel = this.needsLabel || this.stepIndex - this.lastLabelStep >= labelEvery;
+      const enc = this.device.createCommandEncoder();
+      enc.copyBufferToBuffer(this.simState, 0, this.staging, 0, S_WORDS * 4);
+      this.agents.encodeCounterCopy(enc, this.staging, S_WORDS * 4);
+      if (doLabel) { this.labelDown.encode(enc); enc.copyBufferToBuffer(this.labelDown.buffer, 0, this.labelStaging, 0, this.labelDown.bytes); }
+      this.device.queue.submit([enc.finish()]);
+      const stepAtRead = this.stepIndex;
+      await this.staging.mapAsync(GPUMapMode.READ);
+      const words = new Uint32Array(this.staging.getMappedRange().slice(0));
+      this.staging.unmap();
+      let grid: Float32Array | null = null;
+      if (doLabel) {
+        await this.labelStaging.mapAsync(GPUMapMode.READ);
+        grid = new Float32Array(this.labelStaging.getMappedRange().slice(0));
+        this.labelStaging.unmap();
+      }
+      const lastBank = (stepAtRead - 1) & 1;
+      for (let k = 0; k < 64; k++) this.alivePerSlot[k] = words[S_ALIVE + lastBank * 64 + k] ?? 0;
+      this.aliveTotal = words[S_WORDS] ?? 0;
+      this.birthsFailed = words[S_WORDS + 3] ?? 0;
+      this.integrate(words, stepAtRead, grid);
+    } finally {
+      this.updating = false;
+    }
+  }
+
+  private integrate(words: Uint32Array, stepAtRead: number, grid: Float32Array | null): void {
+    const p = this.params[0]!;
+    const dtSec = Math.max(0, stepAtRead - this.lastUpdateStep) * p.secondsPerStep;
+    const dtH = dtSec / 3600;
+    this.lastUpdateStep = stepAtRead;
+
+    if (grid) {
+      const w = this.labelDown.w;
+      const lab = labelComponents(grid, w, w, this.labelThreshold, { connectivity: 8, minCells: 4 });
+      const res = this.tracker.update(lab.labels, lab.components, { alivePerSlot: this.alivePerSlot });
+      for (const c of res.colonies) {
+        if (this.pendingInitialBudget > 0 && c.massBudget <= 0) c.massBudget = this.pendingInitialBudget * (c.cells / Math.max(1, lab.components.reduce((s, x) => s + x.cells, 0)));
+        if (c.oscPeriod <= 0) c.oscPeriod = p.oscPeriod;
+      }
+      this.pendingInitialBudget = 0;
+      const slots = new Uint32Array(res.slotGrid.length);
+      for (let i = 0; i < slots.length; i++) slots[i] = res.slotGrid[i] ?? 0;
+      this.fields.upload('colonyGrid', slots);
+      this.lastSlotGrid = res.slotGrid;
+      this.needsLabel = false;
+      this.lastLabelStep = stepAtRead;
+    }
+    const colonies = this.tracker.colonies;
+    for (const c of colonies) c.alive = this.alivePerSlot[c.slot] ?? c.alive;
+
+    // Food: bites since last update become nutrient, credited to the colony on top of the food.
+    const labW = this.labelDown.w;
+    let anyFoodChange = false;
+    const intakeBySlot = new Float64Array(64);
+    this.food.forEach((f, idx) => {
+      const bites = words[S_FOOD + idx] ?? 0;
+      const delta = bites - f.bitesSeen;
+      f.bitesSeen = bites;
+      if (delta <= 0 || f.P + f.C <= 0) return;
+      const want = delta * p.eatRate;
+      const total = f.P + f.C;
+      const take = Math.min(want, total);
+      const fp = f.P / total;
+      f.P = Math.max(0, f.P - take * fp);
+      f.C = Math.max(0, f.C - take * (1 - fp));
+      if (f.P + f.C < 1e-6) { f.P = 0; f.C = 0; anyFoodChange = true; }
+      const gx = Math.min(labW - 1, Math.floor(f.x / 8)); const gy = Math.min(labW - 1, Math.floor(f.y / 8));
+      let slot = this.slotAtLabel(gx, gy);
+      if (slot === 0) slot = this.biggestSlot();
+      intakeBySlot[slot] = (intakeBySlot[slot] ?? 0) + take;
+      const col = colonies.find((c) => c.slot === slot);
+      if (col) { col.intakeP += take * fp; col.intakeC += take * (1 - fp); }
+    });
+    if (anyFoodChange) this.foodDirty = true;
+    else if (this.food.length > 0 && Math.floor(stepAtRead / 600) !== Math.floor((stepAtRead - dtSec / p.secondsPerStep) / 600)) this.foodDirty = true; // refresh emission strength now and then
+
+    for (const c of colonies) {
+      const intake = intakeBySlot[c.slot] ?? 0;
+      c.massBudget += intake * p.massPerNutrient;
+      c.massBudget = Math.max(0, c.massBudget * (1 - p.metabolicPerHour * dtH));
+      c.starveSeconds = intake > 0 ? 0 : c.starveSeconds + dtSec;
+      c.oscPhase = (c.oscPhase + (2 * Math.PI * dtSec) / Math.max(1, c.oscPeriod)) % (2 * Math.PI);
+      const hum = this.humidityUnder(c);
+      this.stepStateMachine(c, hum, dtH);
+    }
+    this.uploadTable(colonies);
+  }
+
+  private stepStateMachine(c: ColonyRecord, hum: number, dtH: number): void {
+    const p = this.params[0]!;
+    if (c.state === ColonyState.ACTIVE) {
+      if (c.starveSeconds / 3600 >= p.starveHours && hum < p.dryHumidity) { c.state = ColonyState.DRYING; c.dryness = 0; }
+    } else if (c.state === ColonyState.DRYING) {
+      c.dryness += dtH / p.dryingHours;
+      if (hum >= p.wetHumidity || c.starveSeconds === 0) { c.state = ColonyState.ACTIVE; c.dryness = 0; }
+      else if (c.dryness >= 1) { c.state = ColonyState.SCLEROTIUM; c.dryness = 1; c.massBudget = Math.max(1, c.alive * p.scleroMassFraction); }
+    } else if (c.state === ColonyState.SCLEROTIUM) {
+      if (hum >= p.wetHumidity) { c.state = ColonyState.REVIVING; c.dryness = 1; c.massBudget = Math.max(c.massBudget, c.alive) * p.reviveBudget; c.starveSeconds = 0; }
+    } else if (c.state === ColonyState.REVIVING) {
+      c.dryness = Math.max(0, c.dryness - dtH / p.reviveHours);
+      if (c.dryness <= 0) c.state = ColonyState.ACTIVE;
+    }
+  }
+
+  private humidityUnder(c: ColonyRecord): number {
+    const w = this.fields.get('humidity').w;
+    const k = this.labelDown.w / w; // label cells per humidity cell
+    const x = Math.min(w - 1, Math.max(0, Math.floor(c.cx / k)));
+    const y = Math.min(w - 1, Math.max(0, Math.floor(c.cy / k)));
+    // mean over a 3x3 neighborhood of the colony centroid
+    let s = 0; let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx; const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= w) continue;
+      s += this.humidity[yy * w + xx] ?? 0; n++;
+    }
+    return n ? s / n : 0;
+  }
+
+  private lastSlotGrid: Uint8Array | null = null;
+  private slotAtLabel(x: number, y: number): number {
+    const g = this.lastSlotGrid;
+    if (!g) return this.tracker.colonies[0]?.slot ?? 0;
+    return g[y * this.labelDown.w + x] ?? 0;
+  }
+
+  private biggestSlot(): number {
+    let big: ColonyRecord | undefined;
+    for (const c of this.tracker.colonies) if (!big || c.cells > big.cells) big = c;
+    return big?.slot ?? 0;
+  }
+
+  private uploadTable(colonies: readonly ColonyRecord[]): void {
+    const t = packColonyTable(colonies as ColonyRecord[]);
+    // Row 0 (unlabeled cells, e.g. fresh growth since the last labeling) behaves like the largest colony.
+    let big: ColonyRecord | undefined;
+    for (const c of colonies) if (!big || c.cells > big.cells) big = c;
+    if (big) { for (let k = 0; k < 16; k++) t[k] = t[big.slot * 16 + k] ?? 0; t[14] = big.slot; }
+    this.device.queue.writeBuffer(this.tableBuf, 0, t);
+  }
+
+  destroy(): void {
+    this.fields.destroy(); this.ops.destroy(); this.agents.destroy(); this.thickness.destroy(); this.viewTex?.destroy();
+    for (const b of [this.layoutBuf, this.prmBuf, this.simState, this.tableBuf, this.foodBuf, this.cutBuf, this.cutRBuf, this.staging, this.labelDown.buffer, this.labelStaging]) b.destroy();
+  }
+}

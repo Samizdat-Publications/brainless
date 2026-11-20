@@ -1,0 +1,322 @@
+// Physarum WGSL kernels. Fields live in two arenas (f32 `F`, u32 `U`) indexed
+// by channel offsets from the Layout uniform; see docs/M1_DESIGN.md.
+import { AGENT_WGSL_LIB } from '../../core/agents/agents.ts';
+import { LANES_WGSL } from '../../core/lanes/lanes.ts';
+import { PARAMS_WGSL } from './params.ts';
+
+export const FX = 256; // fixed-point scale of trail deposits
+export const S_STEP = 0;
+export const S_ALIVE = 16; // two banks of 64 slots, alternating by step parity
+export const S_FOOD = 160; // cumulative bites per food object (256)
+export const S_WORDS = 416;
+export const MAX_FOOD = 256;
+export const TABLE_STRIDE = 16;
+
+export const LAYOUT_WGSL = /* wgsl */ `
+struct Layout {
+  N: u32, side: u32, capacity: u32, maxBirths: u32,
+  tile: f32, dishFrac: f32, depositFx: f32, seed: u32,
+  oTrail: u32, oDensity: u32, oChemo: u32, oRepel: u32,
+  oLight: u32, oSlime: u32, oGuide: u32, oBarrier: u32,
+  oHumid: u32, oTemp: u32, oColonized: u32, pad0: u32,
+  oDep: u32, oCount: u32, oColonyGrid: u32, oFoodGrid: u32,
+  stamp: f32, thickScale: f32, trailScale: f32, pad1: f32,
+};
+const S_STEP = ${S_STEP}u;
+const S_ALIVE = ${S_ALIVE}u;
+const S_FOOD = ${S_FOOD}u;
+const FX = ${FX}.0;
+${PARAMS_WGSL}
+fn pcg(v: u32) -> u32 {
+  let s = v * 747796405u + 2891336453u;
+  let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+  return (w >> 22u) ^ w;
+}
+`;
+
+export const AGENT_PASS_WGSL = /* wgsl */ `
+${LAYOUT_WGSL}
+${LANES_WGSL}
+@group(0) @binding(0) var<uniform> L: Layout;
+@group(0) @binding(1) var<storage, read> prm: array<f32>;
+@group(0) @binding(2) var<storage, read_write> pos: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> heading: array<f32>;
+@group(0) @binding(4) var<storage, read_write> state: array<u32>;
+@group(0) @binding(5) var<storage, read_write> counters: array<atomic<u32>>;
+@group(0) @binding(6) var<storage, read_write> freeList: array<u32>;
+@group(0) @binding(7) var<storage, read_write> births: array<vec4f>;
+@group(0) @binding(8) var<storage, read_write> F: array<f32>;
+@group(0) @binding(9) var<storage, read_write> U: array<atomic<u32>>;
+@group(0) @binding(10) var<storage, read_write> S: array<atomic<u32>>;
+@group(0) @binding(11) var<storage, read> colony: array<f32>;
+${AGENT_WGSL_LIB}
+
+var<workgroup> wAlive: array<atomic<u32>, 64>;
+var<private> rngState: u32;
+
+fn rnd() -> f32 { rngState = pcg(rngState); return f32(rngState) / 4294967295.0; }
+fn cell(p: vec2f, div: u32) -> u32 {
+  let w = L.N / div;
+  let x = clamp(u32(max(p.x, 0.0)) / div, 0u, w - 1u);
+  let y = clamp(u32(max(p.y, 0.0)) / div, 0u, w - 1u);
+  return y * w + x;
+}
+fn P(lane: u32, k: u32) -> f32 { return prm[lane * PARAM_COUNT + k]; }
+fn dir(a: f32) -> vec2f { return vec2f(cos(a), sin(a)); }
+
+fn sense(lane: u32, q: vec2f, h: f32, occupiedHere: f32) -> f32 {
+  let trail = F[L.oTrail + cell(q, 1u)];
+  let chemo = F[L.oChemo + cell(q, 4u)];
+  let repel = F[L.oRepel + cell(q, 2u)];
+  let light = F[L.oLight + cell(q, 2u)];
+  let slime = F[L.oSlime + cell(q, 2u)];
+  let guide = F[L.oGuide + cell(q, 2u)];
+  let wall = F[L.oBarrier + cell(q, 1u)];
+  let dens = F[L.oDensity + cell(q, 1u)];
+  let occ = min(1.0, dens);
+  var s = P(lane, P_wTrail) * trail + P(lane, P_wChemo) * chemo - P(lane, P_wRepel) * repel * h
+        - P(lane, P_wLight) * light - P(lane, P_wSlime) * slime * (1.0 - occ) + P(lane, P_wGuide) * guide
+        - P(lane, P_wCrowd) * max(0.0, dens - P(lane, P_crowdTarget));
+  if (wall > 0.5) { s = -1e9; }
+  return s;
+}
+
+fn insideDish(lane: u32, q: vec2f) -> bool {
+  let c = laneCenter(lane, L.side, L.tile);
+  return length(q - c) < L.tile * L.dishFrac && F[L.oBarrier + cell(q, 1u)] < 0.5;
+}
+
+// Returns the colony slot + 1 of a live agent after its step, or 0 if dead / empty.
+fn agentStep(i: u32, step: u32) -> u32 {
+  if (i >= L.capacity) { return 0u; }
+  let st = state[i];
+  if ((st & 1u) == 0u) { return 0u; }
+  rngState = pcg(i ^ pcg(step * 1664525u + L.seed));
+  var p = pos[i];
+  var a = heading[i];
+  let lane = laneOf(p, L.side, L.tile);
+  let slot = atomicLoad(&U[L.oColonyGrid + cell(p, 8u)]) & 63u;
+  let cb = slot * ${TABLE_STRIDE}u;
+  // Unlabeled cells (slot 0) count toward the largest colony, whose slot the CPU stores in row 0, field 14.
+  var eff = slot;
+  if (slot == 0u) { eff = u32(colony[14u] + 0.5) & 63u; }
+  let budget = colony[cb + 0u];
+  let h = select(colony[cb + 2u], 1.0, colony[cb + 2u] <= 0.0);
+  let phase = colony[cb + 3u];
+  let pace = vec2f(colony[cb + 5u], colony[cb + 6u]) * 8.0;
+  let cstate = u32(colony[cb + 7u] + 0.5);
+  let bank = (step + 1u) & 1u; // previous step's bank
+  let alivePrev = f32(atomicLoad(&S[S_ALIVE + bank * 64u + eff]));
+
+  let here = cell(p, 1u);
+  if (cstate == 2u) {
+    // Sclerotium: frozen in place, still counted and visible.
+    atomicAdd(&U[L.oCount + here], 1u);
+    return eff + 1u;
+  }
+
+  // Sense and turn (Jones 2010 rules plus jitter).
+  let SA = P(lane, P_SA);
+  let RA = P(lane, P_RA);
+  let SO = P(lane, P_SO);
+  let fl = sense(lane, p + SO * dir(a + SA), h, 0.0);
+  let fc = sense(lane, p + SO * dir(a), h, 0.0);
+  let fr = sense(lane, p + SO * dir(a - SA), h, 0.0);
+  if (fc > fl && fc > fr) {
+  } else if (fc < fl && fc < fr) {
+    a = a + select(-RA, RA, rnd() < 0.5);
+  } else if (fl > fr) {
+    a = a + RA;
+  } else if (fr > fl) {
+    a = a - RA;
+  }
+  a = a + (rnd() - 0.5) * 2.0 * P(lane, P_turnNoise);
+
+  // Speed: oscillator wave, temperature, drying.
+  let localPhase = phase - 6.2831853 * length(p - pace) / max(P(lane, P_oscWavelength), 1.0);
+  let temp = F[L.oTemp + cell(p, 16u)];
+  var spd = P(lane, P_SS) * (1.0 + P(lane, P_oscAmp) * sin(localPhase)) * max(0.1, 1.0 + P(lane, P_temperatureSpeed) * (temp - 0.5));
+  if (cstate == 1u) {
+    spd = spd * 0.3;
+    if (rnd() < 0.3) { let d = pace - p; a = atan2(d.y, d.x); }
+  }
+
+  var np = p + spd * dir(a);
+  if (!insideDish(lane, np)) {
+    a = rnd() * 6.2831853;
+    np = p;
+  }
+  let c = cell(np, 1u);
+  atomicAdd(&U[L.oDep + c], u32(P(lane, P_deposit) * FX));
+  atomicAdd(&U[L.oCount + c], 1u);
+  if (F[L.oColonized + c] == 0.0) { F[L.oColonized + c] = f32(step + 1u); }
+
+  // Food bites (cumulative per food object).
+  let fid = atomicLoad(&U[L.oFoodGrid + cell(np, 8u)]);
+  if (fid > 0u && fid <= ${MAX_FOOD}u) { atomicAdd(&S[S_FOOD + fid - 1u], 1u); }
+
+  // Growth and death, staggered across agents.
+  let ge = max(1u, u32(P(lane, P_growthEvery)));
+  if (((i + step) % ge) == 0u) {
+    let dens = F[L.oDensity + c];
+    let light = F[L.oLight + cell(np, 2u)];
+    var pdie = P(lane, P_lightDeath) * light;
+    if (dens < P(lane, P_deathMinDensity)) { pdie = pdie + 0.5; }
+    if (dens > P(lane, P_deathMaxDensity)) { pdie = pdie + 0.5; }
+    if (alivePrev > budget && alivePrev > 0.0) {
+      let excess = (alivePrev - budget) / alivePrev;
+      pdie = pdie + P(lane, P_starveRate) * excess * f32(ge) * clamp(P(lane, P_densityRef) / max(dens, 0.01), 0.25, 4.0);
+    }
+    if (rnd() < pdie) {
+      state[i] = st & ~1u;
+      agentKill(i);
+      return 0u;
+    }
+    let room = clamp((budget - alivePrev) / max(budget, 1.0) * 4.0, 0.0, 1.0);
+    if ((cstate == 0u || cstate == 3u) && dens < P(lane, P_divMaxDensity) && rnd() < P(lane, P_divProb) * room) {
+      let ja = a + (rnd() - 0.5) * 1.2;
+      let bp = np + 0.5 * SO * dir(ja);
+      if (insideDish(lane, bp)) { agentRequestBirth(bp.x, bp.y, ja, st & ~1u, L.maxBirths); }
+    }
+  }
+  pos[i] = np;
+  heading[i] = a;
+  return eff + 1u;
+}
+
+@compute @workgroup_size(256)
+fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_index) li: u32) {
+  if (li < 64u) { atomicStore(&wAlive[li], 0u); }
+  workgroupBarrier();
+  let step = atomicLoad(&S[S_STEP]);
+  let r = agentStep(gid.x, step);
+  if (r > 0u) { atomicAdd(&wAlive[r - 1u], 1u); }
+  workgroupBarrier();
+  if (li < 64u) {
+    let v = atomicLoad(&wAlive[li]);
+    if (v > 0u) { atomicAdd(&S[S_ALIVE + (step & 1u) * 64u + li], v); }
+  }
+}
+`;
+
+// Half resolution upkeep: slime residue from occupancy, repellent decay.
+export const AUX_WGSL = /* wgsl */ `
+${LAYOUT_WGSL}
+@group(0) @binding(0) var<uniform> L: Layout;
+@group(0) @binding(1) var<storage, read> prm: array<f32>;
+@group(0) @binding(2) var<storage, read_write> F: array<f32>;
+@group(0) @binding(3) var<storage, read_write> U: array<atomic<u32>>;
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let w = L.N / 2u;
+  if (gid.x >= w || gid.y >= w) { return; }
+  let lane = 0u; // upkeep rates are taken from lane 0
+  let i = gid.y * w + gid.x;
+  let b = (gid.y * 2u) * L.N + gid.x * 2u;
+  let occ = atomicLoad(&U[L.oCount + b]) + atomicLoad(&U[L.oCount + b + 1u]) + atomicLoad(&U[L.oCount + b + L.N]) + atomicLoad(&U[L.oCount + b + L.N + 1u]);
+  let s = F[L.oSlime + i];
+  F[L.oSlime + i] = min(4.0, (s + prm[lane * PARAM_COUNT + P_slimeRate] * min(1.0, f32(occ))) * (1.0 - prm[lane * PARAM_COUNT + P_slimeDecay]));
+  F[L.oRepel + i] = F[L.oRepel + i] * (1.0 - prm[lane * PARAM_COUNT + P_repelDecay]);
+}
+`;
+
+// Quarter resolution: food objects emit attractant into chemo.
+export const EMIT_WGSL = /* wgsl */ `
+${LAYOUT_WGSL}
+@group(0) @binding(0) var<uniform> L: Layout;
+@group(0) @binding(1) var<storage, read> prm: array<f32>;
+@group(0) @binding(2) var<storage, read_write> F: array<f32>;
+@group(0) @binding(3) var<storage, read_write> U: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read> food: array<vec4f>;
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let w = L.N / 4u;
+  if (gid.x >= w || gid.y >= w) { return; }
+  let fw = L.N / 8u;
+  let fid = atomicLoad(&U[L.oFoodGrid + (gid.y / 2u) * fw + gid.x / 2u]);
+  if (fid == 0u || fid > ${MAX_FOOD}u) { return; }
+  let f = food[fid - 1u];
+  if (f.w <= 0.0) { return; }
+  let i = gid.y * w + gid.x;
+  F[L.oChemo + i] = F[L.oChemo + i] + prm[P_chemoEmit] * f.w;
+}
+`;
+
+// One thread: advance the GPU step counter (after every pass of a step).
+export const TICK_WGSL = /* wgsl */ `
+@group(0) @binding(0) var<storage, read_write> S: array<atomic<u32>>;
+@compute @workgroup_size(1)
+fn main() { atomicAdd(&S[${S_STEP}u], 1u); }
+`;
+
+// Scalpel: kills agents inside a capsule (x0, y0, x1, y1 in field cells, r in cells).
+export const CUT_WGSL = /* wgsl */ `
+${LAYOUT_WGSL}
+@group(0) @binding(0) var<uniform> L: Layout;
+@group(0) @binding(1) var<uniform> cut: vec4f;
+@group(0) @binding(2) var<uniform> cutR: vec4f;
+@group(0) @binding(3) var<storage, read_write> pos: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> state: array<u32>;
+@group(0) @binding(5) var<storage, read_write> counters: array<atomic<u32>>;
+@group(0) @binding(6) var<storage, read_write> freeList: array<u32>;
+@group(0) @binding(7) var<storage, read_write> births: array<vec4f>;
+${AGENT_WGSL_LIB}
+@compute @workgroup_size(256)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x;
+  if (i >= L.capacity) { return; }
+  let st = state[i];
+  if ((st & 1u) == 0u) { return; }
+  let p = pos[i];
+  let a = cut.xy; let b = cut.zw;
+  let pa = p - a; let ba = b - a;
+  let t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  if (length(pa - ba * t) < cutR.x) { state[i] = st & ~1u; agentKill(i); }
+}
+`;
+
+// Render-facing export: R = thickness from density, G = trail, B = colonized age marker, A = slime.
+export const EXPORT_WGSL = /* wgsl */ `
+${LAYOUT_WGSL}
+@group(0) @binding(0) var<uniform> L: Layout;
+@group(0) @binding(1) var<storage, read> F: array<f32>;
+@group(0) @binding(2) var outTex: texture_storage_2d<rgba16float, write>;
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= L.N || gid.y >= L.N) { return; }
+  let i = gid.y * L.N + gid.x;
+  let d = F[L.oDensity + i];
+  let t = F[L.oTrail + i];
+  let s = F[L.oSlime + (gid.y / 2u) * (L.N / 2u) + gid.x / 2u];
+  let col = F[L.oColonized + i];
+  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), 1.0 - exp(-t * L.trailScale), select(0.0, 1.0, col > 0.0), min(1.0, s)));
+}
+`;
+
+// Debug false-color view of any channel (by arena offset and width) into a texture.
+export const VIEW_WGSL = /* wgsl */ `
+struct V { off: u32, w: u32, isU32: u32, logScale: u32, scale: f32, outW: u32, p0: u32, p1: u32 };
+@group(0) @binding(0) var<uniform> Vw: V;
+@group(0) @binding(1) var<storage, read> F: array<f32>;
+@group(0) @binding(2) var<storage, read> U: array<u32>;
+@group(0) @binding(3) var outTex: texture_storage_2d<rgba16float, write>;
+fn turbo(x: f32) -> vec3f {
+  let t = clamp(x, 0.0, 1.0);
+  let r = 0.1357 + t * (4.5974 - t * (42.3277 - t * (130.5887 - t * (150.5666 - t * 58.1375))));
+  let g = 0.0914 + t * (2.1856 + t * (4.8052 - t * (14.0195 - t * (4.2109 + t * 2.7747))));
+  let b = 0.1067 + t * (12.5925 - t * (60.1097 - t * (109.0745 - t * (88.5066 - t * 26.8183))));
+  return clamp(vec3f(r, g, b), vec3f(0.0), vec3f(1.0));
+}
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= Vw.outW || gid.y >= Vw.outW) { return; }
+  let sx = gid.x * Vw.w / Vw.outW;
+  let sy = gid.y * Vw.w / Vw.outW;
+  let i = Vw.off + sy * Vw.w + sx;
+  var v = select(F[i], f32(U[i]), Vw.isU32 != 0u);
+  v = v * Vw.scale;
+  if (Vw.logScale != 0u) { v = log2(1.0 + max(v, 0.0)) / 8.0; }
+  let c = select(turbo(v), vec3f(0.0), v <= 0.0);
+  textureStore(outTex, vec2i(gid.xy), vec4f(c, 1.0));
+}
+`;
