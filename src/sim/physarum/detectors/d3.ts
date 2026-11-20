@@ -51,6 +51,8 @@ export interface D3Measure {
   reached: number;
   /** Names of the towns off that component. */
   missing: string[];
+  /** The extracted network that was scored. */
+  graph: Graph;
 }
 
 const band = (p: Readonly<Record<string, unknown>>, k: string, def: readonly [number, number]): readonly [number, number] => {
@@ -146,7 +148,7 @@ export function measureD3(grid: Float32Array, opts: D3Options): D3Measure {
   const on = new Set<number>();
   g.nodes.forEach((v, i) => { if (v.food >= 0 && find(i) === bestRoot) on.add(v.food); });
   const missing = TOKYO.nodes.filter((_, k) => !on.has(k)).map((n) => n.name);
-  return { score, waterFraction: total > 0 ? over / total : 0, waterMm: over * TOKYO.mmPerUnit, reached, missing };
+  return { score, waterFraction: total > 0 ? over / total : 0, waterMm: over * TOKYO.mmPerUnit, reached, missing, graph: g };
 }
 
 const inBand = (v: number, b: readonly [number, number]): boolean => v >= b[0] && v <= b[1];

@@ -1,7 +1,8 @@
 // Shot list, flicker metric and perf (handoff/QA.md section 2, PLAN 2.4, STUDIO_PIPELINE 6).
 //   npm run qa:shots            S1, S2, S3 (M2) and S4, S5 (M3) at 2560x1440 plus flicker and perf
 //   npm run qa:shots -- --only S2
-//   npm run qa:perf             perf only
+//   npm run qa:perf             perf only (growth preset, then the maze and Tokyo scenarios while consolidating)
+//   npm run qa:shots -- --only perfcons   perf while consolidating only
 // Writes qa/shots/m2/*.png (S1 to S3), qa/shots/m3/*.png (S4, S5) and qa/results/m2-shots.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { withLook, runActions } from './look.mjs';
@@ -20,12 +21,13 @@ const SHOTS = [
   { id: 'S1', name: 'bench', query: 'preset=growth&seed=3', actions: [{ run: 1600 }, { view: 'bench', snap: true }, { frames: 40 }] },
   { id: 'S2', name: 'macro-front', query: 'preset=growth&seed=3', actions: [{ run: 900 }, { zoom: 3.4, px: -0.17, py: 0.075, snap: true }, { frames: 40 }] },
   { id: 'S3', name: 'lightbox-network', query: 'preset=cities&seed=2', actions: [{ run: 2600 }, { lb: true, snap: true }, { zoom: 1.3, px: 0.0, py: 0.02, snap: true }, { frames: 40 }] },
-  // M3. S4: Tokyo with the real-rail overlay and the results panel (live extraction of the gel).
-  // The dish sits left of centre so the panel at the right does not cover it.
-  { id: 'S4', name: 'tokyo-rail-results', out: 'qa/shots/m3', query: 'preset=tokyo&seed=2&ov=rail', actions: [{ run: 9000 }, { zoom: 1.0, px: 0.12, py: 0.0, snap: true }, { frames: 30 }, { analyze: true }, { frames: 10 }] },
-  // S5: the maze. The solver feedback (retraction to one tube) is not integrated yet, so this is the
-  // sim's own long-run state (see the M3 report).
-  { id: 'S5', name: 'maze', out: 'qa/shots/m3', query: 'preset=maze&seed=1', actions: [{ run: 4000 }, { zoom: 1.08, px: -0.06, py: 0.0, snap: true }, { frames: 40 }] },
+  // M3. The maze and tokyo presets run the harness scenarios (d2-maze, d3-tokyo) including the
+  // consolidation solver, so these are the detector-judged runs as the player sees them.
+  // S4: Tokyo at 26 sim hours (6000 steps at 15.6 s) with the real-rail overlay and the results panel
+  // (live D3 measurement). The dish sits left of centre so the panel at the right does not cover it.
+  { id: 'S4', name: 'tokyo-rail-results', out: 'qa/shots/m3', query: 'preset=tokyo&seed=2&ov=rail', actions: [{ run: 6000 }, { zoom: 1.0, px: 0.12, py: 0.0, snap: true }, { frames: 30 }, { analyze: true }, { frames: 10 }] },
+  // S5: the maze solved, 8 sim hours after the food blocks went in (6000 steps at 7.2 s; food at 2000).
+  { id: 'S5', name: 'maze', out: 'qa/shots/m3', query: 'preset=maze&seed=1', actions: [{ run: 6000 }, { zoom: 1.08, px: -0.06, py: 0.0, snap: true }, { frames: 40 }] },
 ];
 
 const results = { date: new Date().toISOString(), size: [W, H], shots: [], flicker: null, perf: null };
@@ -63,6 +65,15 @@ if (!only || only.includes('perf') || perfOnly) {
   results.perf = { macro: r.perf, bench: r2.perf };
   console.log('perf macro', JSON.stringify(r.perf));
   console.log('perf bench', JSON.stringify(r2.perf));
+}
+
+if (!only || only.includes('perfcons') || perfOnly) {
+  // Perf while consolidating (Macro, 1440p): the scenario presets with the solver running in its worker.
+  const rt = await withLook('preset=tokyo&seed=2&ov=rail', (page) => runActions(page, [{ run: 2400 }, { frames: 30 }, { perf: 240 }], () => {}), { width: W, height: H });
+  const rm = await withLook('preset=maze&seed=1', (page) => runActions(page, [{ run: 2200 }, { frames: 30 }, { perf: 240 }], () => {}), { width: W, height: H });
+  results.perfConsolidating = { tokyo: rt.perf, maze: rm.perf };
+  console.log('perf tokyo consolidating', JSON.stringify(rt.perf));
+  console.log('perf maze consolidating', JSON.stringify(rm.perf));
 }
 
 writeFileSync('qa/results/m2-shots.json', JSON.stringify(results, null, 2));

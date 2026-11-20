@@ -815,6 +815,78 @@
       "status": "draft",
       "notes": "3 shot(s)",
       "milestone": "M2"
+    },
+    {
+      "id": "critic-2026-11-20T11-41-50-080Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m3",
+      "usd": 0.003349,
+      "output": "qa/results/critic-m3-run1.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M2"
+    },
+    {
+      "id": "critic-2026-11-20T11-42-26-718Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m3",
+      "usd": 0.003345,
+      "output": "qa/results/critic-m3-run2.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M2"
+    },
+    {
+      "id": "critic-2026-11-20T11-42-55-658Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m3",
+      "usd": 0.003361,
+      "output": "qa/results/critic-m3-run3.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M2"
+    },
+    {
+      "id": "critic-2026-11-20T11-45-46-613Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m3",
+      "usd": 0.003429,
+      "output": "qa/results/critic-m3.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M2"
+    },
+    {
+      "id": "critic-2026-11-20T11-46-20-266Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m3",
+      "usd": 0.003457,
+      "output": "qa/results/critic-m3.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M2"
+    },
+    {
+      "id": "critic-2026-11-20T11-46-43-405Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m3",
+      "usd": 0.003557,
+      "output": "qa/results/critic-m3.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M2"
     }
   ]
 }

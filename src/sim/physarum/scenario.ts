@@ -48,95 +48,30 @@
 // meta(): see detectors/meta.ts (colony table, food, run history, merge log).
 
 import { registerScenarioKind, type ScenarioContext, type ScenarioInstance } from '../../core/harness';
-import type { FieldPainter } from '../../core/fields/ops.ts';
-import { PhysarumSim, type Inoculum } from './sim.ts';
-import { defaultParams, withOverrides } from './params.ts';
+import type { PhysarumSim } from './sim.ts';
 import type { ColonyEvent, ColonyUpdateResult } from './colonies/index.ts';
 import {
-  SIGNIFICANT_FRACTION, type ColonyRow, type HistoryEntry, type MergeColony, type MergeEntry, type PhysarumMeta, type SetHEntry,
+  SIGNIFICANT_FRACTION, type ColonyRow, type HistoryEntry, type MergeColony, type MergeEntry, type PhysarumMeta,
 } from './detectors/meta.ts';
 import { registerPhysarumDetectors } from './detectors/index.ts';
-import { loadLayout, mazeCorridorInoculum, type Layout } from './layouts.ts';
-import { Consolidator, type ConsolidateOptions, type ConsolidateStats } from './consolidate.ts';
+import type { ConsolidateStats } from './consolidate.ts';
 import { getProbe, type ProbeSample } from './probes.ts';
+import { DOWNSAMPLE, PHYSARUM_KIND, PhysarumRun, num } from './run.ts';
 
-export const PHYSARUM_KIND = 'physarum';
+export { PHYSARUM_KIND } from './run.ts';
 
-const DOWNSAMPLE = 4;
 const HISTORY_CAP = 20000;
 const MERGE_CAP = 500;
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-
-function num(o: Record<string, unknown>, key: string, def?: number): number {
-  const v = o[key];
-  if (v === undefined && def !== undefined) return def;
-  if (!isNum(v)) throw new Error(`${PHYSARUM_KIND}: ${key} must be a number`);
-  return v;
-}
-
-function numArray(v: unknown, len: number, what: string): number[] {
-  if (!Array.isArray(v) || v.length !== len || !v.every(isNum)) throw new Error(`${PHYSARUM_KIND}: ${what} must be ${len} numbers`);
-  return v as number[];
-}
-
-interface ScenarioEvent {
-  tick: number;
-  action: 'cut' | 'paint' | 'addFood' | 'water' | 'setHumidity' | 'setH' | 'layoutFood';
-  raw: Record<string, unknown>;
-}
-
-const ACTIONS = new Set(['cut', 'paint', 'addFood', 'water', 'setHumidity', 'setH', 'layoutFood']);
-
-function parseEvents(v: unknown): ScenarioEvent[] {
-  if (v === undefined) return [];
-  if (!Array.isArray(v)) throw new Error(`${PHYSARUM_KIND}: events must be an array`);
-  const out = v.map((e: unknown, i): ScenarioEvent => {
-    if (!isObj(e) || !(Number.isSafeInteger(e.tick) && (e.tick as number) >= 0) || typeof e.action !== 'string' || !ACTIONS.has(e.action)) {
-      throw new Error(`${PHYSARUM_KIND}: events[${i}] needs an integer tick >= 0 and an action in ${[...ACTIONS].join(', ')}`);
-    }
-    return { tick: e.tick as number, action: e.action as ScenarioEvent['action'], raw: e };
-  });
-  return out.sort((a, b) => a.tick - b.tick);
-}
-
-function parsePainter(o: Record<string, unknown>): FieldPainter {
-  const p = isObj(o.painter) ? o.painter : o;
-  if (typeof p.channel !== 'string' || !isObj(p.shape) || !isNum(p.value) || typeof p.mode !== 'string') {
-    throw new Error(`${PHYSARUM_KIND}: painter needs channel, shape, value and mode`);
-  }
-  return p as unknown as FieldPainter;
-}
-
-function parseInoculum(v: unknown): Inoculum[] {
-  const list = Array.isArray(v) ? v : v === undefined ? [] : [v];
-  if (list.length === 0) throw new Error(`${PHYSARUM_KIND}: inoculum is required`);
-  return list.flatMap((o: unknown): Inoculum[] => {
-    if (!isObj(o)) throw new Error(`${PHYSARUM_KIND}: inoculum entries must be objects`);
-    if (o.layout === 'corridors') return mazeCorridorInoculum(o);
-    return [{ x: num(o, 'x'), y: num(o, 'y'), radius: num(o, 'radius'), agents: Math.round(num(o, 'agents')) }];
-  });
-}
-
 class PhysarumScenario implements ScenarioInstance {
+  readonly run: PhysarumRun;
   readonly sim: PhysarumSim;
   private readonly device: GPUDevice;
   private readonly down: ReturnType<PhysarumSim['ops']['downsampler']>;
-  private readonly gpuEvents: ScenarioEvent[];
-  private readonly cpuEvents: ScenarioEvent[];
-  private readonly labelEverySteps: number;
-  private readonly dishMm: number;
   private readonly history: HistoryEntry[] = [];
   private readonly merges: MergeEntry[] = [];
-  private readonly setHLog: SetHEntry[] = [];
   private prevIdGrid: Int32Array | null = null;
-  private readonly layout: Layout | null;
   private readonly thickMode: boolean;
-  private readonly readbackDiv: number;
-  private readonly readbackMax: boolean;
-  private readonly consolidator: Consolidator | null;
-  private readonly foodWeights: number[] = [];
   private readonly probeIds: string[];
   private readonly probeData: Record<string, ProbeSample[]> = {};
   private readonly thicknessEvery: number;
@@ -147,122 +82,34 @@ class PhysarumScenario implements ScenarioInstance {
     const p = config.params;
     this.params = p;
     this.device = gpu.device;
-    this.layout = loadLayout(p.layout);
-    const size = num(p, 'fieldSize', 1024);
-    const capacity = num(p, 'capacity', 1_000_000);
-    this.dishMm = num(p, 'dishMm', this.layout?.dishMm ?? 90);
-    this.labelEverySteps = num(p, 'labelEverySteps', 100);
-    const strain = p.strain ?? 'default';
-    if (strain !== 'default') throw new Error(`${PHYSARUM_KIND}: unknown strain "${String(strain)}" (only "default" in M1)`);
-    const { params, unknown } = withOverrides(defaultParams(), isObj(p.overrides) ? p.overrides : undefined);
-    if (unknown.length) throw new Error(`${PHYSARUM_KIND}: unknown or non-numeric overrides: ${unknown.join(', ')}`);
-    if (p.secondsPerStep !== undefined) params.secondsPerStep = num(p, 'secondsPerStep');
-
-    this.sim = new PhysarumSim(this.device, {
-      size, capacity, seed, params, humidity: num(p, 'humidity', 0.8),
-      ...(p.labelThreshold !== undefined ? { labelThreshold: num(p, 'labelThreshold') } : {}),
-    });
-    this.sim.seedInoculum(parseInoculum(p.inoculum));
-    if (this.layout) {
-      for (const pt of this.layout.painters) this.sim.paint(pt);
-      for (const f of this.layout.food) this.addFood(f.x, f.y, f.radius, f.P, f.C, f.weight);
-    }
-    if (p.food !== undefined) {
-      if (!Array.isArray(p.food)) throw new Error(`${PHYSARUM_KIND}: food must be an array`);
-      for (const f of p.food) {
-        if (!isObj(f)) throw new Error(`${PHYSARUM_KIND}: food entries must be objects`);
-        this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1));
-      }
-    }
-    if (p.paint !== undefined) {
-      if (!Array.isArray(p.paint)) throw new Error(`${PHYSARUM_KIND}: paint must be an array`);
-      for (const pt of p.paint) {
-        if (!isObj(pt)) throw new Error(`${PHYSARUM_KIND}: paint entries must be objects`);
-        this.sim.paint(parsePainter(pt));
-      }
-    }
-    const events = parseEvents(p.events);
-    for (const e of events) this.validateEvent(e);
-    this.gpuEvents = events.filter((e) => e.action !== 'setH');
-    this.cpuEvents = events.filter((e) => e.action === 'setH');
+    this.run = new PhysarumRun(this.device, p, seed);
+    this.sim = this.run.sim;
     // Max over each 4x4 block: thin tubes hold sparse agents (soft exclusion, cellCap 1), so a mean washes them out.
     this.down = this.sim.ops.downsampler('density', DOWNSAMPLE, p.readbackPool === 'mean' ? 'mean' : 'max');
     this.thickMode = p.readback === 'thickness';
     if (p.readback !== undefined && p.readback !== 'density' && p.readback !== 'thickness') throw new Error(`${PHYSARUM_KIND}: readback must be "density" or "thickness"`);
-    this.readbackDiv = num(p, 'readbackDiv', DOWNSAMPLE);
-    this.readbackMax = p.readbackPool !== 'mean';
-    if (p.consolidate !== undefined) {
-      if (!isObj(p.consolidate)) throw new Error(`${PHYSARUM_KIND}: consolidate must be an object`);
-      const c = p.consolidate as ConsolidateOptions;
-      this.consolidator = new Consolidator({ ...c, readbackDiv: this.readbackDiv, readbackMax: this.readbackMax, foodWeights: this.foodWeights }, seed);
-    } else {
-      this.consolidator = null;
-    }
     if (p.probes !== undefined && !(Array.isArray(p.probes) && p.probes.every((x) => typeof x === 'string'))) throw new Error(`${PHYSARUM_KIND}: probes must be a list of probe ids`);
     this.probeIds = (p.probes as string[] | undefined) ?? [];
     for (const id of this.probeIds) {
       if (!getProbe(id)) throw new Error(`${PHYSARUM_KIND}: unknown probe "${id}"`);
       this.probeData[id] = [];
     }
-    this.thicknessEvery = num(p, 'thicknessEverySteps', this.consolidator?.opts.everySteps ?? 500);
+    this.thicknessEvery = num(p, 'thicknessEverySteps', this.run.consolidator?.opts.everySteps ?? 500);
     this.hookTracker();
-  }
-
-  private addFood(x: number, y: number, radius: number, P: number, C: number, weight = 1): void {
-    this.sim.addFood(x, y, radius, P, C);
-    this.foodWeights.push(weight);
-  }
-
-  private validateEvent(e: ScenarioEvent): void {
-    const r = e.raw;
-    switch (e.action) {
-      case 'cut': numArray(r.capsule, 5, 'cut.capsule'); break;
-      case 'paint': parsePainter(r); break;
-      case 'addFood': for (const k of ['x', 'y', 'radius', 'P', 'C']) num(r, k); break;
-      case 'water': numArray(r.circle, 3, 'water.circle'); if (r.value !== undefined) num(r, 'value'); break;
-      case 'setHumidity': num(r, 'value'); break;
-      case 'setH': numArray(r.line, 4, 'setH.line'); num(r, 'hLeft'); num(r, 'hRight'); break;
-      case 'layoutFood': if (!this.layout) throw new Error(`${PHYSARUM_KIND}: layoutFood needs a layout`); break;
-    }
-  }
-
-  private applyGpuEvent(e: ScenarioEvent): void {
-    const r = e.raw;
-    const sim = this.sim;
-    switch (e.action) {
-      case 'cut': {
-        const [x0, y0, x1, y1, rad] = numArray(r.capsule, 5, 'cut.capsule') as [number, number, number, number, number];
-        sim.cut(x0, y0, x1, y1, rad);
-        break;
-      }
-      case 'paint': sim.paint(parsePainter(r)); break;
-      case 'addFood': this.addFood(num(r, 'x'), num(r, 'y'), num(r, 'radius'), num(r, 'P'), num(r, 'C'), num(r, 'weight', 1)); break;
-      case 'layoutFood': for (const f of this.layout?.laterFood ?? []) this.addFood(f.x, f.y, f.radius, f.P, f.C, f.weight); break;
-      case 'water': {
-        const [x, y, rad] = numArray(r.circle, 3, 'water.circle') as [number, number, number];
-        sim.paint({ channel: 'humidity', shape: { circle: [x, y, rad] }, value: num(r, 'value', 1), mode: 'max' });
-        break;
-      }
-      case 'setHumidity': sim.paint({ channel: 'humidity', shape: { circle: [0.5, 0.5, 2] }, value: num(r, 'value'), mode: 'set' }); break;
-      case 'setH': break;
-    }
   }
 
   step(n: number): void {
     let remaining = n;
+    const run = this.run;
     while (remaining > 0) {
       // Events due now (after exactly stepIndex steps). Each submits its own work after the steps before it.
-      while (this.gpuEvents.length > 0 && (this.gpuEvents[0]?.tick ?? Infinity) <= this.sim.stepIndex) {
-        const e = this.gpuEvents.shift();
-        if (e) this.applyGpuEvent(e);
-      }
-      const next = this.gpuEvents[0]?.tick ?? Infinity;
-      const k = Math.max(1, Math.min(remaining, next - this.sim.stepIndex));
+      run.applyDueGpuEvents();
+      const k = Math.max(1, Math.min(remaining, run.stepsToNextEvent()));
       const enc = this.device.createCommandEncoder({ label: `physarum-x${k}` });
       this.sim.encodeSteps(enc, k);
       remaining -= k;
       if (remaining === 0) {
-        if (this.thickMode) this.sim.encodeThicknessDown(enc, this.readbackDiv, this.readbackMax);
+        if (this.thickMode) this.sim.encodeThicknessDown(enc, run.readbackDiv, run.readbackMax);
         else this.down.encode(enc);
       }
       this.device.queue.submit([enc.finish()]);
@@ -274,7 +121,7 @@ class PhysarumScenario implements ScenarioInstance {
       // The same buffer every call (encodeThicknessDown reuses it for a fixed block size), filled at the
       // end of step(); before the first step it is filled here.
       const enc = this.device.createCommandEncoder();
-      const d = this.sim.encodeThicknessDown(enc, this.readbackDiv, this.readbackMax);
+      const d = this.sim.encodeThicknessDown(enc, this.run.readbackDiv, this.run.readbackMax);
       if (this.sim.stepIndex === 0) this.device.queue.submit([enc.finish()]);
       return { buffer: d.buffer, byteLength: d.bytes };
     }
@@ -283,12 +130,9 @@ class PhysarumScenario implements ScenarioInstance {
 
   async update(): Promise<void> {
     const sim = this.sim;
-    await sim.update({ labelEverySteps: this.labelEverySteps });
+    await sim.update({ labelEverySteps: this.run.labelEverySteps });
     await this.thicknessWork();
-    while (this.cpuEvents.length > 0 && (this.cpuEvents[0]?.tick ?? Infinity) < sim.stepIndex) {
-      const e = this.cpuEvents.shift();
-      if (e) this.applySetH(e);
-    }
+    this.run.applyDueCpuEvents();
     this.pushHistory();
   }
 
@@ -381,10 +225,11 @@ class PhysarumScenario implements ScenarioInstance {
   /** Thickness readback for probes and the consolidation solver (GPU idle). */
   private async thicknessWork(): Promise<void> {
     const sim = this.sim;
-    const consolidateDue = this.consolidator?.due(sim) ?? false;
+    const cons = this.run.consolidator;
+    const consolidateDue = cons?.due(sim) ?? false;
     const probesDue = this.probeIds.length > 0 && sim.stepIndex - this.lastThicknessStep >= this.thicknessEvery;
     if (!consolidateDue && !probesDue) return;
-    const th = await sim.readThickness(this.readbackDiv, this.readbackMax);
+    const th = await sim.readThickness(this.run.readbackDiv, this.run.readbackMax);
     this.lastThicknessStep = th.step;
     for (const id of this.probeIds) {
       const fn = getProbe(id);
@@ -393,24 +238,7 @@ class PhysarumScenario implements ScenarioInstance {
       try { series.push({ t: th.step, v: fn(th, this.params) }); } catch (e) { console.error(`[physarum scenario] probe ${id} failed: ${e instanceof Error ? e.message : String(e)}`); }
       if (series.length > HISTORY_CAP) series.shift();
     }
-    if (consolidateDue && this.consolidator) await this.consolidator.run(sim, th);
-  }
-
-  private applySetH(e: ScenarioEvent): void {
-    const [x0, y0, x1, y1] = numArray(e.raw.line, 4, 'setH.line') as [number, number, number, number];
-    const hLeft = num(e.raw, 'hLeft');
-    const hRight = num(e.raw, 'hRight');
-    const lw = this.sim.size / 8; // label grid width
-    const entry: SetHEntry = { t: this.sim.stepIndex, hLeft, hRight, assigned: [] };
-    for (const c of this.sim.tracker.colonies) {
-      const cx = c.cx / lw;
-      const cy = c.cy / lw;
-      const cross = (x1 - x0) * (cy - y0) - (y1 - y0) * (cx - x0);
-      const side = cross > 0 ? 'left' : 'right';
-      c.h = side === 'left' ? hLeft : hRight;
-      entry.assigned.push({ id: c.id, h: c.h, side });
-    }
-    this.setHLog.push(entry);
+    if (consolidateDue && cons) await cons.run(sim, th);
   }
 
   private significantCount(): number {
@@ -440,7 +268,7 @@ class PhysarumScenario implements ScenarioInstance {
     const food = sim.food.map((f) => ({
       id: f.id, x: f.x / sim.size, y: f.y / sim.size, remaining: (f.P + f.C) / Math.max(1e-9, f.P0 + f.C0),
     }));
-    const cons = this.consolidator;
+    const cons = this.run.consolidator;
     const consolidation = cons ? {
       runs: cons.log.length, applied: cons.log.filter((s) => s.applied).length,
       firstApplied: cons.log.find((s) => s.applied)?.step ?? -1,
@@ -448,8 +276,8 @@ class PhysarumScenario implements ScenarioInstance {
       last: cons.log.slice(-5) as ConsolidateStats[],
     } : null;
     const m: PhysarumMeta & { dishMm: number; probes: Record<string, ProbeSample[]>; consolidation: typeof consolidation } = {
-      step: sim.stepIndex, simSeconds: sim.simSeconds, aliveTotal: sim.aliveTotal, dishMm: this.dishMm,
-      colonies, food, history: this.history, merges: this.merges, setH: this.setHLog, probes: this.probeData, consolidation,
+      step: sim.stepIndex, simSeconds: sim.simSeconds, aliveTotal: sim.aliveTotal, dishMm: this.run.dishMm,
+      colonies, food, history: this.history, merges: this.merges, setH: this.run.setHLog, probes: this.probeData, consolidation,
     };
     return m as unknown as Record<string, unknown>;
   }

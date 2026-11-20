@@ -85,13 +85,44 @@ function capsuleShape(x0: number, y0: number, x1: number, y1: number, r: number)
 }
 
 /** Extrudes shapes upward from the agar surface to `height` (world units). */
-function standOnAgar(shapes: THREE.Shape[], height: number, mat: THREE.Material): THREE.Mesh {
-  const geo = new THREE.ExtrudeGeometry(shapes, { depth: height, bevelEnabled: false, curveSegments: 6 });
+function standOnAgar(shapes: THREE.Shape[], height: number, mat: THREE.Material, bevel = 0): THREE.Mesh {
+  const geo = new THREE.ExtrudeGeometry(shapes, bevel > 0
+    ? { depth: height - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.9, bevelOffset: -bevel * 0.9, bevelSegments: 4, curveSegments: 6 }
+    : { depth: height, bevelEnabled: false, curveSegments: 6 });
+  if (bevel > 0) geo.translate(0, 0, bevel);
   // Extrusion runs along +z; rotating +90 degrees about x maps shape y to world z and +z to -y.
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = Math.PI / 2;
   mesh.position.y = AGAR_TOP + height;
   return mesh;
+}
+
+/** Oat agar: warm translucent base with scattered flakes of ground oat (seeded, deterministic). */
+function oatFleckTexture(): THREE.CanvasTexture {
+  const n = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#b9a173';
+  ctx.fillRect(0, 0, n, n);
+  let seed = 7;
+  const rnd = (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 2600; i++) {
+    const x = rnd() * n; const y = rnd() * n; const r = 0.6 + rnd() * rnd() * 4.5;
+    const light = rnd() < 0.55;
+    const v = light ? 200 + rnd() * 40 : 120 + rnd() * 40;
+    ctx.fillStyle = `rgba(${v + 18}, ${v}, ${v - 40}, ${0.35 + rnd() * 0.45})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * (0.4 + rnd() * 0.6), rnd() * Math.PI, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  // Extrusion UVs are shape coordinates (dish units, the block is about 0.1 across).
+  t.repeat.set(9, 9);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }
 
 export interface LevelProps {
@@ -120,11 +151,16 @@ export function buildLevel(level: LevelId): LevelProps {
   group.add(walls);
   // Food blocks: 0.5 cm tall agar with ground oats (paper Fig. 1), scaled with the maze.
   const blockH = (MAZE.foodBlocks[0]?.paperSizeCm[0] ?? 0.5) * 10 * MAZE.scale / MAZE.mmPerUnit;
-  const oatAgar = new THREE.MeshPhysicalMaterial({ color: 0xa8956a, roughness: 0.4, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.2, transparent: true, opacity: 0.82 });
+  // Cut agar with ground oats: soft bevelled edges, oat flecks, wet sheen; nearly opaque so the
+  // tube that reaches under the block does not show through as a clipping line.
+  const oatAgar = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, map: oatFleckTexture(), roughness: 0.45, metalness: 0, clearcoat: 0.9, clearcoatRoughness: 0.15,
+    transparent: true, opacity: 0.96,
+  });
   for (const b of MAZE.foodBlocks) {
     const [x0, y0, x1, y1] = b.rect;
     const s = new THREE.Shape([sp(x0, y0), sp(x1, y0), sp(x1, y1), sp(x0, y1)]);
-    const m = standOnAgar([s], blockH, oatAgar);
+    const m = standOnAgar([s], blockH, oatAgar, blockH * 0.25);
     m.name = `food-block-${b.id}`;
     m.renderOrder = 1;
     group.add(m);

@@ -285,3 +285,85 @@ Appended by `npm run critic`. Anything the critic scored 3 or less on any rubric
   - Lighting on the agar and slime veins lacks depth and appears washed out and flat across the dish
   - Composition feels sparse and lacks gameplay context or compelling contrast for a marketing screenshot
 
+### 2026-11-20 m3/S4-tokyo-rail-results.png
+- Low scores: (e) no aliasing, banding or shimmering: 3
+- Issues:
+  - Thin white rail network lines show noticeable aliasing and jaggedness across the dish
+
+### 2026-11-20 m3/S5-maze.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 2; (c) no placeholder or debug art visible: 1; (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - Large untextured beige rectangular blocks look like placeholder greybox geometry on left and bottom right
+  - Slime vein clips strangely underneath the opaque rectangular blocks
+  - Maze walls appear like wireframe or debug capsule collider visualization rather than physical lab barriers
+  - Image looks like an early tech prototype rather than a finished store-ready game
+
+### 2026-11-20 m3/S4-tokyo-rail-results.png
+- Low scores: (e) no aliasing, banding or shimmering: 3
+- Issues:
+  - Thin white rail overlay lines show visible aliasing and staircasing across the dish
+
+### 2026-11-20 m3/S5-maze.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 2; (c) no placeholder or debug art visible: 1; (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - Large solid beige rectangular boxes on left and bottom look like crude placeholder geometry
+  - Beige rectangular boxes clash with the realistic glassware aesthetic
+  - Beige boxes clumsily intersect and clip through the outer maze walls
+  - Scene looks unfinished due to untextured blocker/entry boxes, making it unfit for a store page
+
+### 2026-11-20 m3/S4-tokyo-rail-results.png
+- Low scores: (e) no aliasing, banding or shimmering: 3
+- Issues:
+  - Thin white rail overlay vector lines exhibit visible stairstepping and aliasing across the Petri dish center.
+
+### 2026-11-20 m3/S5-maze.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 2; (c) no placeholder or debug art visible: 1; (g) nothing overlapping or clipped: 2; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - Large beige rectangular blocks appear to be raw placeholder or greybox primitives
+  - Left beige box overlaps and clips through the petri dish rim and maze border
+  - Bottom beige box intersects the outer dish rim awkwardly with slime vein clipping underneath
+  - Scene looks unfinished due to untextured blocker geometry, unsuitable for store page
+
+### 2026-11-20 m3/S4-tokyo-rail-results.png
+- Low scores: (e) no aliasing, banding or shimmering: 3
+- Issues:
+  - Thin white rail overlay vector lines exhibit visible stairstepping and aliasing across the Petri dish
+
+### 2026-11-20 m3/S5-maze.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 2; (c) no placeholder or debug art visible: 2; (d) lighting has a clear key light and depth: 3; (g) nothing overlapping or clipped: 2; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - maze walls appear as semi-transparent capsule gizmos rather than physical maze barriers
+  - two large beige textured rectangular slabs look like placeholder geometry placed randomly on the petri dish rim
+  - extreme specular bloom hot-spot on the left circular rim creates harsh visual distraction
+  - slime mold vein clips directly through maze wall geometry at the left entrance
+  - overall composition lacks contextual lab apparatus and visual polish for a store page
+
+### 2026-11-20 m3/S4-tokyo-rail-results.png
+- Low scores: (g) nothing overlapping or clipped: 3
+- Issues:
+  - The scientific results UI card in the top right overlaps significantly with the edge of the circular Petri dish viewport and background canvas, cutting into the main visual focus.
+
+### 2026-11-20 m3/S5-maze.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 2; (c) no placeholder or debug art visible: 2; (d) lighting has a clear key light and depth: 3; (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - maze walls appear as semi-transparent capsule primitives rather than physical barriers
+  - the two beige rectangular blocks look like untextured placeholder blocks or biscuits placed awkwardly
+  - intense localized glare/lens flare on the left edge lacks physical grounding
+  - slime mold strand looks like an extruded golden wire rather than an organic plasmodium network
+  - no UI text or context provided to indicate gameplay mechanics
+
+### 2026-11-20 m3/S4-tokyo-rail-results.png
+- Low scores: (e) no aliasing, banding or shimmering: 3; (g) nothing overlapping or clipped: 3
+- Issues:
+  - Thin white rail overlay vector lines exhibit noticeable aliasing and jaggedness across the network
+  - Top right corner UI card partially overlaps and obscures the edge of the petri dish and the dark background rim
+
+### 2026-11-20 m3/S5-maze.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 2; (c) no placeholder or debug art visible: 2; (d) lighting has a clear key light and depth: 3; (e) no aliasing, banding or shimmering: 3; (g) nothing overlapping or clipped: 2; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - Maze walls look like semi-transparent debug capsule colliders or simple glowing strokes rather than realistic lab obstacles
+  - Two beige rectangular blocks look like untextured placeholder food pads or debug geometry clipping outside the maze
+  - Lens flare or specular blown-out hotspot on the upper left dish rim is distracting and unmotivated
+  - Strong banding and muddy compression artifacts in the dark background around the dish
+  - Slime path looks like a low-poly extruded spline rather than organic biological plasmodium
+

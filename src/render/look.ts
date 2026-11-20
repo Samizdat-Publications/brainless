@@ -8,6 +8,8 @@ import * as THREE from 'three/webgpu';
 import { createGpu } from '../core/gpu/device.ts';
 import { TimestampProfiler } from '../core/gpu/timestamps.ts';
 import { PhysarumSim } from '../sim/physarum/sim.ts';
+import { PhysarumRun } from '../sim/physarum/run.ts';
+import { ConsolidateClient, type ConsolidateReply } from '../sim/physarum/consolidate-client.ts';
 import { PARAM_INDEX, type ParamKey } from '../sim/physarum/params.ts';
 import { GelField } from './gelfield.ts';
 import { World, type ViewName } from './world.ts';
@@ -68,6 +70,9 @@ export interface LookApi {
   results: ResultsPanel | null;
   /** The readback the extraction sees: gel coverage at about 512 squared (for QA). */
   gelGrid(): Promise<{ grid: Float32Array; w: number }>;
+  /** Level presets: the harness scenario run behind the dish, and its consolidation worker. */
+  run: PhysarumRun | null;
+  consolidation: ConsolidateClient | null;
 }
 
 declare global { interface Window { __LOOK__?: LookApi } }
@@ -90,18 +95,28 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const num = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d);
   const gpu = await createGpu();
   const device = gpu.device;
-  const size = num('size', 2048);
   const presetName = (q.get('preset') ?? 'growth') as keyof typeof PRESETS;
   const preset: Preset = PRESETS[presetName] ?? PRESETS.growth;
-  const sim = new PhysarumSim(device, { size, capacity: num('cap', preset.capacity ?? 1_000_000), seed: num('seed', 1), humidity: preset.humidity ?? 0.85 });
-  for (const [k, v] of Object.entries(preset.params ?? {})) sim.params[0]![k as ParamKey] = v;
+  const seed = num('seed', 1);
+  // Level presets build the harness scenario's dish (run.ts); size and cap from the URL override it.
+  const run = preset.scenario
+    ? new PhysarumRun(device, { ...preset.scenario, ...(q.has('size') ? { fieldSize: num('size', 1024) } : {}), ...(q.has('cap') ? { capacity: num('cap', 1_000_000) } : {}) }, seed)
+    : null;
+  const size = run ? run.sim.size : num('size', 2048);
+  const sim = run ? run.sim : new PhysarumSim(device, { size, capacity: num('cap', preset.capacity ?? 1_000_000), seed, humidity: preset.humidity ?? 0.85 });
+  if (!run) for (const [k, v] of Object.entries(preset.params ?? {})) sim.params[0]![k as ParamKey] = v;
   for (const [k, v] of q.entries()) if (k.startsWith('p.') && k.slice(2) in PARAM_INDEX) sim.params[0]![k.slice(2) as ParamKey] = Number(v);
   sim.writeParams();
-  sim.seedInoculum(preset.inoculum.map((i) => ({ ...i, agents: Math.round(i.agents * (size / 1024) ** 2) })));
+  if (!run) sim.seedInoculum(preset.inoculum.map((i) => ({ ...i, agents: Math.round(i.agents * (size / 1024) ** 2) })));
   // Hidden food (the maze's agar blocks) feeds the sim but is drawn by the level props, not as oats.
   const hiddenFood = new Set<number>();
-  for (const f of preset.food) { const id = sim.addFood(f.x, f.y, f.r, f.P, f.C); if ('hidden' in f && f.hidden) hiddenFood.add(id); }
-  for (const p of preset.paint ?? []) sim.paint(p);
+  const isHidden = (id: number): boolean => !!preset.hideFood || hiddenFood.has(id);
+  if (!run) {
+    for (const f of preset.food) { const id = sim.addFood(f.x, f.y, f.r, f.P, f.C); if ('hidden' in f && f.hidden) hiddenFood.add(id); }
+    for (const p of preset.paint ?? []) sim.paint(p);
+  }
+  const consolidation = run?.consolidator ? new ConsolidateClient(run.consolidateOptions(), seed, run.params as Record<string, unknown>, preset.measure ?? null) : null;
+  const labelEvery = run ? run.labelEverySteps : 300;
 
   const gel = new GelField(device, sim.thickness);
   // Tuning overrides: g.<gel field param>=v, f.<floor uniform>=v, x.<post uniform>=v.
@@ -119,7 +134,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (k.startsWith('x.') && pu[k.slice(2)]) pu[k.slice(2)]!.value = Number(v);
   }
 
-  const fieldFood = () => sim.food.filter((f) => !hiddenFood.has(f.id)).map((f) => ({ id: f.id, kind: 'oat' as const, ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: f.r / size, remaining: (f.P + f.C) / Math.max(1e-6, f.P0 + f.C0) }));
+  const fieldFood = () => sim.food.filter((f) => !isHidden(f.id)).map((f) => ({ id: f.id, kind: 'oat' as const, ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: (f.r / size) * (preset.oatScale ?? 1), remaining: (f.P + f.C) / Math.max(1e-6, f.P0 + f.C0) }));
   const syncCpu = () => {
     world.food.sync(fieldFood());
     const c = sim.tracker.colonies[0];
@@ -142,7 +157,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const foodPoints = () => sim.food.map((f) => ({ x: f.x / size, y: f.y / size, r: f.r / size }));
   const proximity: Record<string, (p: { x: number; y: number }[]) => Graph> = { mst: mstGraph, gabriel: gabrielGraph, rng: rngGraph, delaunay: delaunayGraph };
   // Proximity graphs over the towns (visible food; the maze blocks are not towns).
-  const towns = () => sim.food.filter((f) => !hiddenFood.has(f.id)).map((f) => ({ x: f.x / size, y: f.y / size }));
+  const towns = () => sim.food.filter((f) => !isHidden(f.id)).map((f) => ({ x: f.x / size, y: f.y / size }));
   let analysis: AnalysisClient | null = null;
   let analysisClock = 0;
   let analysisBusy = false;
@@ -176,7 +191,22 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     buf.unmap(); buf.destroy();
     return { grid, w };
   };
+  /** Level presets: the latest consolidation's detector-style extraction and score become the live network. */
+  const onConsolidation = (r: ConsolidateReply): void => {
+    const m = r.measure;
+    if (!m) return;
+    api.live = { graph: m.graph, score: m.score, ms: m.ms, step: r.readStep, grid: m.w };
+    if (overlay.has('mold')) overlay.setLayer('mold', m.graph, OVERLAY_STYLE.mold);
+    // Towns reached = towns on the network's largest component (what D3 requires), not any tube.
+    results?.update({ ...m.score, foodPresent: m.reached });
+  };
+  if (consolidation) consolidation.onResult = onConsolidation;
   const analyzeNow = async (): Promise<LiveNetwork | null> => {
+    if (consolidation && preset.measure) {
+      // The panel reads the same extraction the detector does, refreshed by every consolidation.
+      await consolidation.settle();
+      return api.live;
+    }
     analysis ??= new AnalysisClient();
     analysisBusy = true;
     try {
@@ -211,15 +241,25 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const api: LookApi = {
     ready: false, sim, gel, world, paused: q.get('pause') === '1', spf: num('spf', preset.spf ?? 4),
     async runSteps(n) {
-      for (let done = 0; done < n;) {
-        const k = Math.min(100, n - done);
+      // Harness order (scenario.ts step and update): events on their exact tick, sim.update, then a
+      // consolidation when due (awaited), then setH events.
+      await consolidation?.settle();
+      const target = sim.stepIndex + n;
+      let shown = sim.stepIndex;
+      while (sim.stepIndex < target) {
+        run?.applyDueGpuEvents();
+        let k = Math.min(100, target - sim.stepIndex);
+        if (run) k = Math.min(k, run.stepsToNextEvent());
+        if (consolidation) k = Math.min(k, consolidation.stepsUntilDue(sim));
+        k = Math.max(1, k);
         const enc = device.createCommandEncoder();
         sim.encodeSteps(enc, k);
         device.queue.submit([enc.finish()]);
         await device.queue.onSubmittedWorkDone();
-        await sim.update({ labelEverySteps: 300 });
-        done += k;
-        if (statusEl && done % 500 === 0) statusEl.textContent = `growing: step ${sim.stepIndex}`;
+        await sim.update({ labelEverySteps: labelEvery });
+        if (consolidation?.due(sim)) await consolidation.start(sim);
+        run?.applyDueCpuEvents();
+        if (statusEl && sim.stepIndex - shown >= 500) { shown = sim.stepIndex; statusEl.textContent = `growing: step ${sim.stepIndex}`; }
       }
       gel.resetHistory();
       syncCpu();
@@ -239,9 +279,14 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       const prof = new TimestampProfiler(device);
       const spans: number[] = []; const passes: Record<string, number[]> = {};
       prof.onSample((s) => { if (s.spanMs > 0) spans.push(s.spanMs); for (const [k, v] of Object.entries(s.ms)) (passes[k] ??= []).push(v); });
+      const cpu: number[] = [];
+      const consBefore = consolidation?.log.length ?? 0;
+      const consStep0 = consolidation?.log.at(-1)?.readStep ?? -1;
       for (let i = 0; i < n; i++) {
         prof.beginFrame();
+        const c0 = performance.now();
         frame(1 / 60, prof);
+        cpu.push(performance.now() - c0);
         const enc2 = device.createCommandEncoder();
         const marker = enc2.beginComputePass({ timestampWrites: prof.writes('frameEnd') });
         marker.end();
@@ -252,7 +297,14 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       }
       await new Promise((r) => setTimeout(r, 300));
       const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))]! : 0; };
-      const out: Record<string, number> = { frames: n, spanP50: pct(spans, 0.5), spanP95: pct(spans, 0.95), spanP99: pct(spans, 0.99) };
+      const out: Record<string, number> = { frames: n, spanP50: pct(spans, 0.5), spanP95: pct(spans, 0.95), spanP99: pct(spans, 0.99), cpuFrameP95: pct(cpu, 0.95), cpuFrameMax: Math.max(0, ...cpu) };
+      if (consolidation) {
+        const done = consolidation.log.filter((r) => r.readStep > consStep0);
+        out.consolidations = consolidation.log.length - consBefore;
+        out.consolidationWallMsMax = Math.max(0, ...done.map((r) => r.wallMs));
+        out.consolidationWorkerMsMax = Math.max(0, ...done.map((r) => r.stats.ms));
+        out.steps = sim.stepIndex;
+      }
       for (const [k, v] of Object.entries(passes)) out[`${k}P50`] = pct(v, 0.5);
       return out;
     },
@@ -289,26 +341,31 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       world.setFlickerMode(false);
       return { size: [canvas.width, canvas.height], zoom: world.zoom, pan, zoom_: zoom, static: { ours: staticOurs, noEma: staticNoEma, frozen } };
     },
-    overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(),
+    overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(), run, consolidation,
   };
   const ovQuery = q.get('ov') ?? (preset.level === 'tokyo' ? 'rail' : '');
   for (const name of ovQuery.split(',').filter(Boolean)) if ((OVERLAY_NAMES as string[]).includes(name)) setOverlay(name as OverlayName, true);
 
   let frameNo = 0;
   function frame(dt: number, prof?: TimestampProfiler): void {
+    // Level presets: scenario events land on their exact tick (the frame's steps stop short of them).
+    if (!api.paused) run?.applyDueGpuEvents();
+    const steps = run ? Math.max(1, Math.min(api.spf, run.stepsToNextEvent())) : api.spf;
     const enc = device.createCommandEncoder();
-    if (!api.paused) sim.encodeSteps(enc, api.spf, prof);
+    if (!api.paused) sim.encodeSteps(enc, steps, prof);
     sim.encodeExport(enc, prof);
     gel.encode(enc, dt, prof?.writes('gel'));
     device.queue.submit([enc.finish()]);
-    if (!api.paused && frameNo % 10 === 0) void sim.update().then(syncCpu);
+    if (!api.paused && frameNo % 10 === 0) void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); });
+    // Consolidation on the scenario's schedule, readbacks async and the solver in the worker, so no frame waits for it.
+    if (!api.paused && consolidation?.due(sim)) void consolidation.start(sim);
     world.floor.uniforms.time.value += dt;
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
     world.update(dt);
     overlay.update(canvas.width, canvas.height, world.view === 'macro' ? world.zoom : 1);
     // Live extraction about once a second while someone is looking at it.
     analysisClock += dt;
-    if (analysisClock >= 1 && !analysisBusy && (overlay.isOn('mold') || results)) { analysisClock = 0; void analyzeNow(); }
+    if (analysisClock >= 1 && !analysisBusy && !preset.measure && (overlay.isOn('mold') || results)) { analysisClock = 0; void analyzeNow(); }
     world.render();
     frameNo++;
   }

@@ -4,7 +4,10 @@
 //   TL (cost), MD (transport), FT (fault tolerance), each with the published Physarum band
 //   (mean +/- SD) shaded, a diamond for the real rail and a dot for your run.
 // Values: docs/SCIENCE_NOTES.md (Tero et al. 2010): rail 1.8 / 0.85 / 0.96; Physarum
-// TL 1.75 +/- 0.30, MD 0.85 +/- 0.04, FT 0.86 +/- 0.04.
+// TL 1.75 +/- 0.30, MD 0.85 +/- 0.04, FT 0.86 +/- 0.04. The rail marker uses the paper's values, not
+// the stored OSM rail graph (TL 2.97: it keeps every private line); a footnote says so.
+// In the look build the run values come from the Tokyo scenario's live D3 measurement (the same
+// extraction and metrics the detector uses), refreshed after every consolidation.
 import '@fontsource/literata/latin-400.css';
 import '@fontsource/literata/latin-600.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
@@ -78,6 +81,10 @@ export class ResultsPanel {
         .bl-results .card .v { font: 500 20px/1.3 'IBM Plex Mono', monospace; }
         .bl-results .cite { font: 400 12.5px/1.45 'Literata', Georgia, serif; border-top: 1px solid rgba(31,42,68,0.5); padding-top: 9px; }
         .bl-results .cite b { font-weight: 600; }
+        .bl-results .ref { font: 400 12px/1.5 'IBM Plex Mono', monospace; margin: 0 0 10px; }
+        .bl-results .ref td { padding: 0 14px 0 0; }
+        .bl-results .ref td:first-child { opacity: 0.75; }
+        .bl-results .foot { font: 400 11.5px/1.45 'Literata', Georgia, serif; opacity: 0.85; margin: 0 0 10px; }
       </style>
       <h2>Fig. 2. Your network against the rail</h2>
       <div class="sub">Kanto, 36 towns. Band: Physarum, mean &#177; SD (paper).</div>`;
@@ -86,6 +93,18 @@ export class ResultsPanel {
     this.stats = document.createElement('div');
     this.stats.className = 'stats';
     r.appendChild(this.stats);
+    // Reference values (docs/SCIENCE_NOTES.md, Tero et al. 2010 Fig. 3 and Fig. 2D).
+    const ref = document.createElement('table');
+    ref.className = 'ref';
+    ref.innerHTML = `
+      <tr><td></td><td>TL</td><td>MD</td><td>FT</td></tr>
+      <tr><td>Kanto rail*</td><td>1.80</td><td>0.85</td><td>0.96</td></tr>
+      <tr><td>Physarum</td><td>1.75 &#177; 0.30</td><td>0.85 &#177; 0.04</td><td>0.86 &#177; 0.04</td></tr>`;
+    r.appendChild(ref);
+    const foot = document.createElement('div');
+    foot.className = 'foot';
+    foot.textContent = '* Rail marker: the values the paper reports for its sparser rail drawing. The OSM rail overlay on the dish keeps every private line, so it would score TL 2.97 (MD 0.86, FT 0.96).';
+    r.appendChild(foot);
     const cite = document.createElement('div');
     cite.className = 'cite';
     cite.innerHTML = `<b>Source.</b> ${citation.replace(/&/g, '&amp;').replace(/</g, '&lt;')}`;

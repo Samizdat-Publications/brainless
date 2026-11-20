@@ -16,9 +16,11 @@
 // The solver graph only steers the agents. Detectors D2 and D3 measure the network extracted from the
 // visible thickness, never the solver's graph.
 //
-// The harness calls `maybeRun` from the scenario's update() (GPU idle). The look can call `run` (or
-// `maybeRun` every few frames) the same way; it awaits one small readback and does the CPU work inline
-// (about 10 to 200 ms depending on the network), so a worker can take it over later without API change.
+// A consolidation is split in two: `gather` (GPU readbacks of thickness, light and barrier) and
+// `compute` (pure CPU: extraction, solve, rasterization; 10 to 200 ms depending on the network).
+// The harness scenario calls `run` (both, inline, GPU idle) from its update(). The look build runs
+// `gather` on the main thread and `compute` in consolidate-worker.ts (consolidate-client.ts), so frames
+// never wait for the solver; both paths use the same Consolidator code and schedule (`due`).
 
 import { extractNetwork, type ExtractParams, type FoodSource } from '../../analysis/extract';
 import type { Graph } from '../../analysis/graph';
@@ -167,6 +169,27 @@ export interface ConsolidateStats {
   /** Food bridges given the bridgeFloor this consolidation (0 when bridgeFloor is off). */
   bridges: number;
   ms: number;
+}
+
+/** Everything one consolidation reads from the sim (see Consolidator.gather). */
+export interface ConsolidateInput {
+  /** Step of the thickness readback. */
+  step: number;
+  /** Visible thickness, w x w. */
+  grid: Float32Array;
+  w: number;
+  /** Solver raster size (sim.size / 2). */
+  halfSize: number;
+  foods: FoodSource[];
+  /** Light and barrier channels max-pooled to w x w, when the options need them. */
+  light: Float32Array | null;
+  barrier: Float32Array | null;
+}
+
+export interface ConsolidateOutput {
+  stats: ConsolidateStats;
+  visible: Graph;
+  field: { guide: Float32Array; keep: Float32Array } | null;
 }
 
 export interface ConsolidateResult {
@@ -376,38 +399,68 @@ export class Consolidator {
     return this.run(sim, thickness);
   }
 
-  /** Runs one consolidation now (reads the thickness unless a fresh grid is passed in). */
-  async run(sim: PhysarumSim, thickness?: ThicknessGrid): Promise<ConsolidateResult> {
+  /** True when consolidations need the light channel (tube tension, shore clearance, tubes across light). */
+  get needsLight(): boolean { const o = this.opts; return o.tautMaxDev > 0 || o.shoreClear > 0 || o.litRunMax > 0; }
+  /** True when consolidations need the barrier channel (tube tension, shore clearance). */
+  get needsBarrier(): boolean { const o = this.opts; return o.tautMaxDev > 0 || o.shoreClear > 0; }
+
+  /** Reads what one consolidation needs from the sim (GPU readbacks; await with the GPU free). */
+  async gather(sim: PhysarumSim, thickness?: ThicknessGrid): Promise<ConsolidateInput> {
     const o = this.opts;
     const th = thickness && thickness.step === sim.stepIndex ? thickness : await sim.readThickness(o.readbackDiv, o.readbackMax);
+    return {
+      step: th.step, grid: th.grid, w: th.w, halfSize: sim.size / 2, foods: simFoods(sim, o.foodSnapRadius),
+      light: this.needsLight ? await sim.readChannelMax('light', th.w) : null,
+      barrier: this.needsBarrier ? await sim.readChannelMax('barrier', th.w) : null,
+    };
+  }
+
+  /** Runs one consolidation now (reads the thickness unless a fresh grid is passed in) and uploads its fields. */
+  async run(sim: PhysarumSim, thickness?: ThicknessGrid): Promise<ConsolidateResult> {
+    const input = await this.gather(sim, thickness);
+    const out = this.compute(input);
+    if (out.field) sim.uploadSolverField(out.field.guide, input.step, out.field.keep);
+    this.last = { stats: out.stats, visible: out.visible, thickness: { grid: input.grid, w: input.w, step: input.step } };
+    return this.last;
+  }
+
+  /**
+   * The CPU half of a consolidation (pure: no sim access, so it can run in a worker): extraction,
+   * solve and rasterization. `field` is what to upload with sim.uploadSolverField(guide, input.step, keep),
+   * or null when nothing applies yet. Updates the warm-start memory and the log.
+   */
+  compute(input: ConsolidateInput): ConsolidateOutput {
+    const o = this.opts;
     const t0 = performance.now();
-    this.lastStep = th.step;
-    const foods = simFoods(sim, o.foodSnapRadius);
-    const visible = extractNetwork(th.grid, th.w, th.w, foods, o.extract ?? {});
-    const lightGrid = o.shoreClear > 0 || o.litRunMax > 0 ? await sim.readChannelMax('light', th.w) : null;
+    const w = input.w;
+    this.lastStep = input.step;
+    const foods = input.foods;
+    const visible = extractNetwork(input.grid, w, w, foods, o.extract ?? {});
+    const lightGrid = o.shoreClear > 0 || o.litRunMax > 0 ? input.light : null;
     let solveGraph = visible;
     if (o.litRunMax > 0 && lightGrid) {
-      const lit = erodedLit(lightGrid, th.w, o.lightBlock);
-      solveGraph = { nodes: visible.nodes, edges: visible.edges.filter((e) => litRun(e.path && e.path.length >= 2 ? e.path : [[visible.nodes[e.a]!.x, visible.nodes[e.a]!.y], [visible.nodes[e.b]!.x, visible.nodes[e.b]!.y]], lit, th.w) <= o.litRunMax) };
+      const lit = erodedLit(lightGrid, w, o.lightBlock);
+      solveGraph = { nodes: visible.nodes, edges: visible.edges.filter((e) => litRun(e.path && e.path.length >= 2 ? e.path : [[visible.nodes[e.a]!.x, visible.nodes[e.a]!.y], [visible.nodes[e.b]!.x, visible.nodes[e.b]!.y]], lit, w) <= o.litRunMax) };
     }
     const reached = reachedFoods(solveGraph);
     const stats: ConsolidateStats = {
-      step: th.step, applied: false, nodes: visible.nodes.length, edges: visible.edges.length, terminals: 0, reached: reached.length, alive: 0, ms: 0,
+      step: input.step, applied: false, nodes: visible.nodes.length, edges: visible.edges.length, terminals: 0, reached: reached.length, alive: 0, ms: 0,
       iterations: 0, totalIterations: this.itsTotal, solverTl: Number.NaN, solverMd: Number.NaN, solverFt: Number.NaN, bridges: 0,
     };
     // startFoodFraction gates only the first application; after that any two reached foods will do.
-    const enough = reached.length >= 2 && (this.started || th.step >= o.startDeadline || reached.length >= o.startFoodFraction * foods.length);
+    const enough = reached.length >= 2 && (this.started || input.step >= o.startDeadline || reached.length >= o.startFoodFraction * foods.length);
+    let out: { guide: Float32Array; keep: Float32Array } | null = null;
     if (enough) {
-      const blocked = o.tautMaxDev > 0
-        ? blockedGrid(th.w, await sim.readChannelMax('barrier', th.w), await sim.readChannelMax('light', th.w), o.lightBlock, o.tautClearance)
+      const blocked = o.tautMaxDev > 0 && input.barrier && input.light
+        ? blockedGrid(w, input.barrier, input.light, o.lightBlock, o.tautClearance)
         : null;
-      const shore = o.shoreClear > 0
-        ? { dist: distanceField(blockedGrid(th.w, await sim.readChannelMax('barrier', th.w), lightGrid, o.lightBlock, 0), th.w), w: th.w }
+      const shore = o.shoreClear > 0 && input.barrier
+        ? { dist: distanceField(blockedGrid(w, input.barrier, lightGrid, o.lightBlock, 0), w), w }
         : null;
-      const field = this.solve(solveGraph, reached, sim.size / 2, stats, blocked ? { blocked, w: th.w } : null, th.w, shore);
+      const field = this.solve(solveGraph, reached, input.halfSize, stats, blocked ? { blocked, w } : null, w, shore);
       if (field) {
-        this.floorForeground(field.keep, sim.size / 2, th);
-        sim.uploadSolverField(field.guide, th.step, field.keep);
+        this.floorForeground(field.keep, input.halfSize, { grid: input.grid, w, step: input.step });
+        out = field;
         stats.applied = true;
         this.started = true;
       }
@@ -415,9 +468,11 @@ export class Consolidator {
     stats.ms = performance.now() - t0;
     this.log.push(stats);
     if (this.log.length > 2000) this.log.shift();
-    this.last = { stats, visible, thickness: th };
-    return this.last;
+    return { stats, visible, field: out };
   }
+
+  /** Marks a consolidation as started at `step` (for callers that schedule with due() but compute elsewhere). */
+  markRun(step: number): void { this.lastStep = step; }
 
   /** Raises uncovered visible foreground to foregroundFloor (half-res grid from the readback grid). */
   private floorForeground(field: Float32Array, half: number, th: ThicknessGrid): void {
