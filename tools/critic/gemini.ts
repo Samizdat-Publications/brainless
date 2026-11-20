@@ -71,7 +71,7 @@ export function critiqueBody(png: Uint8Array, shotName: string): Record<string, 
   return {
     systemInstruction: { parts: [{ text: CRITIC_SYSTEM }] },
     contents: [{ role: 'user', parts: [{ text: buildRubricPrompt(shotName) }, { inlineData: { mimeType: 'image/png', data: toBase64(png) } }] }],
-    generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 800 },
+    generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 512 } },
   };
 }
 

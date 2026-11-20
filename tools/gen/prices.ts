@@ -48,7 +48,7 @@ export function geminiTokenUsd(model: string, inputTokens: number, outputTokens:
 
 /** Rough input tokens for one 2560x1440 PNG: 8 tiles of 768 px at 258 tokens each. */
 export const CRITIC_IMAGE_TOKENS = 2100;
-export const CRITIC_MAX_OUTPUT_TOKENS = 800;
+export const CRITIC_MAX_OUTPUT_TOKENS = 1600;
 
 export function criticCallUsd(model: string, promptTokens: number): number {
   return geminiTokenUsd(model, promptTokens + CRITIC_IMAGE_TOKENS, CRITIC_MAX_OUTPUT_TOKENS);
