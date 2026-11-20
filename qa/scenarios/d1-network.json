@@ -1,0 +1,28 @@
+{
+  "name": "d1-network",
+  "kind": "physarum",
+  "description": "D1 Network formed: a small inoculum in the dish center with 4 oats at a quarter dish from it; passes once the thresholded density joins every oat in one component within the budget.",
+  "ticks": 6000,
+  "seeds": [1, 2, 3, 4, 5],
+  "readbackEveryTicks": 100,
+  "timeoutMs": 300000,
+  "params": {
+    "fieldSize": 1024,
+    "capacity": 1000000,
+    "dishMm": 90,
+    "secondsPerStep": 2,
+    "strain": "default",
+    "humidity": 0.8,
+    "inoculum": { "x": 0.5, "y": 0.5, "radius": 0.03, "agents": 40000 },
+    "food": [
+      { "x": 0.75, "y": 0.5, "radius": 0.012, "P": 60, "C": 30 },
+      { "x": 0.5, "y": 0.75, "radius": 0.012, "P": 60, "C": 30 },
+      { "x": 0.25, "y": 0.5, "radius": 0.012, "P": 60, "C": 30 },
+      { "x": 0.5, "y": 0.25, "radius": 0.012, "P": 60, "C": 30 }
+    ],
+    "foodNodes": [[0.75, 0.5], [0.5, 0.75], [0.25, 0.5], [0.5, 0.25]],
+    "d1Threshold": 0.5,
+    "d1SnapRadius": 0.02
+  },
+  "detectors": [{ "id": "physarum.d1", "mode": "any" }]
+}

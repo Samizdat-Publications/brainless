@@ -1,0 +1,24 @@
+{
+  "name": "d9-sclerotium",
+  "kind": "physarum",
+  "description": "D9 Sclerotium cycle: an inoculum with no food on dry agar (humidity 0.2) starves and dries into a sclerotium; water at tick 3000 revives it and it must regrow 20% above its sclerotium minimum. starveHours, dryingHours and reviveHours are shortened so the cycle fits the budget.",
+  "ticks": 7000,
+  "seeds": [1, 2, 3, 4, 5],
+  "readbackEveryTicks": 100,
+  "timeoutMs": 300000,
+  "params": {
+    "fieldSize": 1024,
+    "capacity": 1000000,
+    "dishMm": 90,
+    "secondsPerStep": 2,
+    "strain": "default",
+    "humidity": 0.2,
+    "overrides": { "starveHours": 0.5, "dryingHours": 0.5, "reviveHours": 0.25 },
+    "labelEverySteps": 100,
+    "inoculum": { "x": 0.5, "y": 0.5, "radius": 0.04, "agents": 40000 },
+    "food": [],
+    "events": [{ "tick": 3000, "action": "water", "circle": [0.5, 0.5, 0.35], "value": 1 }],
+    "d9Regrowth": 1.2
+  },
+  "detectors": [{ "id": "physarum.d9", "mode": "final" }]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "d11-split-fuse",
+  "kind": "physarum",
+  "description": "D11 Split and fuse: a colony established on two oats is cut in two along x = 0.5 at tick 1000; setH gives the left half h 0.2 and the right half h 0.8; an oat placed in the gap at tick 1100 draws both halves back into contact. Passes when 2 colonies appear, then merge into 1 whose h is the mass-weighted blend within 5%.",
+  "ticks": 4000,
+  "seeds": [1, 2, 3, 4, 5],
+  "readbackEveryTicks": 20,
+  "timeoutMs": 400000,
+  "params": {
+    "fieldSize": 1024,
+    "capacity": 1000000,
+    "dishMm": 90,
+    "secondsPerStep": 2,
+    "strain": "default",
+    "humidity": 0.8,
+    "labelEverySteps": 40,
+    "inoculum": { "x": 0.5, "y": 0.5, "radius": 0.05, "agents": 60000 },
+    "food": [
+      { "x": 0.4, "y": 0.5, "radius": 0.012, "P": 60, "C": 30 },
+      { "x": 0.6, "y": 0.5, "radius": 0.012, "P": 60, "C": 30 }
+    ],
+    "events": [
+      { "tick": 1000, "action": "cut", "capsule": [0.5, 0.02, 0.5, 0.98, 0.03] },
+      { "tick": 1000, "action": "setH", "line": [0.5, 0.0, 0.5, 1.0], "hLeft": 0.2, "hRight": 0.8 },
+      { "tick": 1100, "action": "addFood", "x": 0.5, "y": 0.5, "radius": 0.012, "P": 60, "C": 30 }
+    ],
+    "d11Tolerance": 0.05
+  },
+  "detectors": [{ "id": "physarum.d11", "mode": "final" }]
+}

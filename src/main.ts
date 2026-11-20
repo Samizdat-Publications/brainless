@@ -26,6 +26,7 @@ async function boot(): Promise<void> {
   const p = params;
   // Scenario kinds and detectors register themselves on import.
   await import('./sim/dummy/counter');
+  await import('./sim/physarum/scenario');
   const { runHarness } = await import('./core/harness/run');
   const lines: string[] = [`harness: ${p.scenario} seed ${p.seed}`];
   await runHarness(p, {
