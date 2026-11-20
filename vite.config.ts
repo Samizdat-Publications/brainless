@@ -13,6 +13,7 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         bench: resolve(import.meta.dirname, 'spike/bench.html'),
         scene: resolve(import.meta.dirname, 'spike/scene.html'),
+        debug: resolve(import.meta.dirname, 'debug.html'),
       },
     },
   },

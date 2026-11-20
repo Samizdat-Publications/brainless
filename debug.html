@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>BRAINLESS debug view</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0a09; color: #d8cfb8; font: 12px/1.4 ui-monospace, Consolas, monospace; overflow: hidden; }
+  canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
+  #ov { pointer-events: none; }
+  #hud { position: fixed; left: 8px; top: 6px; z-index: 3; white-space: pre; pointer-events: none; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  #tp { position: fixed; right: 8px; top: 8px; width: 320px; max-height: calc(100vh - 16px); overflow-y: auto; z-index: 4; }
+</style>
+</head>
+<body>
+<canvas id="gpu"></canvas>
+<canvas id="ov"></canvas>
+<div id="hud">loading</div>
+<div id="tp"></div>
+<script type="module" src="/src/debug/main.ts"></script>
+</body>
+</html>
