@@ -1,6 +1,8 @@
 // Audio manifest: every sound the game will ask for, by id, and how an id becomes a file under
-// assets/audio/{music,ambience,sfx,voice}/. No audio is generated yet (M4 task 8 ships the core
-// only), so every entry resolves as missing and callers fall back quietly.
+// assets/audio/{music,ambience,sfx,voice}/. Presence is decided by the files on disk (engine.ts
+// globs them), so an entry flips from missing to present when its file lands. Present now: the
+// PI voice memos in RECORDED_VOICE_IDS. Everything else still resolves as missing and callers
+// fall back quietly.
 //
 // File naming (what the generation step must write):
 //   sfx:   assets/audio/sfx/<id>-<n>.ogg        n = 1..variants (3 to 5 takes each)
@@ -32,6 +34,9 @@ const VOICE_IDS = [
   'L4-BRIEF', 'L4-MATCHED', 'L4-BEAT', 'L4-MISSED',
   'BLOB-WELCOME', 'BLOB-DORMANT', 'MENU-WELCOME', 'MENU-RETURN',
 ] as const;
+
+/** Voice ids with recorded files in assets/audio/voice/ (.ogg and .m4a). The rest are missing. */
+export const RECORDED_VOICE_IDS: readonly (typeof VOICE_IDS)[number][] = ['L1-BRIEF', 'L2-BRIEF', 'L3-BRIEF', 'L4-BRIEF'];
 
 export const MANIFEST: readonly ManifestEntry[] = [
   music('menu-theme', 'Main theme: felt piano, soft pads, marimba, 72 bpm', true),
