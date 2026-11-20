@@ -92,6 +92,22 @@ Unit tests to write in M3: (1) at gamma 1.80 and I_0 0.20 the result is a tree (
 ### Node positions
 Not given as numbers anywhere (main paper or SOM). Best sources for digitizing: the SOM network plots (Figs S1 and S2, clean blue dots on white) and S2A, which also shows the coastline and Tokyo Bay outline. Snap identifiable towns to real coordinates; mark all as **approximate**. The rail graph comes from OSM as planned.
 
+**Built (M3, `src/data/tokyo.json` by `tools/data/build-tokyo.ts`), all approximate.** The 35 white dots and the yellow Tokyo blob of Fig. 1A were digitised from a 600 dpi scan of the panel (830 px = 17 cm, about 5 px per km) and matched to towns by a least-squares fit of the dot pattern to GeoNames city positions (rms residual about 4 km; the north of the figure sits about 10 km south of the real map, so the northern dots were matched by their pattern, for example Maebashi and Takasaki, rather than by the nearest town). Each town is then placed at its main railway station from OSM. The 36 nodes: Hitachi, Utsunomiya, Maebashi, Kiryu, Mito, Takasaki, Ashikaga, Oyama, Kumagaya, Tsuchiura, Ageo, Sawara (Katori), Saitama (Urawa), Kashiwa, Narita, Asahi, Sakura, Choshi, Hachioji, Funabashi, Chiba, Sagamihara (Hashimoto), Togane, Ichihara (Goi), Yokohama, Kisarazu, Mobara, Fujisawa, Hiratsuka, Kamakura, Odawara, Yokosuka, Katsuura, Tateyama, Ito, and Tokyo (the hub, weight 7). The least certain identifications are Utsunomiya, Kiryu, Ashikaga, Ageo vs Omiya, Saitama (Urawa), Sagamihara and Togane. Tateyama station falls in the sea of the 1:10m coastline and was moved 0.6 km inland.
+- Projection: local equirectangular about the towns' mean position, the towns' enclosing circle (radius 114 km) fitted to 0.84 of the dish radius; dishMm 170, so about 1.6 km per dish mm (the paper's panel is about 1 km per mm, so our map is slightly smaller than the paper's).
+- Light mask: water (sea, Tokyo Bay, Sagami Bay) as light polygons of at most 32 vertices on a tile grid aligned to 1/256 of the field, plus Kasumigaura, Kitaura, Sotonasakaura, Inbanuma and Teganuma. No mountain mask yet (the paper graded light by altitude; optional, not built).
+
+**Real rail graph and its metrics (computed with `src/analysis/metrics.ts`).** Towns own the track within 1.5 km of their station (8 km for the Tokyo hub); from each town a search along the track stops at the first other town it reaches, and the union of those town-to-town tracks is contracted to towns plus track junctions (non-food nodes). Two variants are stored:
+
+| Network | Links | TL_MST | MD_MST | FT | Notes |
+|---|---|---|---|---|---|
+| Paper, Tokyo rail | | about 1.8 | 0.85 | 0.96 | Fig. 2D, drawn with straight links |
+| JR + main private lines, track lengths | 77 | 2.97 | 0.86 | 0.96 | the stored `rail.graph` |
+| JR + main private lines, straight links | 77 | 2.51 | 0.78 | 0.96 | `rail.metricsChord` |
+| JR only, track lengths | 64 | 2.20 | 0.89 | 0.88 | `rail.jrOnly` |
+| JR only, straight links | 64 | 1.94 | 0.80 | 0.88 | |
+
+MD and FT of the stored graph match the paper; TL is higher, because our graph keeps every private line that is the shortest track between two towns (the paper's Fig. 2D is sparser, about JR main lines). Treat the rail TL as a band to compare against, not a target; the paper's 1.8 stays the D3 reference.
+
 ---
 
 ## Level 2, The Maze: Nakagaki, Yamada and Toth 2000
@@ -124,6 +140,10 @@ Counts of which segments carried a tube, over **19 trials**:
 ### Route totals and the D2 criterion (derived)
 Total route lengths: alpha2+beta1 = 77 mm (optimal), alpha2+beta2 = 78, alpha1+beta1 = 85, alpha1+beta2 = 86. The longest is only 1.12x the optimum, so **the D2 rule "within 1.15x of optimal" accepts every route, including the alpha1 routes the real mold never chose.** A threshold of **1.05x** (80.9 mm) accepts exactly the routes the mold chose. **Adopted 2026-11-19 (Stewart, DECISIONS D-016):** D2 is now within 1.05x of optimal.
 
+### Built maze (M3, `src/data/maze-nakagaki2000.json` by `tools/data/build-maze.ts`)
+- The paper has photographs only. The layout is a schematic reconstruction of Fig. 1a and 1c (approximate): start on the left edge, end on the bottom edge, a doorway between the alpha half and the beta half (the junction), alpha1 the outer loop and alpha2 the inner shortcut, beta1 the inner corridor that jogs round a foot and beta2 the outer corridor, plus dead ends (a comb in the middle, pockets bottom left and bottom middle, a closed-top pocket between the betas). Measured from the photo with the 1 cm scale bar, the real maze is about 4.4 cm across (larger than the 3 to 3.5 cm noted above).
+- Each route is the taut tube line: the shortest path keeping 1 mm of agar from the plastic. Four wall positions are tuned so the taut lengths are exactly 41, 33, 44 and 45 mm at the paper scale; the free shortest start-to-end path is 76.9 mm against alpha2 + beta1 = 77. The design is then scaled by 1.27 into the 90 mm dish (maze about 48 x 51 mm), so every ratio is exact; the 1 x 2 cm food blocks scale with it and sit outside the frame at the two gaps. Everything outside the frame except the blocks is plastic (barrier), as in the experiment.
+
 ### Maze model (from Nakagaki and Guy 2008 review, section 4)
 - Same flow network as Tero, with two food sources as source and sink (S1 + S2 = 0) and **dD/dt = f(|Q|) - a D**.
 - Two-path ring analysis with **f = |Q|^m**: m = 1 always selects the shorter path; m > 1 selects either path depending on initial thickness; m < 1 keeps both. **The maze simulation used m = 1** (the original "Physarum solver"), which reproduces the order: dead ends collapse first, longer connections next, shortest path remains. Proven to converge to the shortest path on any graph (Bonifaci, Mehlhorn and Varma 2012, cited in Becker et al.).
@@ -142,9 +162,56 @@ Total route lengths: alpha2+beta1 = 77 mm (optimal), alpha2+beta2 = 78, alpha1+b
 - Standard form: x_e' = |q_e| - x_e, with resistance c_e / x_e and unit current forced from source to sink. Equilibrium is flow = capacity on every edge.
 - The explicit discrete update **x(t+1) = (1 - h) x(t) + h |q(t)|** (forward Euler with step h) is proven to converge for the shortest-path case, and the paper shows the step size does not have to shrink with the target accuracy. Practical takeaway for the M3 solver: plain forward Euler with a fixed step (h well below 1) is sound; no implicit integrator needed.
 
+## Solver implementation (M3, `src/analysis/solver/`)
+- **Model as above**, one random source and one random sink food node per iteration (pick weights per terminal; the Tokyo hub can carry weight 7), forward Euler **h = 0.05** (each D averages roughly the last 20 pairs; h = 0.02 and 0.01 gave the same picture within run-to-run spread), initial D = 1 with +/- 10% noise, decay a = 1. An edge is removed when D < 1e-9 x the max live D. A higher floor (1e-6 absolute) cut off food nodes that went unpicked for about 120 iterations early in the run, so the floor is deliberately low.
+- **Defaults:** Tokyo gamma 1.15, I_0 0.20 (the S2B rail-matching setting); maze f = |Q| (m = 1), I_0 = 1.
+- **Pressure solve:** conjugate gradient preconditioned by a sparse LDL^T factor of the grounded Laplacian (nested dissection order), refreshed when CG needs more than 3 iterations. The Jacobi-preconditioned CG path is kept as a cross-check (same flows to 1e-7 in the tests).
+- **Maze checks pass:** on a two-route ring with dead ends, the dead ends die first, then the longer route, and D on the short route settles at I_0. On a 6 x 6 grid maze with random tube lengths, the Dijkstra shortest path is the only strong route.
+- **Performance (Node, dev PC, best of 3), 2000 iterations on a 2924-edge mesh:** 380 ms at gamma 1.15 and 240 ms at gamma 1.8 (Jacobi-preconditioned CG: 2.9 s and 1.8 s). Most of the cost is the first ~400 iterations, while the whole fine mesh is still alive.
+
+**Measured sweeps on the stand-in layout** (`standin.ts`: bay-shaped arena, hub at the head of the bay with weight 7, 35 random food points, about 1200-node jittered triangular mesh; 3000 iterations; metrics over the live edges). Each cell is TL / FT / MD. Layout 4 is the one the unit tests use.
+
+| gamma (I_0 0.20) | SOM Fig. S2 | Layout 4 | Layout 3 | Layout 5 |
+|---|---|---|---|---|
+| 0.70 | mesh remains | 22.6 / 1.00 / 0.66 (mesh remains) | 22.1 / 1.00 / 0.62 | 22.4 / 1.00 / 0.58 |
+| 1.15 | 1.68 / 0.96 / 0.83 | 1.72 / 0.97 / 0.79 | 1.62 / 1.00 / 0.75 | 1.99 / 0.99 / 0.68 |
+| 1.35 | 1.32 / 0.89 / 0.90 | 1.48 / 0.93 / 0.85 | 1.41 / 0.90 / 0.81 | 1.53 / 0.85 / 0.73 |
+| 1.55 | 1.16 / 0.57 / 0.96 | 1.31 / 0.75 / 0.93 | 1.26 / 0.88 / 0.89 | 1.27 / 0.65 / 0.81 |
+| 1.80 | 1.01 / 0.00 / 1.01 | 1.16 / 0.34 / 1.06 | 1.36 / 0.93 / 0.93 | 1.22 / 0.46 / 0.95 |
+| 2.20 | (not in the SOM) | 1.17 / 0.00 / 1.25 | 1.16 / 0.00 / 1.24 | 1.16 / 0.00 / 1.05 |
+
+| I_0 (gamma 1.80) | SOM Fig. S1 | Layout 4 | Layout 3 | Layout 5 |
+|---|---|---|---|---|
+| 0.20 | 1.05 / 0.00 / 0.97 | 1.16 / 0.34 / 1.06 | 1.36 / 0.93 / 0.93 | 1.22 / 0.46 / 0.95 |
+| 0.60 | 1.04 / 0.21 / 0.99 | 1.19 / 0.32 / 1.04 | 1.23 / 0.81 / 0.93 | 1.28 / 0.64 / 0.92 |
+| 1.00 | 1.12 / 0.39 / 0.96 | 1.38 / 0.86 / 0.91 | 1.27 / 0.86 / 0.88 | 1.40 / 0.79 / 0.83 |
+| 1.40 | 1.22 / 0.63 / 0.96 | 1.38 / 0.86 / 0.91 | 1.32 / 0.91 / 0.86 | 1.41 / 0.83 / 0.81 |
+| 2.20 | 1.39 / 0.92 / 0.87 | 1.48 / 0.94 / 0.88 | 1.39 / 0.94 / 0.83 | 1.62 / 0.96 / 0.79 |
+| 3.00 | 1.56 / 0.97 / 0.85 | 1.47 / 0.92 / 0.86 | 1.52 / 0.98 / 0.80 | 1.70 / 0.95 / 0.76 |
+
+What matches and what does not (to revisit with the digitised Tokyo nodes):
+- **All SOM trends hold:** lower gamma costs more, tolerates more faults and shortens paths; higher I_0 adds routes; gamma 0.70 keeps the mesh.
+- **gamma 1.15, I_0 0.20 (test 4):** TL and FT fall in the D3 bands on layout 4 (1.72, 0.97). **MD is below the 0.81 to 0.89 band on every stand-in (0.68 to 0.79)**: on random layouts the MST takes long detours, so any loop shortens paths a lot. The test keeps MD in a looser 0.70 to 0.89 band.
+- **gamma 1.80, I_0 0.20 (test 1) is not a tree on the stand-ins:** one or more large loops survive (FT 0.34 to 0.93). The full tree (FT 0) appears by gamma 2.2 on all three layouts. On a uniform disc layout the shift is larger (loops until gamma 2.6). So the tree threshold depends on the layout; the test checks "near-MST, FT under 0.5, tree by gamma 2.2" instead of FT 0 at gamma 1.8.
+- Trees here have TL about 1.15, not 1.0: tubes follow the lattice, which zigzags about 10 to 15% over straight lines.
+
 ## Fusion (Hsu and Schaposnik 2021, background only)
 - Agent-style "CELL" model simulations, not lab data. Findings in that model: merge time grows linearly with distance; nearest cells merge first; smaller cells move faster and mix cytoplasm better.
 - Fine as a sanity check for the split and fuse feel. **Do not cite as experimental fact** on in-game cards; level 7's fusion claim must come from Vogel and Dussutour 2016.
+
+---
+
+## Data sources
+
+| Data | Source | Licence | Used in |
+|---|---|---|---|
+| Coastline (land polygons) | Natural Earth 1:10m physical, `ne_10m_land` (via the natural-earth-vector GitHub repository) | Public domain | Tokyo light mask |
+| Lakes | Natural Earth `ne_10m_lakes` (no Kanto lakes at this scale); Kasumigaura, Kitaura, Sotonasakaura, Inbanuma, Teganuma from OpenStreetMap | Public domain; ODbL 1.0 | Tokyo light mask |
+| Rail lines and stations | OpenStreetMap via the Overpass API (`railway=rail` without a service tag, not high speed; operators JR East, JR Central, Tobu, Seibu, Keikyu, Odakyu, Tokyu, Keio, Keisei, Sotetsu, Tsukuba Express, Hokuso and the Narita access lines) | ODbL 1.0, credit "(c) OpenStreetMap contributors" | Tokyo rail graph, node positions |
+| Town matching | GeoNames `cities15000` | CC BY 4.0 | Identifying the Fig. 1A dots (not shipped) |
+| Node and maze layout | Digitised from Tero et al. 2010 Fig. 1A and Nakagaki et al. 2000 Fig. 1 | Our own measurements | Tokyo nodes, maze |
+
+Raw downloads are cached under `assets/build/data/` (gitignored); only the simplified results in `src/data/` are committed. The game's credits must include the OpenStreetMap ODbL attribution.
 
 ---
 
