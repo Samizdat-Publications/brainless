@@ -49,7 +49,7 @@ All three are normalized to the minimum spanning tree (MST) on the same 36 nodes
 
 Physarum ended with about 30% of the maximum possible number of links (Delaunay as the maximum).
 
-### Proposed D3 bands (draft, to confirm when the solver runs)
+### D3 bands (confirmed in M3; used by detectors/d3.ts)
 Built from the Physarum spread, since the game claims "behaves like the mold", plus the light-mask constraint:
 - TL_MST in **1.45 to 2.05** (Physarum mean +/- 1 sd)
 - MD_MST in **0.81 to 0.89**

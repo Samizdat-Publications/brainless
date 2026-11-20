@@ -367,3 +367,34 @@ Appended by `npm run critic`. Anything the critic scored 3 or less on any rubric
   - Strong banding and muddy compression artifacts in the dark background around the dish
   - Slime path looks like a low-poly extruded spline rather than organic biological plasmodium
 
+### 2026-11-20 m3/S4-tokyo-rail-results.png
+- Low scores: (g) nothing overlapping or clipped: 3
+- Issues:
+  - The scientific paper overlay panel on the upper right awkwardly overlaps the petri dish rim and viewport border
+  - The dense white rail overlay lines get visually tangled and noisy over the central node area
+
+### 2026-11-20 m3/S5-maze.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 2; (c) no placeholder or debug art visible: 2; (d) lighting has a clear key light and depth: 3; (g) nothing overlapping or clipped: 2; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - Large beige rectangular blocks look like crude untextured placeholders rather than natural lab agar blocks or food sources
+  - The maze lines are thin, floating wireframe-like geometry with detached shadows, lacking tactile substance
+  - The slime vein has artificial spiky thorn-like protrusions and lacks realistic protoplasmic flow or vein networks
+  - The bottom and left beige blocks abruptly clip into and cover the petri dish rim without realistic integration
+  - Overwhelming warm flare on the left edge washes out the composition without providing good scientific lab lighting context
+
+### 2026-11-20 m3/S4-tokyo-rail-results.png
+- Low scores: (e) no aliasing, banding or shimmering: 3; (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Thin white network overlay lines show jagged aliasing across the Petri dish
+  - The results UI card overlaps and obscures the edge of the circular Petri dish framing
+  - Complex dense network and text-heavy scientific card make the composition visually cluttered for a store page
+
+### 2026-11-20 m3/S5-maze.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 2; (c) no placeholder or debug art visible: 2; (d) lighting has a clear key light and depth: 3; (g) nothing overlapping or clipped: 2; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - Maze walls and rectangular food blocks look like untextured graybox geometry rather than a lab experiment setup
+  - The two beige rectangular blocks look like placeholder test meshes placed arbitrarily outside the maze boundaries
+  - The slime vein sharply clips through the maze boundary gaps into the generic blocks without natural branching or growth texture
+  - The harsh specular hot spot on the circular rim at the upper left is distracting and lacks lens realism
+  - No UI or lab context is present, making the scene feel like an empty dev testbed rather than a store-ready game shot
+
