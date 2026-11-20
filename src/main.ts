@@ -1,5 +1,7 @@
-// BRAINLESS entry. `?harness=<scenario>` runs the QA harness; otherwise the
-// look build (render/look.ts). three.js loads only on the look path.
+// BRAINLESS entry.
+//   ?harness=<scenario>   the QA harness (no three.js)
+//   ?look=1 or ?preset=   the bare look build (render/look.ts), as driven by tools/qa/shots.mjs
+//   otherwise             the game: app shell, loading screen, main menu (src/app)
 
 import { parseHarnessParams } from './core/harness/params';
 
@@ -20,7 +22,9 @@ async function boot(): Promise<void> {
     return;
   }
   if (!params) {
-    await bootLook();
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('look') === '1' || q.has('preset')) await bootLook();
+    else await bootGame();
     return;
   }
   const p = params;
@@ -35,6 +39,14 @@ async function boot(): Promise<void> {
       show(lines.join('\n'));
     },
   });
+}
+
+async function bootGame(): Promise<void> {
+  const canvas = document.getElementById('c') as HTMLCanvasElement | null;
+  const root = document.getElementById('ui');
+  if (!canvas || !root) { show('BRAINLESS'); return; }
+  const { bootApp } = await import('./app/index.tsx');
+  await bootApp(root, canvas);
 }
 
 async function bootLook(): Promise<void> {

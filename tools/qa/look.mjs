@@ -17,7 +17,7 @@ export async function withLook(query, fn, opts = {}) {
   const b = await launchChrome();
   try {
     const w = opts.width ?? 2560; const h = opts.height ?? 1440;
-    const { page, errors } = await openPage(b, `${base}/?w=${w}&h=${h}&live=0&${query}`, { width: w, height: h });
+    const { page, errors } = await openPage(b, `${base}/?look=1&w=${w}&h=${h}&live=0&${query}`, { width: w, height: h });
     const t0 = Date.now();
     for (;;) {
       const st = await page.evaluate(() => ({ ready: window.__LOOK__?.ready ?? false, error: window.__LOOK__?.error }));

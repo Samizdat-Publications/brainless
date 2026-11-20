@@ -6,6 +6,8 @@ export default defineConfig({
   server: { port: 5199, strictPort: true, host: '127.0.0.1' },
   preview: { port: 5198, strictPort: true, host: '127.0.0.1' },
   assetsInclude: ['**/*.wgsl'],
+  // Preact JSX (src/app, src/ui: D-006).
+  oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: {
     target: 'es2023',
     rollupOptions: {

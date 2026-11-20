@@ -1,0 +1,45 @@
+// Credits page data, transcribed from ASSET_LEDGER.md (every third-party asset that ships, with
+// its licence). Keep in step with the ledger: a new CC-BY, ODbL or OFL row adds an entry here.
+
+export interface CreditGroup { heading: string; items: { what: string; who: string; licence: string; url?: string }[] }
+
+export const CREDITS: readonly CreditGroup[] = [
+  {
+    heading: 'Bench props (Sketchfab, rematerialed in Blender)',
+    items: [
+      { what: 'Desk lamp', who: 'KaramellGlass', licence: 'CC BY 4.0', url: 'sketchfab.com/3d-models/desk-lamp-7377ec591df04445a1aae370017aaa13' },
+      { what: 'Coffee mug', who: 'The Lister', licence: 'CC BY 4.0', url: 'sketchfab.com/3d-models/coffee-mug-6c95897de04143aeb5c75b7630707d27' },
+      { what: 'Beakers', who: 'cesar.seidel', licence: 'CC BY 4.0', url: 'sketchfab.com/3d-models/beakers-b63ae471653f41e4b327cdcc796fc20c' },
+    ],
+  },
+  {
+    heading: 'Map data',
+    items: [
+      { what: 'Rail lines, stations and lakes', who: '(c) OpenStreetMap contributors', licence: 'ODbL 1.0', url: 'openstreetmap.org/copyright' },
+      { what: 'Coastlines and land', who: 'Natural Earth', licence: 'Public domain', url: 'naturalearthdata.com' },
+      { what: 'Town names and positions (matching)', who: 'GeoNames', licence: 'CC BY 4.0', url: 'geonames.org' },
+    ],
+  },
+  {
+    heading: 'Type',
+    items: [
+      { what: 'Literata', who: 'TypeTogether for Google Fonts', licence: 'SIL Open Font License 1.1', url: 'github.com/googlefonts/literata' },
+      { what: 'IBM Plex Mono', who: 'IBM', licence: 'SIL Open Font License 1.1', url: 'github.com/IBM/plex' },
+    ],
+  },
+  {
+    heading: 'The science',
+    items: [
+      { what: 'Maze solving', who: 'Nakagaki, Yamada and Toth, Nature 407:470 (2000)', licence: 'Cited' },
+      { what: 'Tokyo rail network', who: 'Tero et al., Science 327:439 (2010)', licence: 'Cited' },
+    ],
+  },
+  {
+    heading: 'Software',
+    items: [
+      { what: 'three.js', who: 'three.js authors', licence: 'MIT' },
+      { what: 'Preact and Preact Signals', who: 'Preact team', licence: 'MIT' },
+      { what: 'Delaunator', who: 'Mapbox', licence: 'ISC' },
+    ],
+  },
+];

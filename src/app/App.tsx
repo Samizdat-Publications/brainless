@@ -1,0 +1,24 @@
+// Mode router (PLAN M4 task 1). Every layer stays mounted and fades with CSS, so switching modes
+// never hard-cuts; only the layer for the current mode takes input.
+import { mode, loading } from './state.ts';
+import { isRunMode } from './shell.ts';
+import { MainMenu, StubPage } from '../ui/menu/MainMenu.tsx';
+import { Hud, ResultsLayer } from '../ui/hud/Hud.tsx';
+import { Loading } from '../ui/Loading.tsx';
+import { cx } from '../ui/kit/kit.tsx';
+
+export function App() {
+  const m = mode.value;
+  const run = isRunMode(m);
+  const stub = m === 'maplab' || m === 'blob' || m === 'beat';
+  return (
+    <>
+      <div class={cx('bl-layer', (m === 'menu' || stub) && 'is-on')}><div class="bl-dim" /></div>
+      <div class={cx('bl-layer', m === 'menu' && 'is-on')} data-layer="menu"><MainMenu /></div>
+      <div class={cx('bl-layer', stub && 'is-on')} data-layer="stub"><StubPage /></div>
+      <div class={cx('bl-layer', run && 'is-on')} data-layer="hud"><Hud /></div>
+      <div class={cx('bl-layer', run && 'is-on')} data-layer="results"><ResultsLayer /></div>
+      <div class={cx('bl-layer', loading.value.visible && 'is-on')} data-layer="loading"><Loading /></div>
+    </>
+  );
+}

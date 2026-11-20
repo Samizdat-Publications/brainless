@@ -1,0 +1,340 @@
+// The app shell (PLAN M4 task 1): owns the live dish (one look build at a time on the shared canvas),
+// switches modes, drives the HUD state from the sim clock, and routes pointer and key input to the
+// tools. Public hooks for the level flow are re-exported from src/app/index.ts.
+import { effect } from '@preact/signals';
+import type { Look } from './tools.ts';
+import { ToolApplier, screenToDish, type DishPoint } from './tools.ts';
+import { ALL_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type ToolId, type ViewId } from './state.ts';
+import { AchievedMeter, adaptStepCap, simRateFor, type SpeedId } from './speed.ts';
+import { sfx } from './sfx.ts';
+import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
+
+// ---------- experiments registry (the level flow registers real levels over these) ----------
+export interface ExperimentDef {
+  id: string;
+  number: number;
+  title: string;
+  /** Short citation for the notebook index. */
+  source: string;
+  /** Look preset that builds the dish (src/render/presets.ts). Without one the entry is listed but closed. */
+  preset?: string;
+  /** Extra look query (e.g. "seed=2"). */
+  query?: string;
+  /** Tools on the tray for this level (default all). */
+  tools?: readonly ToolId[];
+}
+
+const experiments = new Map<string, ExperimentDef>();
+/** Adds or replaces an experiment in the notebook index. */
+export function registerExperiment(def: ExperimentDef): void { experiments.set(def.id, def); }
+export function listExperiments(): ExperimentDef[] { return [...experiments.values()].sort((a, b) => a.number - b.number); }
+
+for (const d of [
+  { id: 'first-contact', number: 1, title: 'First Contact', source: 'Physarum foraging biology' },
+  { id: 'maze', number: 2, title: 'The Maze', source: 'Nakagaki, Yamada and Toth 2000, Nature', preset: 'maze', query: 'seed=1', tools: ['tweezers'] },
+  { id: 'tokyo', number: 3, title: 'Tokyo', source: 'Tero et al. 2010, Science', preset: 'tokyo', query: 'seed=2', tools: ['projector', 'scalpel'] },
+  { id: 'highways', number: 4, title: 'Highways', source: 'Adamatzky and colleagues, motorway bioevaluation' },
+  { id: 'memory', number: 5, title: 'Memory Without a Brain', source: 'Reid et al. 2012, PNAS' },
+  { id: 'diet', number: 6, title: 'The Balanced Diet', source: 'Dussutour et al. 2010, PNAS' },
+  { id: 'ignore', number: 7, title: 'Learning to Ignore', source: 'Boisseau, Vogel and Dussutour 2016' },
+  { id: 'anticipate', number: 8, title: 'It Saw That Coming', source: 'Saigusa et al. 2008, Phys. Rev. Lett.' },
+  { id: 'haste', number: 9, title: 'Haste Makes Waste', source: 'Latty and Beekman 2011' },
+] satisfies ExperimentDef[]) registerExperiment(d);
+
+// ---------- the live dish ----------
+let canvas: HTMLCanvasElement | null = null;
+let look: Look | null = null;
+let applier: ToolApplier | null = null;
+let currentDish = '';
+let currentExperiment: string | null = null;
+const startCbs: ((levelId: string, look: Look) => void)[] = [];
+const frameCbs = new Set<(look: Look, dt: number) => void>();
+
+/** The level flow hears every experiment start (after its dish is ready). */
+export function onExperimentStart(cb: (levelId: string, look: Look) => void): () => void {
+  startCbs.push(cb);
+  return () => { const i = startCbs.indexOf(cb); if (i >= 0) startCbs.splice(i, 1); };
+}
+/** Per-frame hook (HUD labels, level scripts). Returns an unsubscribe. */
+export function onDishFrame(cb: (look: Look, dt: number) => void): () => void { frameCbs.add(cb); return () => frameCbs.delete(cb); }
+export function getLook(): Look | null { return look; }
+export function getCanvas(): HTMLCanvasElement | null { return canvas; }
+export function currentExperimentId(): string | null { return currentExperiment; }
+
+/** URL params the app forwards to every dish (QA sizes, seeds). */
+const FORWARD = ['w', 'h', 'cap', 'size'];
+function dishQuery(q: string): string {
+  const out = new URLSearchParams(q);
+  const page = new URLSearchParams(location.search);
+  for (const k of FORWARD) if (page.has(k) && !out.has(k)) out.set(k, page.get(k)!);
+  out.set('results', '0');
+  return out.toString();
+}
+
+const STAGE_TEXT: Record<string, string> = {
+  fonts: 'Unpacking the notebook',
+  gpu: 'Waking the graphics card',
+  sim: 'Pouring the agar',
+  scene: 'Setting up the dish',
+  assets: 'Laying out the bench',
+  warm: 'Letting the culture grow',
+  ready: 'Ready',
+};
+export const stageText = (k: string): string => STAGE_TEXT[k] ?? k;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Replaces the dish behind the UI with a new look build, with the loading screen over the swap. */
+async function loadDish(query: string, title: string): Promise<Look | null> {
+  if (!canvas) throw new Error('app shell not booted');
+  const q = dishQuery(query);
+  if (look && currentDish === q) return look;
+  loading.value = { visible: true, frac: 0, stage: 'gpu', title, error: null };
+  await sleep(260); // let the loading card ease in before the old dish goes
+  const old = look;
+  look = null; applier = null; currentDish = '';
+  old?.dispose();
+  try {
+    const { startLook } = await import('../render/look.ts');
+    const l = await startLook(canvas, null, {
+      query: q,
+      onProgress: (stage, frac) => { loading.value = { ...loading.value, stage, frac }; },
+    });
+    l.keysEnabled = false; // the app owns the keyboard
+    l.setRenderScale(RENDER_SCALE[settings.value.quality]);
+    l.onFrame = (dt) => tick(l, dt);
+    look = l; applier = new ToolApplier(l); currentDish = q;
+    meter.reset();
+    applyModeToLook();
+    applyOverlays();
+    loading.value = { ...loading.value, frac: 1, stage: 'ready', visible: false };
+    return l;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error(e);
+    loading.value = { ...loading.value, visible: true, error: msg };
+    return null;
+  }
+}
+
+// ---------- modes ----------
+const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox']);
+export const isRunMode = (m: Mode): boolean => RUN_MODES.has(m);
+
+function applyModeToLook(): void {
+  if (!look) return;
+  const m = mode.value;
+  const run = isRunMode(m);
+  look.world.viewShift = m === 'menu' ? 0.2 : run ? 0 : 0.12;
+  if (!run) { look.world.setView('bench'); look.world.setLightBox(false); }
+  else { look.world.setView(hud.view.value); look.world.setLightBox(hud.lightBox.value); }
+  applySpeed();
+}
+
+function applySpeed(): void {
+  if (!look) return;
+  const run = isRunMode(mode.value);
+  // Behind the menus the dish keeps growing at 10x whatever the run clock was set to.
+  const id: SpeedId = run ? hud.speed.value : '10x';
+  look.paused = id === 'pause';
+  look.simRate = simRateFor(id);
+}
+
+export async function boot(c: HTMLCanvasElement): Promise<void> {
+  canvas = c;
+  installInput();
+  effect(() => { void mode.value; void hud.speed.value; void hud.view.value; void hud.lightBox.value; applyModeToLook(); });
+  effect(() => { void hud.overlays.value; applyOverlays(); });
+  effect(() => { const s = RENDER_SCALE[settings.value.quality]; look?.setRenderScale(s); });
+  effect(() => { document.documentElement.classList.toggle('bl-reduce-motion', settings.value.reduceMotion); });
+  if (!('gpu' in navigator)) {
+    loading.value = { ...loading.value, visible: true, error: 'webgpu' };
+    return;
+  }
+  const l = await loadDish('preset=growth&seed=3&view=bench&warm=1600', 'Preparing the lab');
+  if (l) { menuPage.value = 'home'; mode.value = 'menu'; }
+}
+
+/** Main menu over the current dish (no reload). */
+export function goToMenu(page: 'home' | 'experiments' | 'settings' | 'credits' = 'home'): void {
+  hud.tool.value = null;
+  hud.guidanceOverride.value = null;
+  resultsSlot.value = null;
+  menuPage.value = page;
+  mode.value = 'menu';
+}
+
+/** Sandbox: the growth dish with every tool. Reuses the menu's dish when it is the growth preset. */
+export async function startSandbox(): Promise<void> {
+  const l = currentDish.includes('preset=growth') ? look : await loadDish('preset=growth&seed=3&view=macro&warm=600', 'Setting up a fresh dish');
+  if (!l) return;
+  currentExperiment = null;
+  hud.toolsAllowed.value = ALL_TOOLS;
+  hud.guidanceOverride.value = null;
+  hud.view.value = 'macro'; hud.lightBox.value = false;
+  hud.speed.value = '10x';
+  mode.value = 'sandbox';
+}
+
+/** Starts a registered experiment by id. Resolves false if it has no dish yet. */
+export async function startExperiment(levelId: string): Promise<boolean> {
+  const def = experiments.get(levelId);
+  if (!def?.preset) return false;
+  const l = await loadDish(`preset=${def.preset}&view=macro${def.query ? `&${def.query}` : ''}`, `Experiment ${def.number}: ${def.title}`);
+  if (!l) return false;
+  currentExperiment = def.id;
+  hud.toolsAllowed.value = def.tools ?? ALL_TOOLS;
+  hud.tool.value = null;
+  hud.guidanceOverride.value = null;
+  hud.view.value = 'macro'; hud.lightBox.value = false;
+  hud.speed.value = '10x';
+  mode.value = 'experiment';
+  for (const cb of startCbs) cb(def.id, l);
+  return true;
+}
+
+/** Map Lab, The Blob and Beat the Mold: notebook stubs over the dish until their milestones. */
+export function openStub(m: 'maplab' | 'blob' | 'beat'): void { mode.value = m; }
+
+// ---------- HUD controls ----------
+export function setSpeed(id: SpeedId): void { hud.speed.value = id; }
+export function setView(v: ViewId): void { hud.view.value = v; }
+export function toggleLightBox(): void { hud.lightBox.value = !hud.lightBox.value; }
+export function selectTool(t: ToolId | null): void {
+  if (t && !hud.toolsAllowed.value.includes(t)) return;
+  hud.tool.value = hud.tool.value === t ? null : t;
+}
+export function setOverlay(p: PillId, on: boolean): void { hud.overlays.value = { ...hud.overlays.value, [p]: on }; }
+
+function applyOverlays(): void {
+  if (!look) return;
+  const o = hud.overlays.value;
+  const tokyo = look.level === 'tokyo';
+  hud.pillsAvailable.value = new Set<PillId>(['mst', 'gabriel', 'rng', 'delaunay', 'light', ...(tokyo ? (['rail', 'labels'] as const) : [])]);
+  for (const n of ['rail', 'mst', 'gabriel', 'rng', 'delaunay'] as const) {
+    if (n === 'rail' && !tokyo) continue;
+    if (o[n] || look.overlay.has(n)) look.setOverlay(n, o[n]);
+  }
+  applier?.light.setVisible(o.light);
+}
+
+// ---------- per-frame: clock, achieved speed, step cap, guidance ----------
+const meter = new AchievedMeter(1);
+let realT = 0; let uiClock = 0; let capClock = 0; let capFrames = 0; let guideClock = 0;
+
+function tick(l: Look, dt: number): void {
+  realT += dt;
+  meter.push(realT, l.sim.simSeconds);
+  capClock += dt; capFrames++;
+  if (capClock >= 1) { l.maxSpf = adaptStepCap(l.maxSpf, capFrames / capClock); capClock = 0; capFrames = 0; }
+  uiClock += dt;
+  if (uiClock >= 0.1) {
+    uiClock = 0;
+    hud.simSeconds.value = l.sim.simSeconds;
+    hud.achievedX.value = l.paused ? 0 : meter.x;
+  }
+  guideClock += dt;
+  if (guideClock >= 0.5) { guideClock = 0; hud.autoGuidance.value = readPhase(l); }
+  for (const cb of frameCbs) cb(l, dt);
+}
+
+let lastPhase = '';
+let lastGuide: Guidance | null = null;
+/** Plain-English phase of the dish, from the colony state and the oats it has reached. */
+export function readPhase(l: Look): Guidance {
+  const c = l.sim.tracker.colonies[0];
+  const foods = l.sim.food;
+  const eaten = foods.filter((f) => f.P + f.C < (f.P0 + f.C0) * 0.98).length;
+  let g: Guidance;
+  if (!c) g = { phase: 'SETTLING IN', line: 'The culture is on the agar. It takes a little while to start spreading.', action: { label: 'Watch the light box', run: () => toggleLightBox() } };
+  else if (l.sim.aliveTotal === 0) g = { phase: 'EMPTY DISH', line: 'Nothing is alive on this agar.', action: { label: 'Back to the notebook', run: () => goToMenu() } };
+  else if (c.state === ColonyState.SCLEROTIUM) g = { phase: 'SCLEROTIUM', line: 'It has dried into a dormant crust. Water will wake it within the hour.', action: { label: 'Pick up the pipette', run: () => selectTool('pipette') } };
+  else if (c.state === ColonyState.DRYING) g = { phase: 'DRYING OUT', line: 'Hungry and dry, it is starting to harden. Water it now to keep it moving.', action: { label: 'Pick up the pipette', run: () => selectTool('pipette') } };
+  else if (c.state === ColonyState.REVIVING) g = { phase: 'REVIVING', line: 'The water reached it. The crust is softening back into a moving plasmodium.', action: { label: 'Watch in Macro', run: () => setView('macro') } };
+  else if (eaten === 0) g = { phase: 'FORAGING', line: 'A fan-shaped front is searching the agar. It only senses food once it is close.', action: { label: 'Drop an oat', run: () => selectTool('tweezers') } };
+  else if (eaten < foods.length) g = { phase: 'LINKING FOOD', line: `It has reached ${eaten} of ${foods.length} oats and is thickening the tubes between them.`, action: { label: 'Compare with the MST', run: () => setOverlay('mst', !hud.overlays.value.mst) } };
+  else g = { phase: 'NETWORK', line: 'Every oat is linked. Tubes nobody uses are being pruned away.', action: { label: 'Open the light box', run: () => toggleLightBox() } };
+  // Keep the same object while nothing changed so the card does not re-render.
+  const key = `${g.phase}|${g.line}`;
+  if (key === lastPhase && lastGuide) return lastGuide;
+  lastPhase = key; lastGuide = g;
+  return g;
+}
+
+// ---------- input: tools on the dish, keys ----------
+export interface CutLine { a: { x: number; y: number }; b: { x: number; y: number } }
+type FxListener = (kind: 'flash' | 'cut', x: number, y: number, cut?: CutLine | null) => void;
+const fxListeners = new Set<FxListener>();
+/** The HUD's effects layer listens here (click flashes, the scalpel line). */
+export function onDishFx(cb: FxListener): () => void { fxListeners.add(cb); return () => fxListeners.delete(cb); }
+const fx: FxListener = (k, x, y, c) => { for (const f of fxListeners) f(k, x, y, c); };
+
+const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel' };
+export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T' };
+
+function installInput(): void {
+  let active: { tool: ToolId; last: DishPoint; start: DishPoint; sx: number; sy: number; id: number } | null = null;
+  let lastPaint = 0;
+  const onCanvas = (e: PointerEvent) => e.target === canvas;
+  window.addEventListener('pointerdown', (e) => {
+    const tool = hud.tool.value;
+    if (!look || !applier || !canvas || !tool || !isRunMode(mode.value) || !onCanvas(e) || e.button !== 0) return;
+    e.stopPropagation(); // no pan while a tool is in hand
+    const p = screenToDish(look, canvas, e.clientX, e.clientY);
+    if (!p) { fx('flash', e.clientX, e.clientY); return; }
+    canvas.setPointerCapture(e.pointerId);
+    active = { tool, last: p, start: p, sx: e.clientX, sy: e.clientY, id: e.pointerId };
+    if (tool !== 'scalpel') {
+      applier.begin(tool, p);
+      if (tool === 'tweezers' && Object.entries(hud.overlays.value).some(([k, v]) => v && k !== 'light' && k !== 'rail' && k !== 'labels')) look.refreshProximity();
+      sfx(tool === 'tweezers' ? 'drop' : 'paint');
+      hud.toolUses.value++;
+    }
+    fx('flash', e.clientX, e.clientY);
+  }, { capture: true });
+  window.addEventListener('pointermove', (e) => {
+    if (!active || !look || !applier || !canvas || e.pointerId !== active.id) return;
+    if (active.tool === 'scalpel') { fx('cut', e.clientX, e.clientY, { a: { x: active.sx, y: active.sy }, b: { x: e.clientX, y: e.clientY } }); return; }
+    if (active.tool !== 'pipette' && active.tool !== 'projector') return;
+    const p = screenToDish(look, canvas, e.clientX, e.clientY);
+    if (!p) return;
+    applier.stroke(active.tool, active.last, p);
+    active.last = p;
+    if (performance.now() - lastPaint > 120) { lastPaint = performance.now(); sfx('paint'); }
+  }, { capture: true });
+  const end = (e: PointerEvent) => {
+    if (!active || e.pointerId !== active.id) return;
+    if (active.tool === 'scalpel' && look && applier && canvas) {
+      const p = screenToDish(look, canvas, e.clientX, e.clientY);
+      if (p) { applier.cut(active.start, p); sfx('cut'); hud.toolUses.value++; fx('flash', e.clientX, e.clientY); }
+      fx('cut', 0, 0, null);
+    }
+    active = null;
+  };
+  window.addEventListener('pointerup', end, { capture: true });
+  window.addEventListener('pointercancel', end, { capture: true });
+
+  let speedBeforePause: SpeedId = '10x';
+  window.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    const m = mode.value;
+    if (e.key === 'Escape') {
+      if (isRunMode(m) && hud.tool.value) { hud.tool.value = null; return; }
+      if (m === 'menu' && menuPage.value !== 'home') { menuPage.value = 'home'; sfx('page'); return; }
+      if (m !== 'menu' && m !== 'boot') { goToMenu(); sfx('page'); }
+      return;
+    }
+    if (!isRunMode(m)) return;
+    const k = e.key.toLowerCase();
+    if (k === '1') setView('bench');
+    else if (k === '2') setView('macro');
+    else if (k === 'l') toggleLightBox();
+    else if (e.key === ' ') {
+      e.preventDefault();
+      if (hud.speed.value === 'pause') setSpeed(speedBeforePause);
+      else { speedBeforePause = hud.speed.value; setSpeed('pause'); }
+    } else if (TOOL_KEYS[k]) selectTool(TOOL_KEYS[k]!);
+    else return;
+    sfx('tick');
+  });
+}

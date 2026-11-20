@@ -1,11 +1,12 @@
 // Shot list, flicker metric and perf (handoff/QA.md section 2, PLAN 2.4, STUDIO_PIPELINE 6).
-//   npm run qa:shots            S1, S2, S3 (M2) and S4, S5 (M3) at 2560x1440 plus flicker and perf
+//   npm run qa:shots            S1, S2, S3 (M2), S4, S5 (M3) and S9 (M4) at 2560x1440 plus flicker and perf
 //   npm run qa:shots -- --only S2
 //   npm run qa:perf             perf only (growth preset, then the maze and Tokyo scenarios while consolidating)
 //   npm run qa:shots -- --only perfcons   perf while consolidating only
 // Writes qa/shots/m2/*.png (S1 to S3), qa/shots/m3/*.png (S4, S5) and qa/results/m2-shots.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { withLook, runActions } from './look.mjs';
+import { withApp, goState, shot } from './app.mjs';
 
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null;
@@ -30,6 +31,11 @@ const SHOTS = [
   { id: 'S5', name: 'maze', out: 'qa/shots/m3', query: 'preset=maze&seed=1', actions: [{ run: 6000 }, { zoom: 1.08, px: -0.06, py: 0.0, snap: true }, { frames: 40 }] },
 ];
 
+// M4. S9: the game's main menu (app shell over the live bench dish), whole page with the DOM UI.
+const APP_SHOTS = [
+  { id: 'S9', name: 'main-menu', out: 'qa/shots/m4', state: 'menu' },
+];
+
 const results = { date: new Date().toISOString(), size: [W, H], shots: [], flicker: null, perf: null };
 
 if (!perfOnly) {
@@ -39,6 +45,20 @@ if (!perfOnly) {
     const r = await withLook(s.query, (page, errors) => runActions(page, [...s.actions, { shot: path }]).then((o) => ({ ...o, consoleErrors: errors.filter((e) => !e.includes('404')) })), { width: W, height: H });
     results.shots.push({ id: s.id, path, ...r.info, live: r.live, consoleErrors: r.consoleErrors });
     console.log(s.id, path, JSON.stringify(r.info));
+  }
+}
+
+if (!perfOnly) {
+  for (const s of APP_SHOTS) {
+    if (only && !only.includes(s.id)) continue;
+    const path = `${s.out}/${s.id}-${s.name}.png`;
+    const r = await withApp('', async (page, errors) => {
+      await goState(page, s.state);
+      await shot(page, path);
+      return { consoleErrors: errors.filter((e) => !e.includes('404')) };
+    }, { width: W, height: H });
+    results.shots.push({ id: s.id, path, consoleErrors: r.consoleErrors });
+    console.log(s.id, path, r.consoleErrors.length ? `console: ${r.consoleErrors.join(' | ')}` : '');
   }
 }
 

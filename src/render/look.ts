@@ -4,6 +4,10 @@
 // M3: preset=maze|tokyo add level props (render/level.ts); ov=rail,mold,mst,gabriel,rng,delaunay
 // picks overlay layers (render/overlay.ts); results=0 hides the Tokyo results panel (ui/results.ts).
 // Playwright drives it through window.__LOOK__ (tools/qa/shots.mjs).
+// M4 app-shell hooks (additive, src/app uses them; the bare look build ignores them): LookOptions
+// (query string override, load progress), api.simRate (sim seconds per real second with a
+// fractional-step accumulator, capped at api.maxSpf), api.keysEnabled, api.syncFood(),
+// api.onFrame, api.setRenderScale(), api.presetName / api.level, and api.dispose() for mode switches.
 import * as THREE from 'three/webgpu';
 import { createGpu } from '../core/gpu/device.ts';
 import { TimestampProfiler } from '../core/gpu/timestamps.ts';
@@ -13,7 +17,7 @@ import { ConsolidateClient, type ConsolidateReply } from '../sim/physarum/consol
 import { PARAM_INDEX, type ParamKey } from '../sim/physarum/params.ts';
 import { GelField } from './gelfield.ts';
 import { World, type ViewName } from './world.ts';
-import { PRESETS, type Preset } from './presets.ts';
+import { PRESETS, type Preset, type LevelId } from './presets.ts';
 import { panTest, zoomTest, staticTest, type FlickerHooks } from './flicker.ts';
 import { buildLevel } from './level.ts';
 import { NetworkOverlay, OVERLAY_COLORS, type LayerStyle } from './overlay.ts';
@@ -75,7 +79,37 @@ export interface LookApi {
   consolidation: ConsolidateClient | null;
 }
 
-declare global { interface Window { __LOOK__?: LookApi } }
+export interface LookOptions {
+  /** Query string to configure from instead of location.search (the app shell builds one per mode). */
+  query?: string | URLSearchParams;
+  /** Load progress: a stage key and the overall fraction 0..1 (GPU init, sim, scene, assets, warm-up). */
+  onProgress?: (stage: LookStage, frac: number) => void;
+}
+export type LookStage = 'gpu' | 'sim' | 'scene' | 'assets' | 'warm' | 'ready';
+
+/** App-shell hooks on the look API (M4). */
+export interface LookShellApi {
+  presetName: string;
+  level: LevelId | null;
+  /** Sim seconds per real second; null = the fixed api.spf steps per frame (QA default). */
+  simRate: number | null;
+  /** Step cap per frame when simRate is set (the achieved rate is measured from the sim clock). */
+  maxSpf: number;
+  /** The look's own key bindings (1, 2, L, space, O). The app turns them off while menus are open. */
+  keysEnabled: boolean;
+  /** Push the CPU food list (oats drawn) to the renderer now, e.g. right after sim.addFood while paused. */
+  syncFood(): void;
+  /** Rebuilds the proximity layers (MST, Gabriel, RNG, Delaunay) that exist, after food changes. */
+  refreshProximity(): void;
+  /** Called after every rendered frame with the real dt (seconds). */
+  onFrame: ((dt: number) => void) | null;
+  /** Drawing-buffer scale against the CSS size times devicePixelRatio (quality tier). */
+  setRenderScale(s: number): void;
+  /** Stops the loop, removes listeners, frees GPU resources and workers. The canvas can host a new look. */
+  dispose(): void;
+}
+
+declare global { interface Window { __LOOK__?: LookApi & LookShellApi } }
 
 function wrapTexture(tex: GPUTexture, mips: number): THREE.ExternalTexture {
   const ext = new THREE.ExternalTexture(tex);
@@ -90,11 +124,14 @@ function wrapTexture(tex: GPUTexture, mips: number): THREE.ExternalTexture {
   return ext;
 }
 
-export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement | null): Promise<LookApi> {
-  const q = new URLSearchParams(location.search);
+export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement | null, opts: LookOptions = {}): Promise<LookApi & LookShellApi> {
+  const q = new URLSearchParams(opts.query ?? location.search);
   const num = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d);
+  const progress = opts.onProgress ?? (() => {});
+  progress('gpu', 0.02);
   const gpu = await createGpu();
   const device = gpu.device;
+  progress('sim', 0.15);
   const presetName = (q.get('preset') ?? 'growth') as keyof typeof PRESETS;
   const preset: Preset = PRESETS[presetName] ?? PRESETS.growth;
   const seed = num('seed', 1);
@@ -118,6 +155,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const consolidation = run?.consolidator ? new ConsolidateClient(run.consolidateOptions(), seed, run.params as Record<string, unknown>, preset.measure ?? null) : null;
   const labelEvery = run ? run.labelEverySteps : 300;
 
+  progress('scene', 0.3);
   const gel = new GelField(device, sim.thickness);
   // Tuning overrides: g.<gel field param>=v, f.<floor uniform>=v, x.<post uniform>=v.
   for (const [k, v] of q.entries()) if (k.startsWith('g.') && k.slice(2) in gel.params) (gel.params as unknown as Record<string, number>)[k.slice(2)] = Number(v);
@@ -126,7 +164,9 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   canvas.width = w; canvas.height = h;
   const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size });
   await world.init();
+  progress('assets', 0.45);
   await world.bench.ready.catch((e: unknown) => console.warn('bench props failed to load', e));
+  progress('warm', 0.6);
   for (const [k, v] of q.entries()) {
     const fu = world.floor.uniforms as unknown as Record<string, { value: unknown }>;
     const pu = world.post.uniforms as unknown as Record<string, { value: unknown }>;
@@ -238,7 +278,38 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (name === 'mold' && on && !api.live) void analyzeNow();
   };
 
-  const api: LookApi = {
+  let renderScale = 1;
+  const listeners: [EventTarget, string, EventListener][] = [];
+  const listen = <E extends Event>(t: EventTarget, type: string, fn: (e: E) => void, o?: AddEventListenerOptions): void => {
+    t.addEventListener(type, fn as EventListener, o);
+    listeners.push([t, type, fn as EventListener]);
+  };
+  let disposed = false;
+  let stepDebt = 0;
+  let warmTarget = 0; let warmStart = 0;
+  const api: LookApi & LookShellApi = {
+    presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
+    simRate: null, maxSpf: 160, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
+    refreshProximity() {
+      for (const n of ['mst', 'gabriel', 'rng', 'delaunay'] as const) if (overlay.has(n)) overlay.setLayer(n, proximity[n]!(towns()), OVERLAY_STYLE[n]);
+    },
+    setRenderScale(s) { renderScale = Math.max(0.25, Math.min(2, s)); resize(); },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const [t, type, fn] of listeners) t.removeEventListener(type, fn);
+      consolidation?.dispose();
+      analysis?.dispose();
+      results?.root.remove();
+      overlay.group.removeFromParent();
+      void device.queue.onSubmittedWorkDone().then(() => {
+        world.renderer.dispose();
+        gel.destroy();
+        if (run) run.destroy(); else sim.destroy();
+        device.destroy();
+      });
+      if (window.__LOOK__ === api) delete window.__LOOK__;
+    },
     ready: false, sim, gel, world, paused: q.get('pause') === '1', spf: num('spf', preset.spf ?? 4),
     async runSteps(n) {
       // Harness order (scenario.ts step and update): events on their exact tick, sim.update, then a
@@ -260,6 +331,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
         if (consolidation?.due(sim)) await consolidation.start(sim);
         run?.applyDueCpuEvents();
         if (statusEl && sim.stepIndex - shown >= 500) { shown = sim.stepIndex; statusEl.textContent = `growing: step ${sim.stepIndex}`; }
+        if (warmTarget > warmStart) progress('warm', 0.6 + 0.38 * Math.min(1, (sim.stepIndex - warmStart) / (warmTarget - warmStart)));
       }
       gel.resetHistory();
       syncCpu();
@@ -350,9 +422,17 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   function frame(dt: number, prof?: TimestampProfiler): void {
     // Level presets: scenario events land on their exact tick (the frame's steps stop short of them).
     if (!api.paused) run?.applyDueGpuEvents();
-    const steps = run ? Math.max(1, Math.min(api.spf, run.stepsToNextEvent())) : api.spf;
+    let want = api.spf;
+    if (api.simRate !== null && !api.paused) {
+      // Fractional steps carry over; anything over the cap is dropped (the HUD shows the achieved rate).
+      const sps = sim.params[0]?.secondsPerStep ?? 2;
+      stepDebt = Math.min(api.maxSpf, stepDebt + (api.simRate * dt) / sps);
+      want = Math.floor(stepDebt);
+      stepDebt -= want;
+    }
+    const steps = run ? Math.min(want, Math.max(1, run.stepsToNextEvent())) : want;
     const enc = device.createCommandEncoder();
-    if (!api.paused) sim.encodeSteps(enc, steps, prof);
+    if (!api.paused && steps > 0) sim.encodeSteps(enc, steps, prof);
     sim.encodeExport(enc, prof);
     gel.encode(enc, dt, prof?.writes('gel'));
     device.queue.submit([enc.finish()]);
@@ -368,11 +448,13 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (analysisClock >= 1 && !analysisBusy && !preset.measure && (overlay.isOn('mold') || results)) { analysisClock = 0; void analyzeNow(); }
     world.render();
     frameNo++;
+    api.onFrame?.(dt);
   }
 
   // Interaction (live mode).
   let dragging = false; let lx = 0; let ly = 0;
-  window.addEventListener('keydown', (e: KeyboardEvent) => {
+  listen(window, 'keydown', (e: KeyboardEvent) => {
+    if (!api.keysEnabled || e.target instanceof HTMLInputElement) return;
     if (e.key === '1') world.setView('bench');
     else if (e.key === '2') world.setView('macro');
     else if (e.key === 'l' || e.key === 'L') world.setLightBox(world.lightBoxTarget < 0.5);
@@ -386,21 +468,23 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       if (next) setOverlay(next, true);
     }
   });
-  canvas.addEventListener('wheel', (e) => { world.zoom = Math.min(12, Math.max(1, world.zoom * Math.exp(-e.deltaY * 0.0015))); e.preventDefault(); }, { passive: false });
-  canvas.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
-  window.addEventListener('pointerup', () => { dragging = false; });
-  window.addEventListener('pointermove', (e: PointerEvent) => {
+  listen(canvas, 'wheel', (e: WheelEvent) => { world.zoom = Math.min(12, Math.max(1, world.zoom * Math.exp(-e.deltaY * 0.0015))); e.preventDefault(); }, { passive: false });
+  listen(canvas, 'pointerdown', (e: PointerEvent) => { dragging = true; lx = e.clientX; ly = e.clientY; });
+  listen(window, 'pointerup', () => { dragging = false; });
+  listen(window, 'pointermove', (e: PointerEvent) => {
     if (!dragging || world.view !== 'macro') return;
     const k = 1.1 / (world.zoom * canvas.clientHeight);
     world.pan.x = Math.max(-0.45, Math.min(0.45, world.pan.x - (e.clientX - lx) * k));
     world.pan.y = Math.max(-0.45, Math.min(0.45, world.pan.y - (e.clientY - ly) * k));
     lx = e.clientX; ly = e.clientY;
   });
-  window.addEventListener('resize', () => {
+  function resize(): void {
     if (q.has('w')) return;
-    const nw = Math.round(canvas.clientWidth * devicePixelRatio); const nh = Math.round(canvas.clientHeight * devicePixelRatio);
+    const nw = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio * renderScale)); const nh = Math.max(1, Math.round(canvas.clientHeight * devicePixelRatio * renderScale));
+    if (nw === canvas.width && nh === canvas.height) return;
     canvas.width = nw; canvas.height = nh; world.resize(nw, nh);
-  });
+  }
+  listen(window, 'resize', resize);
 
   world.setView((q.get('view') as ViewName) ?? 'macro');
   world.setLightBox(q.get('lb') === '1');
@@ -408,15 +492,19 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   world.pan.set(num('px', 0), num('py', 0));
   world.snapCamera();
   const warm = num('warm', preset.warm ?? 0);
+  warmStart = sim.stepIndex; warmTarget = warmStart + warm;
   if (warm > 0) await api.runSteps(warm);
+  warmTarget = 0;
   syncCpu();
   window.__LOOK__ = api;
   api.ready = true;
   if (statusEl) statusEl.textContent = '';
+  progress('ready', 1);
 
   if (q.get('live') !== '0') {
     let last = performance.now();
     const loop = () => {
+      if (disposed) return;
       const now = performance.now();
       frame(Math.min(0.1, (now - last) / 1000));
       last = now;

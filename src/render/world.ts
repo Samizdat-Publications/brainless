@@ -47,6 +47,9 @@ export class World {
   /** Flicker-metric mode: pure top-down, no screen-space post, no lid, no bench. */
   flicker = false;
   tilt = 0.12;
+  /** M4 app shell: horizontal frame shift (fraction of width, eased) so the dish clears the menu notebook. 0 = centred. */
+  viewShift = 0;
+  private viewShiftS = new Spring(0, 7);
   private pose: CameraPose;
 
   constructor(private readonly opts: WorldOptions) {
@@ -178,6 +181,7 @@ export class World {
     const a = this.poseArray(this.targetPose());
     this.springs.forEach((s, i) => s.snap(a[i]!));
     this.lightBoxS.snap(this.lightBoxTarget);
+    this.viewShiftS.snap(this.viewShift);
     this.applyCamera();
   }
 
@@ -193,6 +197,9 @@ export class World {
     this.camera.lookAt(v[3]!, v[4]!, v[5]!);
     this.camera.fov = v[6]!;
     this.camera.aspect = this.opts.width / this.opts.height;
+    const vs = this.viewShiftS.x;
+    if (Math.abs(vs) > 1e-4) this.camera.setViewOffset(this.opts.width, this.opts.height, vs * this.opts.width, 0, this.opts.width, this.opts.height);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     const P = this.post.uniforms;
     P.focus.value = v[7]!; P.focalLength.value = v[8]!; P.bokeh.value = this.flicker ? 0 : v[9]!;
@@ -203,6 +210,7 @@ export class World {
     const dt = Math.min(0.1, dtReal);
     const a = this.poseArray(this.targetPose());
     this.springs.forEach((s, i) => s.step(a[i]!, dt));
+    this.viewShiftS.step(this.viewShift, dt);
     this.applyCamera();
     const lb = Math.min(1, Math.max(0, this.lightBoxS.step(this.lightBoxTarget, dt)));
     this.floor.uniforms.lightBox.value = lb;
