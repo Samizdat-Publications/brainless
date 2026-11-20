@@ -9,7 +9,7 @@ Uses the shared framework in `STUDIO_PIPELINE.md` section 6. This file lists the
 | ID | Detector | Pass condition (4 of 5 seeds) |
 |---|---|---|
 | D1 | **Network formed** | The tube graph connects all food nodes within the scenario's tick budget |
-| D2 | **Maze solved** | The final path between the two food blocks is within 1.15x of the optimal maze path, and at least 90% of dead-end tube length has retracted |
+| D2 | **Maze solved** | The final path between the two food blocks is within 1.05x of the optimal maze path (for Nakagaki's maze: only the routes through alpha2; see D-016), and at least 90% of dead-end tube length has retracted |
 | D3 | **Tokyo replicated** | Cost, efficiency and fault tolerance each fall within a band around the paper's reported values (bands recorded in SCIENCE_NOTES), and the network passes the light-mask constraints (nothing crosses the masked sea) |
 | D4 | **External memory** | U-trap escape rate on fresh agar is at least 2x the rate on pre-coated agar (across 10 trials per condition) |
 | D5 | **Nutrient balance** | The colony's cumulative P:C intake ratio converges to about 2:1, within plus or minus 0.3 |

@@ -47,3 +47,6 @@ Cash ceilings (mainly Gemini): M2 $40, M4 $30, M5 $15, M8 $25, targeting about h
 
 ## D-015 Engines (accepted)
 Unity and Unreal connectors are available but not used: the platform decision (web, WebGPU compute) is locked. Godot stays out for the same reason.
+
+## D-016 Maze pass rule tightened to 1.05x (accepted)
+Stewart (2026-11-19): D2 and the level 2 success measure use "within 1.05x of the optimal maze path" instead of 1.15x. In Nakagaki et al. 2000 the four routes are 77, 78, 85 and 86 mm, so the longest is only 1.12x the shortest and 1.15x would pass the alpha1 routes the real mold never chose. 1.05x (80.9 mm) accepts exactly the two routes it did choose. The dead-end retraction part of D2 (at least 90%) is unchanged. Edited `handoff/QA.md` and `handoff/DESIGN.md`; details in `docs/SCIENCE_NOTES.md`.

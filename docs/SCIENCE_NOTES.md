@@ -122,7 +122,7 @@ Counts of which segments carried a tube, over **19 trials**:
 - Mechanism given: food raises local contraction frequency, waves travel toward lower frequency; a tube is reinforced when it lies parallel to the local contraction wave and decays when perpendicular.
 
 ### Route totals and the D2 criterion (derived)
-Total route lengths: alpha2+beta1 = 77 mm (optimal), alpha2+beta2 = 78, alpha1+beta1 = 85, alpha1+beta2 = 86. The longest is only 1.12x the optimum, so **the D2 rule "within 1.15x of optimal" accepts every route, including the alpha1 routes the real mold never chose.** A threshold of **1.05x** (80.9 mm) accepts exactly the routes the mold chose. Proposed change, needs Stewart's OK since D2 is a handoff gate.
+Total route lengths: alpha2+beta1 = 77 mm (optimal), alpha2+beta2 = 78, alpha1+beta1 = 85, alpha1+beta2 = 86. The longest is only 1.12x the optimum, so **the D2 rule "within 1.15x of optimal" accepts every route, including the alpha1 routes the real mold never chose.** A threshold of **1.05x** (80.9 mm) accepts exactly the routes the mold chose. **Adopted 2026-11-19 (Stewart, DECISIONS D-016):** D2 is now within 1.05x of optimal.
 
 ### Maze model (from Nakagaki and Guy 2008 review, section 4)
 - Same flow network as Tero, with two food sources as source and sink (S1 + S2 = 0) and **dD/dt = f(|Q|) - a D**.
