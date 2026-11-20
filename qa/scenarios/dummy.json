@@ -1,0 +1,11 @@
+{
+  "name": "dummy",
+  "kind": "dummy-counter",
+  "description": "Harness self-test: a compute kernel adds 1 to every element of a u32 buffer each tick; the detector checks every element equals seed + tick at every readback.",
+  "ticks": 3000,
+  "seeds": [1, 2, 3, 4, 5],
+  "readbackEveryTicks": 250,
+  "timeoutMs": 60000,
+  "params": { "elements": 1048576 },
+  "detectors": [{ "id": "dummy-counter-equals-tick", "mode": "all" }]
+}
