@@ -11,6 +11,8 @@ export const S_FOOD = 160; // cumulative bites per food object (256)
 export const S_WORDS = 416;
 export const MAX_FOOD = 256;
 export const TABLE_STRIDE = 16;
+/** Word offset of last step's occupancy copy inside the colony table buffer. */
+export const OCC_OFFSET_WORDS = 64 * TABLE_STRIDE;
 
 export const LAYOUT_WGSL = /* wgsl */ `
 struct Layout {
@@ -20,7 +22,7 @@ struct Layout {
   oLight: u32, oSlime: u32, oGuide: u32, oBarrier: u32,
   oHumid: u32, oTemp: u32, oColonized: u32, pad0: u32,
   oDep: u32, oCount: u32, oColonyGrid: u32, oFoodGrid: u32,
-  stamp: f32, thickScale: f32, trailScale: f32, pad1: f32,
+  stamp: f32, thickScale: f32, trailScale: f32, trailToDensity: f32,
 };
 const S_STEP = ${S_STEP}u;
 const S_ALIVE = ${S_ALIVE}u;
@@ -64,8 +66,10 @@ fn cell(p: vec2f, div: u32) -> u32 {
 fn P(lane: u32, k: u32) -> f32 { return prm[lane * PARAM_COUNT + k]; }
 fn dir(a: f32) -> vec2f { return vec2f(cos(a), sin(a)); }
 
-fn sense(lane: u32, q: vec2f, h: f32, occupiedHere: f32) -> f32 {
+fn sense(lane: u32, q: vec2f, h: f32, wT: f32) -> f32 {
   let trail = F[L.oTrail + cell(q, 1u)];
+  // Chemo is sensed logarithmically (Weber-like): long-range gradients still steer, but
+  // close to an oat it no longer swamps the trail, so agents do not all pile onto food.
   let chemo = F[L.oChemo + cell(q, 4u)];
   let repel = F[L.oRepel + cell(q, 2u)];
   let light = F[L.oLight + cell(q, 2u)];
@@ -74,7 +78,7 @@ fn sense(lane: u32, q: vec2f, h: f32, occupiedHere: f32) -> f32 {
   let wall = F[L.oBarrier + cell(q, 1u)];
   let dens = F[L.oDensity + cell(q, 1u)];
   let occ = min(1.0, dens);
-  var s = P(lane, P_wTrail) * trail + P(lane, P_wChemo) * chemo - P(lane, P_wRepel) * repel * h
+  var s = wT * trail + P(lane, P_wChemo) * log(1.0 + chemo / P(lane, P_chemoK)) - P(lane, P_wRepel) * repel * h
         - P(lane, P_wLight) * light - P(lane, P_wSlime) * slime * (1.0 - occ) + P(lane, P_wGuide) * guide
         - P(lane, P_wCrowd) * max(0.0, dens - P(lane, P_crowdTarget));
   if (wall > 0.5) { s = -1e9; }
@@ -118,10 +122,16 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // Sense and turn (Jones 2010 rules plus jitter).
   let SA = P(lane, P_SA);
   let RA = P(lane, P_RA);
-  let SO = P(lane, P_SO);
-  let fl = sense(lane, p + SO * dir(a + SA), h, 0.0);
-  let fc = sense(lane, p + SO * dir(a), h, 0.0);
-  let fr = sense(lane, p + SO * dir(a - SA), h, 0.0);
+  // Front-ness: 1 on freshly colonized agar, 0 once a cell is older than frontAge steps.
+  // The front senses at a shorter offset (finer mesh) and is where division happens.
+  let col0 = F[L.oColonized + here];
+  let age = select(0.0, f32(step + 1u) - col0, col0 > 0.0);
+  let front = 1.0 - clamp(age / max(P(lane, P_frontAge), 1.0), 0.0, 1.0);
+  let SO = P(lane, P_SO) * mix(1.0, P(lane, P_frontSO), front);
+  let wT = P(lane, P_wTrail);
+  let fl = sense(lane, p + SO * dir(a + SA), h, wT);
+  let fc = sense(lane, p + SO * dir(a), h, wT);
+  let fr = sense(lane, p + SO * dir(a - SA), h, wT);
   if (fc > fl && fc > fr) {
   } else if (fc < fl && fc < fr) {
     a = a + select(-RA, RA, rnd() < 0.5);
@@ -142,13 +152,30 @@ fn agentStep(i: u32, step: u32) -> u32 {
   }
 
   var np = p + spd * dir(a);
+  var moved = true;
   if (!insideDish(lane, np)) {
     a = rnd() * 6.2831853;
     np = p;
+    moved = false;
   }
-  let c = cell(np, 1u);
-  atomicAdd(&U[L.oDep + c], u32(P(lane, P_deposit) * FX));
-  atomicAdd(&U[L.oCount + c], 1u);
+  // Soft exclusion (Jones 2010): a move into another cell succeeds only while that
+  // cell holds fewer than cellCap agents this step; otherwise stay and pick a new heading.
+  var c = cell(np, 1u);
+  let cap = P(lane, P_cellCap);
+  if (moved && c != here && cap > 0.0) {
+    let old = atomicAdd(&U[L.oCount + c], 1u);
+    let prevOcc = bitcast<u32>(colony[${OCC_OFFSET_WORDS}u + c]);
+    if (f32(max(old, prevOcc)) >= cap) {
+      atomicSub(&U[L.oCount + c], 1u);
+      np = p; c = here; moved = false;
+      a = rnd() * 6.2831853;
+      atomicAdd(&U[L.oCount + c], 1u);
+    }
+  } else {
+    atomicAdd(&U[L.oCount + c], 1u);
+  }
+  if (moved) { atomicAdd(&U[L.oDep + c], u32(P(lane, P_deposit) * FX)); }
+  else { atomicAdd(&U[L.oDep + c], u32(P(lane, P_deposit) * P(lane, P_stuckDeposit) * FX)); }
   if (F[L.oColonized + c] == 0.0) { F[L.oColonized + c] = f32(step + 1u); }
 
   // Food bites (cumulative per food object).
@@ -163,9 +190,20 @@ fn agentStep(i: u32, step: u32) -> u32 {
     var pdie = P(lane, P_lightDeath) * light;
     if (dens < P(lane, P_deathMinDensity)) { pdie = pdie + 0.5; }
     if (dens > P(lane, P_deathMaxDensity)) { pdie = pdie + 0.5; }
+    let fed = exp(-colony[cb + 8u] / max(1.0, P(lane, P_exploreHours) * 3600.0));
     if (alivePrev > budget && alivePrev > 0.0) {
+      // Starvation deaths favor weakly connected agents: the mean density on a ring of radius
+      // surroundR is low on thin tubes and lower still at dead ends, high at junctions and on food.
+      let R = P(lane, P_surroundR);
+      var sur = 0.0;
+      for (var k = 0u; k < 8u; k++) {
+        let q = np + R * dir(f32(k) * 0.78539816 + a);
+        sur = sur + F[L.oDensity + cell(q, 1u)];
+      }
+      sur = sur * 0.125;
       let excess = (alivePrev - budget) / alivePrev;
-      pdie = pdie + P(lane, P_starveRate) * excess * f32(ge) * clamp(P(lane, P_densityRef) / max(dens, 0.01), 0.25, 4.0);
+      pdie = pdie + P(lane, P_starveRate) * excess * f32(ge) * clamp(P(lane, P_densityRef) / max(sur, 0.01), 0.25, 4.0)
+           * (1.0 - P(lane, P_frontSpare) * front * fed);
     }
     if (rnd() < pdie) {
       state[i] = st & ~1u;
@@ -173,9 +211,12 @@ fn agentStep(i: u32, step: u32) -> u32 {
       return 0u;
     }
     let room = clamp((budget - alivePrev) / max(budget, 1.0) * 4.0, 0.0, 1.0);
-    if ((cstate == 0u || cstate == 3u) && dens < P(lane, P_divMaxDensity) && rnd() < P(lane, P_divProb) * room) {
+    // At or over budget the front still divides at the turnover rate; the excess then dies
+    // behind it (thin, old parts first): mass moves from the back to the front.
+    let pdiv = P(lane, P_divProb) * max(room * mix(P(lane, P_divBehind), 1.0, front), P(lane, P_turnover) * fed * front);
+    if ((cstate == 0u || cstate == 3u) && dens < P(lane, P_divMaxDensity) && rnd() < pdiv) {
       let ja = a + (rnd() - 0.5) * 1.2;
-      let bp = np + 0.5 * SO * dir(ja);
+      let bp = np + P(lane, P_divDist) * dir(a + (rnd() - 0.5) * 3.1415927);
       if (insideDish(lane, bp)) { agentRequestBirth(bp.x, bp.y, ja, st & ~1u, L.maxBirths); }
     }
   }
@@ -275,7 +316,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
-// Render-facing export: R = thickness from density, G = trail, B = colonized age marker, A = slime.
+// Render-facing export: R = thickness from density (floored by trail), G = trail, B = colonized age marker, A = slime.
 export const EXPORT_WGSL = /* wgsl */ `
 ${LAYOUT_WGSL}
 @group(0) @binding(0) var<uniform> L: Layout;
@@ -285,7 +326,9 @@ ${LAYOUT_WGSL}
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (gid.x >= L.N || gid.y >= L.N) { return; }
   let i = gid.y * L.N + gid.x;
-  let d = F[L.oDensity + i];
+  // Thickness from occupancy, floored by the (diffused, so continuous) trail of moving agents:
+  // a sparsely occupied tube reads as a thin continuous tube instead of a row of dots.
+  let d = max(F[L.oDensity + i], F[L.oTrail + i] * L.trailToDensity);
   let t = F[L.oTrail + i];
   let s = F[L.oSlime + (gid.y / 2u) * (L.N / 2u) + gid.x / 2u];
   let col = F[L.oColonized + i];

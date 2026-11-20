@@ -1,0 +1,48 @@
+{
+  "scenario": "d1-network",
+  "seed": 1,
+  "ticks": 6000,
+  "ticksRun": 6000,
+  "speed": "max",
+  "passed": true,
+  "detectors": [
+    {
+      "id": "physarum.d1",
+      "mode": "any",
+      "passed": true,
+      "value": 4,
+      "detail": "4 of 4 food nodes connected (component 2888 of 3648 cells above threshold 0.1, of 65536; max density 1.18)",
+      "samples": 60,
+      "tick": 700
+    }
+  ],
+  "timings": {
+    "loadScenarioMs": 8.100000023841858,
+    "gpuInitMs": 245.4000000357628,
+    "setupMs": 439.2000000476837,
+    "runMs": 2371.400000035763,
+    "ticksPerSecond": 2530.150965636128,
+    "chunks": 126,
+    "avgChunkMs": 18.72063492025648,
+    "maxChunkMs": 32.299999952316284,
+    "peakChunkTicks": 88,
+    "drainMs": 4.300000011920929,
+    "readbacksRequested": 60,
+    "readbacksCompleted": 60,
+    "readbacksSkipped": 0,
+    "totalMs": 3070
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false,
+    "isSoftware": false
+  },
+  "errors": [],
+  "startedAt": "2026-11-20T05:23:35.420Z",
+  "pageErrors": [],
+  "wallMs": 3702,
+  "url": "http://127.0.0.1:5201/?harness=d1-network&seed=1&speed=max"
+}

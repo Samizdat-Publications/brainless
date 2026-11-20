@@ -9,9 +9,9 @@ import type { TimestampProfiler } from '../../core/gpu/timestamps.ts';
 import { defaultParams, packParams, PARAM_COUNT, type Params } from './params.ts';
 import {
   AGENT_PASS_WGSL, AUX_WGSL, EMIT_WGSL, TICK_WGSL, CUT_WGSL, EXPORT_WGSL, VIEW_WGSL,
-  FX, S_ALIVE, S_FOOD, S_WORDS, MAX_FOOD,
+  FX, S_ALIVE, S_FOOD, S_WORDS, MAX_FOOD, OCC_OFFSET_WORDS,
 } from './kernels.ts';
-import { labelComponents, ColonyTracker, packColonyTable, ColonyState, type ColonyRecord } from './colonies/index.ts';
+import { labelComponents, ColonyTracker, packColonyTable, ColonyState, type ColonyRecord, type LabelResult, type ColonyUpdateResult } from './colonies/index.ts';
 
 export const PHYSARUM_FIELDS: readonly FieldSpec[] = [
   { name: 'trail', div: 1 },
@@ -75,6 +75,10 @@ export class PhysarumSim {
   /** Agents alive per colony slot at the last update. */
   alivePerSlot = new Uint32Array(64);
   aliveTotal = 0;
+  /** The most recent colony labeling result (colonies, slot grid, split and merge events), or null before the first. */
+  lastLabeling: ColonyUpdateResult | null = null;
+  /** Step index at which `lastLabeling` was produced. */
+  lastLabelingStep = -1;
   birthsFailed = 0;
   /** Humidity CPU mirror (coarse grid), uploaded when changed. */
   readonly humidity: Float32Array;
@@ -105,13 +109,14 @@ export class PhysarumSim {
   private updating = false;
   private nextFoodId = 1;
   private viewTex: GPUTexture | null = null;
+  private readonly viewUniforms: GPUBuffer[] = [];
 
   constructor(device: GPUDevice, opts: PhysarumOptions) {
     this.device = device;
     this.size = opts.size;
     this.seed = opts.seed ?? 1;
     this.layout = makeLaneLayout(opts.size, opts.lanes ?? 1);
-    this.labelThreshold = opts.labelThreshold ?? 0.05;
+    this.labelThreshold = opts.labelThreshold ?? 0.025;
     const base = { ...defaultParams(), ...(opts.params ?? {}) } as Params;
     this.params = Array.from({ length: laneCount(this.layout) }, () => ({ ...base }));
     this.fields = new FieldSet(device, this.size, PHYSARUM_FIELDS);
@@ -126,7 +131,8 @@ export class PhysarumSim {
     this.layoutBuf = device.createBuffer({ label: 'phys.layout', size: LAYOUT_BYTES, usage: U.UNIFORM | U.COPY_DST });
     this.prmBuf = device.createBuffer({ label: 'phys.params', size: Math.max(16, this.params.length * PARAM_COUNT * 4), usage: U.STORAGE | U.COPY_DST });
     this.simState = device.createBuffer({ label: 'phys.state', size: S_WORDS * 4, usage: U.STORAGE | U.COPY_DST | U.COPY_SRC });
-    this.tableBuf = device.createBuffer({ label: 'phys.colonies', size: 64 * 16 * 4, usage: U.STORAGE | U.COPY_DST });
+    // Colony table (64 x 16 f32) followed by last step's per-cell occupancy (u32, N^2) for the exclusion test.
+    this.tableBuf = device.createBuffer({ label: 'phys.colonies+occ', size: OCC_OFFSET_WORDS * 4 + this.size * this.size * 4, usage: U.STORAGE | U.COPY_DST });
     this.foodBuf = device.createBuffer({ label: 'phys.food', size: MAX_FOOD * 16, usage: U.STORAGE | U.COPY_DST });
     this.cutBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
     this.cutRBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
@@ -191,7 +197,8 @@ export class PhysarumSim {
     u[12] = o('light'); u[13] = o('slime'); u[14] = o('guidance'); u[15] = o('barrier');
     u[16] = o('humidity'); u[17] = o('temperature'); u[18] = o('colonized');
     u[20] = o('dep'); u[21] = o('count'); u[22] = o('colonyGrid'); u[23] = o('foodGrid');
-    f[24] = stamp; f[25] = 0.25; f[26] = 0.05;
+    const p0 = this.params[0]!;
+    f[24] = stamp; f[25] = 1.5 / Math.max(1, p0.cellCap); f[26] = 0.05; f[27] = p0.trailDecay / Math.max(1e-6, p0.deposit * 0.6);
     this.device.queue.writeBuffer(this.layoutBuf, 0, b);
   }
 
@@ -200,6 +207,7 @@ export class PhysarumSim {
     const out = new Float32Array(this.params.length * PARAM_COUNT);
     this.params.forEach((p, i) => packParams(p, out, i * PARAM_COUNT));
     this.device.queue.writeBuffer(this.prmBuf, 0, out);
+    this.writeLayout(); // thickness scale follows cellCap
     const p0 = this.params[0]!;
     this.trailDiffuser?.set({ rate: p0.trailDiffuse, decay: p0.trailDecay });
     this.chemoDiffuser?.set({ rate: p0.chemoDiffuse, decay: p0.chemoDecay });
@@ -243,7 +251,7 @@ export class PhysarumSim {
     this.tracker.reset();
     this.needsLabel = true;
     // Initial budget: the inoculum's own mass plus a little reserve, assigned at the first labeling.
-    this.pendingInitialBudget = seeds.length * 1.1;
+    this.pendingInitialBudget = seeds.length * Math.max(1, this.params[0]!.seedReserve);
     // Until the first labeling, every agent reads row 0: give it the inoculum's budget so nothing starves at birth.
     const t = new Float32Array(64 * 16);
     t[0] = this.pendingInitialBudget; t[4] = this.params[0]!.oscPeriod; t[7] = ColonyState.ACTIVE; t[14] = 0;
@@ -344,6 +352,8 @@ export class PhysarumSim {
     for (let s = 0; s < n; s++) {
       const last = s === n - 1;
       const parity = this.stepIndex & 1;
+      const cnt = this.fields.get('count');
+      enc.copyBufferToBuffer(cnt.buffer, cnt.byteOffset, this.tableBuf, OCC_OFFSET_WORDS * 4, cnt.bytes);
       this.fields.clear(enc, 'count');
       enc.clearBuffer(this.simState, (S_ALIVE + parity * 64) * 4, 64 * 4);
       const pa = enc.beginComputePass({ label: 'phys-agents', timestampWrites: last ? prof?.writes('agents') : undefined });
@@ -380,7 +390,10 @@ export class PhysarumSim {
       this.viewTex = this.device.createTexture({ label: 'phys-view', size: [outW, outW], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
     }
     const f = this.fields.get(channel);
-    const ub = this.device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    // One uniform buffer per call, destroyed lazily: destroying it before the caller submits is a validation error.
+    this.viewUniforms.push(this.device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
+    while (this.viewUniforms.length > 4) this.viewUniforms.shift()?.destroy();
+    const ub = this.viewUniforms[this.viewUniforms.length - 1]!;
     const b = new ArrayBuffer(32); const u = new Uint32Array(b); const fl = new Float32Array(b);
     u[0] = f.offset; u[1] = f.w; u[2] = f.kind === 'u32' ? 1 : 0; u[3] = log ? 1 : 0; fl[4] = scale; u[5] = outW;
     this.device.queue.writeBuffer(ub, 0, b);
@@ -394,7 +407,6 @@ export class PhysarumSim {
     const p = enc.beginComputePass({ label: 'phys-view' });
     p.setPipeline(this.pipes.view); p.setBindGroup(0, bg); p.dispatchWorkgroups(Math.ceil(outW / 16), Math.ceil(outW / 16));
     p.end();
-    ub.destroy();
     return this.viewTex;
   }
 
@@ -445,10 +457,17 @@ export class PhysarumSim {
 
     if (grid) {
       const w = this.labelDown.w;
-      const lab = labelComponents(grid, w, w, this.labelThreshold, { connectivity: 8, minCells: 4 });
+      const lab = this.dropSpecks(labelComponents(grid, w, w, this.labelThreshold, { connectivity: 8, minCells: 4 }), grid, p.minColonyAgents);
       const res = this.tracker.update(lab.labels, lab.components, { alivePerSlot: this.alivePerSlot });
+      this.lastLabeling = res;
+      this.lastLabelingStep = stepAtRead;
+      // Agents (estimated from the density grid) per slot, for colonies that appear without a parent.
+      const k2 = (this.size / w) ** 2;
+      const massBySlot = new Float64Array(64);
+      for (let i = 0; i < res.slotGrid.length; i++) { const sl = res.slotGrid[i] ?? 0; if (sl) massBySlot[sl] = (massBySlot[sl] ?? 0) + (grid[i] ?? 0) * k2; }
       for (const c of res.colonies) {
         if (this.pendingInitialBudget > 0 && c.massBudget <= 0) c.massBudget = this.pendingInitialBudget * (c.cells / Math.max(1, lab.components.reduce((s, x) => s + x.cells, 0)));
+        else if (c.massBudget <= 0) c.massBudget = massBySlot[c.slot] ?? 0; // genuinely new: its own mass, not 0
         if (c.oscPeriod <= 0) c.oscPeriod = p.oscPeriod;
       }
       this.pendingInitialBudget = 0;
@@ -531,6 +550,30 @@ export class PhysarumSim {
     return n ? s / n : 0;
   }
 
+  /**
+   * Removes components holding fewer than `minAgents` agents (estimated from the density grid:
+   * the grid is a block mean of a mean-preserving filter, so sum times block area is agents).
+   * Their cells become unlabeled and those agents act as part of the largest colony (row 0),
+   * so stray specks never become ghost colonies with no agents or budget.
+   */
+  private dropSpecks(lab: LabelResult, grid: Float32Array, minAgents: number): LabelResult {
+    if (minAgents <= 0 || lab.count === 0) return lab;
+    const k2 = (this.size / this.labelDown.w) ** 2;
+    const mass = new Float64Array(lab.count + 1);
+    for (let i = 0; i < lab.labels.length; i++) { const l = lab.labels[i] ?? 0; if (l) mass[l] = (mass[l] ?? 0) + (grid[i] ?? 0) * k2; }
+    const remap = new Int32Array(lab.count + 1);
+    const components: LabelResult['components'] = [];
+    for (const c of lab.components) {
+      if ((mass[c.id] ?? 0) < minAgents) continue;
+      remap[c.id] = components.length + 1;
+      components.push({ ...c, id: components.length + 1 });
+    }
+    if (components.length === lab.count) return lab;
+    const labels = new Int32Array(lab.labels.length);
+    for (let i = 0; i < labels.length; i++) labels[i] = remap[lab.labels[i] ?? 0] ?? 0;
+    return { labels, count: components.length, components };
+  }
+
   private lastSlotGrid: Uint8Array | null = null;
   private slotAtLabel(x: number, y: number): number {
     const g = this.lastSlotGrid;
@@ -554,7 +597,7 @@ export class PhysarumSim {
   }
 
   destroy(): void {
-    this.fields.destroy(); this.ops.destroy(); this.agents.destroy(); this.thickness.destroy(); this.viewTex?.destroy();
+    this.fields.destroy(); this.ops.destroy(); this.agents.destroy(); this.thickness.destroy(); this.viewTex?.destroy(); for (const b of this.viewUniforms) b.destroy();
     for (const b of [this.layoutBuf, this.prmBuf, this.simState, this.tableBuf, this.foodBuf, this.cutBuf, this.cutRBuf, this.staging, this.labelDown.buffer, this.labelStaging]) b.destroy();
   }
 }

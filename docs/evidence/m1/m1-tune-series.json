@@ -1,0 +1,199 @@
+{
+  "info": "step 8000 (4.44 h) alive 23223 failedBirths 0 | #1 s0 alive 23223 budget 22863 cells 914 | food 0.0,0.0,0.0,0.0,0.0",
+  "history": [
+    "step 500 (0.28 h) alive 17266 failedBirths 0 | #1 s0 alive 16912 budget 16260 cells 817 | #2 s0 alive 313 budget 344 cells 36 | food 89.2,89.3,89.2,89.2,89.1",
+    "step 1000 (0.56 h) alive 19697 failedBirths 0 | #1 s0 alive 19450 budget 19668 cells 1167 | #3 s0 alive 226 budget 200 cells 22 | food 83.6,85.4,83.0,83.2,82.9",
+    "step 1500 (0.83 h) alive 25442 failedBirths 0 | #1 s0 alive 23613 budget 24518 cells 1087 | #3 s0 alive 177 budget 174 cells 25 | #4 s0 alive 140 budget 141 cells 34 | #5 s0 alive 1502 budget 1473 cells 86 | food 74.6,76.4,72.7,73.3,73.3",
+    "step 2000 (1.11 h) alive 31996 failedBirths 0 | #1 s0 alive 31711 budget 33825 cells 1243 | #4 s0 alive 278 budget 274 cells 53 | food 62.9,63.4,60.1,61.1,62.3",
+    "step 2500 (1.39 h) alive 38943 failedBirths 0 | #1 s0 alive 38937 budget 41405 cells 1396 | food 50.4,49.1,47.3,48.4,51.2",
+    "step 3000 (1.67 h) alive 44586 failedBirths 0 | #1 s0 alive 44573 budget 47840 cells 1442 | food 37.6,34.8,34.5,35.7,40.0",
+    "step 3500 (1.94 h) alive 49642 failedBirths 0 | #1 s0 alive 49630 budget 53446 cells 1522 | food 24.8,20.4,21.7,22.9,28.8",
+    "step 4000 (2.22 h) alive 54577 failedBirths 0 | #1 s0 alive 54569 budget 58328 cells 1621 | food 12.0,6.0,8.9,10.1,17.6",
+    "step 4500 (2.50 h) alive 58700 failedBirths 0 | #1 s0 alive 58695 budget 59535 cells 1649 | food 0.0,0.0,0.0,0.0,6.4",
+    "step 5000 (2.78 h) alive 53903 failedBirths 0 | #1 s0 alive 53899 budget 52916 cells 1656 | food 0.0,0.0,0.0,0.0,0.0",
+    "step 5500 (3.06 h) alive 46816 failedBirths 0 | #1 s0 alive 46815 budget 46010 cells 1502 | food 0.0,0.0,0.0,0.0,0.0",
+    "step 6000 (3.33 h) alive 40679 failedBirths 0 | #1 s0 alive 40676 budget 40004 cells 1413 | food 0.0,0.0,0.0,0.0,0.0",
+    "step 6500 (3.61 h) alive 35370 failedBirths 0 | #1 s0 alive 35370 budget 34783 cells 1254 | food 0.0,0.0,0.0,0.0,0.0",
+    "step 7000 (3.89 h) alive 30745 failedBirths 0 | #1 s0 alive 30745 budget 30243 cells 1121 | food 0.0,0.0,0.0,0.0,0.0",
+    "step 7500 (4.17 h) alive 26719 failedBirths 0 | #1 s0 alive 26719 budget 26296 cells 1032 | food 0.0,0.0,0.0,0.0,0.0",
+    "step 8000 (4.44 h) alive 23223 failedBirths 0 | #1 s0 alive 23223 budget 22863 cells 914 | food 0.0,0.0,0.0,0.0,0.0"
+  ],
+  "series": [
+    {
+      "step": 500,
+      "alive": 17266,
+      "budget": 16604,
+      "food": 446.08
+    },
+    {
+      "step": 1000,
+      "alive": 19697,
+      "budget": 19867,
+      "food": 418.09
+    },
+    {
+      "step": 1500,
+      "alive": 25442,
+      "budget": 26306,
+      "food": 370.34
+    },
+    {
+      "step": 2000,
+      "alive": 31996,
+      "budget": 34099,
+      "food": 309.84
+    },
+    {
+      "step": 2500,
+      "alive": 38943,
+      "budget": 41405,
+      "food": 246.42
+    },
+    {
+      "step": 3000,
+      "alive": 44586,
+      "budget": 47840,
+      "food": 182.54
+    },
+    {
+      "step": 3500,
+      "alive": 49642,
+      "budget": 53446,
+      "food": 118.61
+    },
+    {
+      "step": 4000,
+      "alive": 54577,
+      "budget": 58328,
+      "food": 54.62
+    },
+    {
+      "step": 4500,
+      "alive": 58700,
+      "budget": 59535,
+      "food": 6.41
+    },
+    {
+      "step": 5000,
+      "alive": 53903,
+      "budget": 52916,
+      "food": 0
+    },
+    {
+      "step": 5500,
+      "alive": 46816,
+      "budget": 46010,
+      "food": 0
+    },
+    {
+      "step": 6000,
+      "alive": 40679,
+      "budget": 40004,
+      "food": 0
+    },
+    {
+      "step": 6500,
+      "alive": 35370,
+      "budget": 34783,
+      "food": 0
+    },
+    {
+      "step": 7000,
+      "alive": 30745,
+      "budget": 30243,
+      "food": 0
+    },
+    {
+      "step": 7500,
+      "alive": 26719,
+      "budget": 26296,
+      "food": 0
+    },
+    {
+      "step": 8000,
+      "alive": 23223,
+      "budget": 22863,
+      "food": 0
+    }
+  ],
+  "timing": {},
+  "errors": [],
+  "colonies": [
+    {
+      "id": 1,
+      "slot": 1,
+      "cells": 914,
+      "cx": 68.7964989059081,
+      "cy": 57.181619256017505,
+      "alive": 23223,
+      "massBudget": 22863.40447208038,
+      "h": 0,
+      "oscPhase": 2.094395102393289,
+      "oscPeriod": 120,
+      "state": 0,
+      "starveSeconds": 6400,
+      "dryness": 0,
+      "intakeP": 300.00000000000006,
+      "intakeC": 150.00000000000003,
+      "strain": 0
+    }
+  ],
+  "food": [
+    {
+      "id": 1,
+      "x": 805.4793694593861,
+      "y": 602.7838074863635,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 1815080
+    },
+    {
+      "id": 2,
+      "x": 516.3495809774034,
+      "y": 819.169206049892,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 1824079
+    },
+    {
+      "id": 3,
+      "x": 221.20881942146923,
+      "y": 611.0572021497896,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 1800807
+    },
+    {
+      "id": 4,
+      "x": 327.9315857963561,
+      "y": 266.0515117091472,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 1803131
+    },
+    {
+      "id": 5,
+      "x": 689.0306443453849,
+      "y": 260.93827260480776,
+      "r": 12.288,
+      "P": 0,
+      "C": 0,
+      "P0": 60,
+      "C0": 30,
+      "bitesSeen": 1805761
+    }
+  ],
+  "consoleErrors": []
+}

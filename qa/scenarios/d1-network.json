@@ -13,7 +13,7 @@
     "secondsPerStep": 2,
     "strain": "default",
     "humidity": 0.8,
-    "inoculum": { "x": 0.5, "y": 0.5, "radius": 0.03, "agents": 40000 },
+    "inoculum": { "x": 0.5, "y": 0.5, "radius": 0.03, "agents": 6000 },
     "food": [
       { "x": 0.75, "y": 0.5, "radius": 0.012, "P": 60, "C": 30 },
       { "x": 0.5, "y": 0.75, "radius": 0.012, "P": 60, "C": 30 },
@@ -21,7 +21,7 @@
       { "x": 0.5, "y": 0.25, "radius": 0.012, "P": 60, "C": 30 }
     ],
     "foodNodes": [[0.75, 0.5], [0.5, 0.75], [0.25, 0.5], [0.5, 0.25]],
-    "d1Threshold": 0.5,
+    "d1Threshold": 0.1,
     "d1SnapRadius": 0.02
   },
   "detectors": [{ "id": "physarum.d1", "mode": "any" }]

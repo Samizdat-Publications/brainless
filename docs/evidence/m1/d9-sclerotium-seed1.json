@@ -1,0 +1,48 @@
+{
+  "scenario": "d9-sclerotium",
+  "seed": 1,
+  "ticks": 7000,
+  "ticksRun": 7000,
+  "speed": "max",
+  "passed": true,
+  "detectors": [
+    {
+      "id": "physarum.d9",
+      "mode": "final",
+      "passed": true,
+      "value": 1.424495909341397,
+      "detail": "SCLEROTIUM at step 1864 (min alive 70771), water at 3000, ACTIVE at 3547; regrowth 1.2x reached at step 3547 (best 1.42x)",
+      "samples": 70,
+      "tick": 7000
+    }
+  ],
+  "timings": {
+    "loadScenarioMs": 6.900000035762787,
+    "gpuInitMs": 320.69999998807907,
+    "setupMs": 467,
+    "runMs": 3405.400000035763,
+    "ticksPerSecond": 2055.5588183257437,
+    "chunks": 154,
+    "avgChunkMs": 22.009740260127302,
+    "maxChunkMs": 53.30000001192093,
+    "peakChunkTicks": 82,
+    "drainMs": 3.400000035762787,
+    "readbacksRequested": 70,
+    "readbacksCompleted": 70,
+    "readbacksSkipped": 0,
+    "totalMs": 4205.199999988079
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false,
+    "isSoftware": false
+  },
+  "errors": [],
+  "startedAt": "2026-11-20T05:17:31.272Z",
+  "pageErrors": [],
+  "wallMs": 4807,
+  "url": "http://127.0.0.1:5201/?harness=d9-sclerotium&seed=1&speed=max"
+}

@@ -1,0 +1,47 @@
+qa:sim: vite at http://127.0.0.1:5201/
+  FAIL d1-network seed 1 (4127 ms) physarum.d1=FAIL
+    1 of 4 food nodes connected (component 209 of 1402 cells above threshold 0.5, of 65536; max density 1.00)
+  FAIL d1-network seed 2 (3874 ms) physarum.d1=FAIL
+    1 of 4 food nodes connected (component 273 of 1561 cells above threshold 0.5, of 65536; max density 1.00)
+  FAIL d1-network seed 3 (3801 ms) physarum.d1=FAIL
+    1 of 4 food nodes connected (component 258 of 1278 cells above threshold 0.5, of 65536; max density 1.00)
+  FAIL d1-network seed 4 (3776 ms) physarum.d1=FAIL
+    1 of 4 food nodes connected (component 321 of 1742 cells above threshold 0.5, of 65536; max density 1.00)
+  FAIL d1-network seed 5 (3883 ms) physarum.d1=FAIL
+    1 of 4 food nodes connected (component 353 of 1545 cells above threshold 0.5, of 65536; max density 1.00)
+scenario              seed  result  ticks   ticks/s    maxChunkMs  wall ms
+d1-network               1  FAIL     6000       2476        36.8     4127
+d1-network               2  FAIL     6000       2430        38.4     3874
+d1-network               3  FAIL     6000       2409        44.6     3801
+d1-network               4  FAIL     6000       2415        37.4     3776
+d1-network               5  FAIL     6000       2462        39.3     3883
+d1-network            => FAIL (0/5 passed, rule 4 of 5)
+qa:sim FAIL; results in qa/results/
+qa:sim: vite at http://127.0.0.1:5201/
+  PASS d9-sclerotium seed 1 (4807 ms) physarum.d9=ok
+  PASS d9-sclerotium seed 2 (4876 ms) physarum.d9=ok
+  PASS d9-sclerotium seed 3 (4829 ms) physarum.d9=ok
+  PASS d9-sclerotium seed 4 (4918 ms) physarum.d9=ok
+  PASS d9-sclerotium seed 5 (4933 ms) physarum.d9=ok
+scenario              seed  result  ticks   ticks/s    maxChunkMs  wall ms
+d9-sclerotium            1  PASS     7000       2056        53.3     4807
+d9-sclerotium            2  PASS     7000       2076        30.5     4876
+d9-sclerotium            3  PASS     7000       2071        34.6     4829
+d9-sclerotium            4  PASS     7000       1976        33.0     4918
+d9-sclerotium            5  PASS     7000       2063        32.5     4933
+d9-sclerotium         => PASS (5/5 passed, rule 4 of 5)
+qa:sim PASS; results in qa/results/
+qa:sim: vite at http://127.0.0.1:5201/
+  PASS d11-split-fuse seed 1 (4644 ms) physarum.d11=ok
+  PASS d11-split-fuse seed 2 (4801 ms) physarum.d11=ok
+  PASS d11-split-fuse seed 3 (4405 ms) physarum.d11=ok
+  PASS d11-split-fuse seed 4 (4450 ms) physarum.d11=ok
+  PASS d11-split-fuse seed 5 (4410 ms) physarum.d11=ok
+scenario              seed  result  ticks   ticks/s    maxChunkMs  wall ms
+d11-split-fuse           1  PASS     4000       1368        24.1     4644
+d11-split-fuse           2  PASS     4000       1325        30.0     4801
+d11-split-fuse           3  PASS     4000       1346        24.1     4405
+d11-split-fuse           4  PASS     4000       1349        23.9     4450
+d11-split-fuse           5  PASS     4000       1368        22.5     4410
+d11-split-fuse        => PASS (5/5 passed, rule 4 of 5)
+qa:sim PASS; results in qa/results/

@@ -153,7 +153,8 @@ class PhysarumScenario implements ScenarioInstance {
     for (const e of events) this.validateEvent(e);
     this.gpuEvents = events.filter((e) => e.action !== 'setH');
     this.cpuEvents = events.filter((e) => e.action === 'setH');
-    this.down = this.sim.ops.downsampler('density', DOWNSAMPLE, 'mean');
+    // Max over each 4x4 block: thin tubes hold sparse agents (soft exclusion, cellCap 1), so a mean washes them out.
+    this.down = this.sim.ops.downsampler('density', DOWNSAMPLE, p.readbackPool === 'mean' ? 'mean' : 'max');
     this.hookTracker();
   }
 
