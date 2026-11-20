@@ -1,12 +1,12 @@
 // D12 Map Lab sanity, CPU only. Networks are drawn into a 256 x 256 thickness grid (test-helpers
 // rasterGraph, as the highways test) and measured through the real detector path (extraction, water,
 // similarity) against the seeded random baseline (src/analysis/baseline, defaults: N 64, seed 1,
-// uniform chord order, chords on lit ground rejected; margin rule k 2, absMargin 0.05).
+// locality 2 so the random networks match the mold's length (Stewart's ruling 2026-11-20), chords on lit
+// ground rejected; margin rule k 2, absMargin 0.05).
 //
 // Recorded numbers (11/20/2026, defaults) are in the case names; docs/maplab/D12_NOTES.md has the table.
-// The proximity graphs (MST, Gabriel, RNG) do NOT clear the F1 margin on either map: they are far more
-// precise than random chords, but much shorter, and F1 rewards the recall that length buys. That is the
-// honest result, recorded here instead of tuning the rule until they pass.
+// With matched length the proximity graphs (MST, Gabriel, RNG) still do NOT clear the F1 margin (Gabriel
+// comes closest: z 0.5 UK, 1.7 USA). That is the honest result, recorded here instead of tuning the rule.
 
 import { describe, expect, it } from 'vitest';
 import { beatsBaseline, randomBaseline, randomNetwork, type BaselineDistribution } from '../../../analysis/baseline';
@@ -68,16 +68,16 @@ interface Case { map: string; kind: string; f1: number; mean: number; std: numbe
 
 // Measured with the defaults. z and the baseline vary with the network length (the baseline's length budget).
 const CASES: Case[] = [
-  { map: 'uk', kind: 'roads', f1: 1.0, mean: 0.792, std: 0.035, z: 6.0, beats: true },
-  { map: 'uk', kind: 'gabriel', f1: 0.771, mean: 0.792, std: 0.035, z: -0.6, beats: false },
-  { map: 'uk', kind: 'rng', f1: 0.747, mean: 0.792, std: 0.035, z: -1.3, beats: false },
-  { map: 'uk', kind: 'mst', f1: 0.705, mean: 0.792, std: 0.035, z: -2.5, beats: false },
-  { map: 'uk', kind: 'random', f1: 0.731, mean: 0.792, std: 0.035, z: -1.8, beats: false },
-  { map: 'usa', kind: 'roads', f1: 1.0, mean: 0.723, std: 0.023, z: 12.2, beats: true },
-  { map: 'usa', kind: 'gabriel', f1: 0.666, mean: 0.730, std: 0.021, z: -3.1, beats: false },
-  { map: 'usa', kind: 'rng', f1: 0.545, mean: 0.730, std: 0.021, z: -8.8, beats: false },
-  { map: 'usa', kind: 'mst', f1: 0.530, mean: 0.730, std: 0.021, z: -9.5, beats: false },
-  { map: 'usa', kind: 'random', f1: 0.667, mean: 0.730, std: 0.021, z: -3.0, beats: false },
+  { map: 'uk', kind: 'roads', f1: 1.0, mean: 0.774, std: 0.043, z: 5.2, beats: true },
+  { map: 'uk', kind: 'gabriel', f1: 0.771, mean: 0.749, std: 0.043, z: 0.5, beats: false },
+  { map: 'uk', kind: 'rng', f1: 0.747, mean: 0.749, std: 0.043, z: 0.0, beats: false },
+  { map: 'uk', kind: 'mst', f1: 0.705, mean: 0.749, std: 0.043, z: -1.0, beats: false },
+  { map: 'uk', kind: 'random', f1: 0.731, mean: 0.792, std: 0.040, z: -1.6, beats: false },
+  { map: 'usa', kind: 'roads', f1: 1.0, mean: 0.727, std: 0.020, z: 13.7, beats: true },
+  { map: 'usa', kind: 'gabriel', f1: 0.666, mean: 0.627, std: 0.023, z: 1.7, beats: false },
+  { map: 'usa', kind: 'rng', f1: 0.545, mean: 0.617, std: 0.033, z: -2.2, beats: false },
+  { map: 'usa', kind: 'mst', f1: 0.530, mean: 0.617, std: 0.033, z: -2.6, beats: false },
+  { map: 'usa', kind: 'random', f1: 0.667, mean: 0.672, std: 0.021, z: -0.2, beats: false },
 ];
 
 const name = (c: Case) => `${c.map} ${c.kind}: f1 ${c.f1.toFixed(3)} vs baseline ${c.mean.toFixed(3)} sd ${c.std.toFixed(3)}, z ${c.z.toFixed(1)}, ${c.beats ? 'beats' : 'does not beat'} baseline`;
@@ -98,10 +98,13 @@ describe('physarum.maplab (D12) on the stored maps', () => {
       expect(m.verdict.passed).toBe(c.beats);
       expect(m.highways.score.connected).toBe(true);
       expect(m.baseline.forcedEdges).toBe(0);
-      if (c.kind !== 'roads' && c.kind !== 'random') {
-        // Proximity graphs are far more precise than random chords; they lose F1 on recall (length) only.
-        expect(m.highways.similarity.aNearB).toBeGreaterThan(m.baseline.meanNear + 0.05);
-        expect(m.networkLength).toBeLessThan(m.baseline.meanLength);
+      // Matched length (locality 2): the baseline spends about the mold's length, except that no random
+      // spanning tree can be shorter than the MST, so a very lean network still faces a longer baseline.
+      expect(m.baseline.meanLength).toBeGreaterThanOrEqual(m.networkLength - 0.05);
+      if (c.kind === 'roads' || c.kind === 'random') expect(Math.abs(m.baseline.meanLength - m.networkLength)).toBeLessThan(0.1);
+      if (c.map === 'uk' && c.kind !== 'roads' && c.kind !== 'random') {
+        // On the UK the proximity graphs are far more precise than random chords (the road overlap bonus stat).
+        expect(m.roadOverlap).toBeGreaterThan(m.baseline.meanNear + 0.05);
       }
     });
   }
@@ -112,6 +115,7 @@ describe('physarum.maplab (D12) on the stored maps', () => {
       expect(r.passed, r.detail).toBe(true);
       expect(r.value).toBeGreaterThan(0.95);
       expect(r.detail).toMatch(/beats baseline/);
+      expect(r.detail).toMatch(/road overlap 100% \(bonus stat, not scored\)/);
       const m = measureMapLabSanity(raster(map.roads.graph), W, map, opts);
       expect(m.verdict.z).toBeGreaterThan(5);
       expect(m.verdict.margin).toBeGreaterThan(0.1);

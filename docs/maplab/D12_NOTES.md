@@ -6,6 +6,20 @@ baseline by a clear margin, and the network stays inside the land mask."
 Code: `src/analysis/baseline.ts` (random baseline and margin rule), `src/sim/physarum/detectors/maplab.ts`
 (detector `physarum.maplab`, reuses `measureHighways`), tests in `src/sim/physarum/detectors/maplab.test.ts`.
 
+## Ruling (Stewart, 2026-11-20)
+
+Compare against random networks of the same total length: `baselineLocality` now defaults to 2 (short chords
+preferred), so the random networks spend about the mold's length. The F1 rule and margin are unchanged. The
+road overlap ("how much of the mold lies near a real road", similarity `aNearB`) is reported as a bonus stat
+(`roadOverlap` on the measure, and in the detail line) for the poster and the results plate; it does not
+decide the pass.
+
+One limit of "same length": no random spanning tree can be shorter than the MST, so for a network near MST
+length the baseline still spends more (UK Gabriel 1.29 against about 1.86). Under the ruling, real roads pass
+(z 5.2 UK, 13.7 USA) and random networks fail; the proximity graphs still fall short of the margin (Gabriel
+z 0.5 UK, 1.7 USA). Whether the real mold passes is the open question for the laptop runs; if it lands just
+under, `marginK` and `marginAbs` are the knobs.
+
 ## The rule
 
 The detector passes when all three hold:
@@ -28,7 +42,7 @@ if the spread were normal); the absolute floor of 0.05 F1 stops a very tight bas
 All of `baselineN`, `baselineSeed`, `baselineLocality`, `baselineAvoidLit`, `marginK` and `marginAbs` are
 detector params, so a ruling is a one-line change.
 
-## Measured numbers (11/20/2026, defaults, 256 x 256 grid)
+## Measured numbers before the ruling (11/20/2026, uniform chord order, 256 x 256 grid)
 
 Each network was drawn into the thickness grid and measured through the real detector path. "Length" is
 the extracted network length in dish units; the baseline's length budget is the same number.
@@ -51,7 +65,7 @@ the extracted network length in dish units; the baseline's length budget is the 
 The baseline for N = 64 takes about 150 ms on the USA map in Node (less on the UK); the whole detector, extraction
 included, about 50 to 200 ms.
 
-## What the numbers say (read before ruling)
+## What the numbers said before the ruling
 
 - The real roads pass with a huge margin and a random network fails, as required.
 - The proximity graphs (MST, RNG, Gabriel) do **not** clear the margin on either map. This is not tuned

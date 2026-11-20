@@ -23,18 +23,13 @@ Overview table by PLAN M6 task: `docs/maplab/MAPLAB_GROUNDWORK.md`.
 
 All checks on the branch: tsc (app and tools), eslint, lint:text, vitest 435 of 435 (was 370).
 
-## One ruling for Stewart (D12)
+## D12 ruling (Stewart, 2026-11-20, applied)
 
-Real motorways pass D12 by a wide margin and random networks fail, but the MST, RNG and Gabriel graphs
-also fail: they are shorter than random networks, and the F1 similarity score rewards length. A mold that
-builds a lean, Gabriel-like network would therefore fail D12 as QA.md words it. Options (details and
-numbers in `docs/maplab/D12_NOTES.md`):
-
-1. Keep F1 with the strict rule (only a road-like mold passes).
-2. Compare against random networks of the same length (`baselineLocality` 2).
-3. Score on precision, "how much of the mold lies near a real road", which separates good networks from random chords clearly on the UK.
-
-Each is a one-line parameter change.
+Compare against random networks of the same total length (`baselineLocality` default 2). The road overlap
+score is kept only as a bonus stat for the poster and results plate (`roadOverlap`, also in the detail line),
+not pass or fail. Under the ruling, real roads pass (z 5.2 UK, 13.7 USA) and random networks fail; the lean
+proximity graphs still fall short of the margin (Gabriel z 0.5 UK, 1.7 USA), so the real mold runs on the
+laptop decide whether `marginK` or `marginAbs` needs a look. Details in `docs/maplab/D12_NOTES.md`.
 
 ## What needs the laptop
 

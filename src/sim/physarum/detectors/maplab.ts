@@ -20,7 +20,8 @@
 // (highwayMap, bufferDish, maxWater, snapRadius, threshold, thresholdLow; see highways.ts):
 //   baselineN         random networks drawn (default 64)
 //   baselineSeed      baseline PRNG seed (default 1; fixed, not the run seed, so baselines compare)
-//   baselineLocality  bias towards short chords, weight d^-locality (default 0, uniform random order)
+//   baselineLocality  bias towards short chords, weight d^-locality (default 2, so the random networks spend
+//                     about the same length as the mold: Stewart's ruling 2026-11-20, see docs/maplab/D12_NOTES.md)
 //   baselineAvoidLit  reject random chords that touch lit ground (default true)
 //   marginK           standard deviations above the baseline mean (default 2)
 //   marginAbs         absolute F1 floor above the baseline mean (default 0.05)
@@ -47,6 +48,11 @@ export interface MapLabMeasure {
   verdict: BaselineVerdict;
   /** Total length of the extracted network (dish units), the baseline's length budget. */
   networkLength: number;
+  /**
+   * Fraction of the mold's length that lies near a real road (similarity aNearB, precision). A bonus stat for
+   * the poster and the results plate only; it does not decide the pass.
+   */
+  roadOverlap: number;
 }
 
 const num = (p: Readonly<Record<string, unknown>>, k: string, def: number): number => {
@@ -59,7 +65,7 @@ export function mapLabOptions(params: Readonly<Record<string, unknown>>): MapLab
     ...highwaysOptions(params),
     baselineN: Math.max(1, Math.round(num(params, 'baselineN', 64))),
     baselineSeed: num(params, 'baselineSeed', 1),
-    baselineLocality: num(params, 'baselineLocality', 0),
+    baselineLocality: num(params, 'baselineLocality', 2),
     baselineAvoidLit: params.baselineAvoidLit !== false,
     marginK: num(params, 'marginK', 2),
     marginAbs: num(params, 'marginAbs', 0.05),
@@ -94,7 +100,7 @@ export function measureMapLabSanity(grid: Float32Array, w: number, map: HighwayM
     ...(opts.baselineAvoidLit ? { forbidden: litPredicate(map, w) } : {}),
   });
   const verdict = beatsBaseline(highways.similarity.f1, baseline, { k: opts.marginK, absMargin: opts.marginAbs });
-  return { highways, baseline, verdict, networkLength };
+  return { highways, baseline, verdict, networkLength, roadOverlap: highways.similarity.aNearB };
 }
 
 /** Pass rule shared by the detector and any live Map Lab flow. */
@@ -114,6 +120,6 @@ export function detectMapLabSanity(input: DetectorInput): DetectorResult {
   try { m = measureMapLabSanity(grid, w, map, o); } catch (e) { return { passed: false, value: 0, detail: e instanceof Error ? e.message : String(e) }; }
   const h = m.highways; const b = m.baseline; const v = m.verdict;
   const z = Number.isFinite(v.z) ? v.z.toFixed(1) : v.z > 0 ? 'inf' : '-inf';
-  const detail = `${map.id}: f1 ${h.similarity.f1.toFixed(3)} vs random baseline mean ${b.mean.toFixed(3)} std ${b.std.toFixed(3)} (n ${b.scores.length}, max ${b.max.toFixed(3)}), z ${z}, percentile ${v.percentile.toFixed(0)}, needs ${v.threshold.toFixed(3)} (${v.passed ? 'beats' : 'does not beat'} baseline); water ${(h.waterFraction * 100).toFixed(1)}% (limit ${(o.maxWater * 100).toFixed(0)}%); urban areas reached ${h.reached}/${map.nodes.length}${h.missing.length ? ` (missing ${h.missing.join(', ')})` : ''}`;
+  const detail = `${map.id}: f1 ${h.similarity.f1.toFixed(3)} vs random baseline mean ${b.mean.toFixed(3)} std ${b.std.toFixed(3)} (n ${b.scores.length}, max ${b.max.toFixed(3)}), z ${z}, percentile ${v.percentile.toFixed(0)}, needs ${v.threshold.toFixed(3)} (${v.passed ? 'beats' : 'does not beat'} baseline); water ${(h.waterFraction * 100).toFixed(1)}% (limit ${(o.maxWater * 100).toFixed(0)}%); urban areas reached ${h.reached}/${map.nodes.length}${h.missing.length ? ` (missing ${h.missing.join(', ')})` : ''}; road overlap ${(m.roadOverlap * 100).toFixed(0)}% (bonus stat, not scored)`;
   return { passed: mapLabPassed(m, o), value: h.similarity.f1, detail };
 }
