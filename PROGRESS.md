@@ -3,10 +3,10 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Milestone:** M2 The Look done (tag `m2`); M3 Networks and science next
+- **Milestone:** M3 Networks and science done (tag `m3`); M4 Campaign 1 to 4 next
 - **Cash spend to date:** about $1.90 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
 - **Prepaid credits used:** Meshy 0, ElevenLabs 0
-- **Fable calls:** M2 1 of 3; M3 0 of 3
+- **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3
 
 ## Standing approvals from Stewart (2026-11-19)
 - The build thread may read `C:\Users\stewa\ClaudeProjects\Noclip\.env` once and copy only the Gemini, Meshy, ElevenLabs and Sketchfab keys into this repo's `.env` (gitignored, never printed).
@@ -22,6 +22,27 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | 2026-11-20 | M2 | S2 critic stuck at 3.75: the fan read as gold foam (isotropic perforated sheet), after two Opus passes (render-side film and lace; sim front pressure and crowding death) | Recipe for a fan of radiating veins converging into trunks within GPU, flicker and detector constraints | Prototyped flow accumulation over colonized arrival times into the guidance channel plus agent coupling; D1, D9, D11 5 of 5 in its scratch copy. Patch and images in `docs/evidence/m2/`; ported by an Opus builder |
 
 ## Log
+
+### 2026-11-20: CHECKPOINT M3: Networks and science
+```
+CHECKPOINT M3: Networks and science
+Done:
+- Analysis (src/analysis): skeleton extraction (threshold with hysteresis, Zhang-Suen thinning, skeleton to graph, spur pruning, food snapping), Tero metrics TL_MST, MD_MST, FT and alpha, proximity graphs (MST, Gabriel, RNG, Delaunay), similarity score, a scoring API for hand-drawn graphs (Beat the Mold), worker and client. 512 squared extraction about 22 ms.
+- Tero solver (src/analysis/solver): Hagen-Poiseuille flow, sigmoid (Tokyo, gamma 1.15, I_0 0.20) and linear (maze, m = 1) reinforcement, CG with a lagged sparse Cholesky preconditioner, lattice mesher, conductivity rasterizer. SOM trend tests pass (two bands loosened for our stand-in layout; measured values in SCIENCE_NOTES).
+- Consolidation in the sim: visible network to solver to guidance channel (blended with the M2 vein-guide field), weak-tube kill, bridge floor for food spokes, shore clearance; one setup path (PhysarumRun) for harness and look; the look runs it in a worker.
+- Data: Nakagaki 2000 maze (route ratios exact, scaled into the dish), Tokyo 36 digitised nodes (approximate, matched to towns), Natural Earth plus OSM water mask, OSM rail graph (ODbL).
+- Detectors on the VISIBLE extracted network: D2 maze 5/5 (always the alpha2 route, path 0.93 to 1.00x optimal, dead ends 95 to 100% retracted); D3 Tokyo 4/5 to 5/5 per batch (about 34 of 40 seeds; per-seed TL 1.54 to 1.88, MD 0.81 to 0.86, FT 0.80 to 0.89; 0% over water). D1, D9, D11 still 5/5.
+- Look build: maze and Tokyo presets, plastic film walls, light falling on the agar, network overlays (rail, mold, proximity graphs), results panel with live metrics, self-hosted Literata and IBM Plex Mono.
+- Perf while consolidating at 2560x1440 Macro: Tokyo p95 8.6 ms, maze 7.9 ms. Flicker pan ours/ref 1.05.
+- Independent review (Sonnet verifier): all 7 criteria PASS; D3 fragile at the band edges.
+- Checks: tsc, eslint, vitest 241/241, lint:text, qa:sim all scenarios pass.
+Shots: docs/evidence/m3/S4-tokyo-rail-results.jpg, docs/evidence/m3/S5-maze.jpg
+Next: M4 Campaign 1 to 4: (1) app shell, mode router, Preact notebook UI kit and main menu (S9); (2) level framework with the brief, setup, run, results flow; (3) tool tray, lab clock and the results journal plate (S10).
+Questions for Stewart: the repo .env has an empty ELEVENLABS_API_KEY, and reading the Noclip .env was blocked by the permission system tonight, so the PI voice, VO lines and music in M4 wait for that key (paste it into the repo .env, or allow the copy).
+Spend: about $1.90 Gemini cash to date (M3 added under $0.10 of critic calls); Meshy 0, ElevenLabs 0 credits.
+Fable calls: 0 in M3.
+Known gaps: D3 passes about 85% of seeds, so a batch can land 3/5; S5 critic about 2.6 (it reads the paper's agar food blocks and maze film as placeholder geometry: an M4 level-art item); S4 rail lines show slight aliasing; the stored OSM rail graph scores TL 2.97 against the paper's 1.8, so the results panel uses the paper's rail values (footnoted). The m3 tag sits one commit before this entry.
+```
 
 ### 2026-11-20: CHECKPOINT M2: The Look
 ```
