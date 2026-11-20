@@ -4,7 +4,7 @@
 // pointer events (clicks and drags), lifts a stray line, hands the network in, runs the mold to hour
 // 26 at 1000x, and asserts the results plate shows both scores with no console errors. Shots of the
 // drawing phase and the result go to qa/shots/m4/.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { withApp, waitFor, shot } from './app.mjs';
 
 const TOKYO = JSON.parse(readFileSync(new URL('../../src/data/tokyo.json', import.meta.url), 'utf8'));
@@ -25,7 +25,8 @@ function mst() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = [];
-const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail.push(msg); };
+const result = { date: new Date().toISOString(), checks: [], values: null };
+const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); result.checks.push({ ok, msg }); if (!ok) fail.push(msg); };
 
 await withApp('', async (page, errors) => {
   const state = () => page.evaluate(() => {
@@ -114,6 +115,7 @@ await withApp('', async (page, errors) => {
     };
   });
   console.log(JSON.stringify(vals));
+  result.values = vals;
   const num = (v) => Number.isFinite(Number(v)) && v !== '';
   check(vals.you.every(num), `your scores shown: TL ${vals.you[0]}, MD ${vals.you[1]}, FT ${vals.you[2]}`);
   check(vals.mold.every(num), `mold scores shown: TL ${vals.mold[0]}, MD ${vals.mold[1]}, FT ${vals.mold[2]} (${vals.reached} of 36 towns)`);
@@ -128,4 +130,6 @@ await withApp('', async (page, errors) => {
 }, { width: 2560, height: 1440 });
 
 console.log(fail.length ? `play-beat: ${fail.length} FAILED` : 'play-beat: all checks passed');
+mkdirSync('qa/results', { recursive: true });
+writeFileSync('qa/results/play-beat.json', JSON.stringify({ ...result, ok: fail.length === 0 }, null, 2));
 process.exit(fail.length ? 1 : 0);
