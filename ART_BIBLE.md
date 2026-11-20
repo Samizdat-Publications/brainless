@@ -21,7 +21,7 @@ Displayed colors (what a screenshot should measure). Shader albedos are pre-satu
 | Plasmodium, backlit (light box) | `#FFD95A` to `#C77A0C` | stained glass: thin glows lemon, thick glows amber |
 | Slime residue (retracted trail) | `#D9CFA0` at low opacity | a faint glossy tan film, never a color you notice first |
 | Sclerotium crust | `#A0522D` | matte, cracked |
-| Agar under the lamp (Macro) | `#26323A` to `#3A4A52` | dark, clear, cool teal-gray: the dark light-box acrylic seen through clear agar |
+| Agar under the lamp (Macro) | `#1E272C` to `#34434A` displayed (shader albedo `#6D858D`) | dark, clear, cool teal-gray: the dark light-box acrylic seen through clear agar |
 | Agar backlit | `#E9F1F2` | light box on |
 | Night lab shadows | `#1C2329` | never pure black (LUT lifts the toe) |
 | Lamp key light | `#FFD8A0` | the only warm light source |
