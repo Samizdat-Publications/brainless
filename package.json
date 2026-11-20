@@ -29,6 +29,7 @@
     "commit-msg": "node tools/hooks/commit-msg.mjs \"$1\""
   },
   "dependencies": {
+    "delaunator": "5.1.0",
     "three": "0.187.0"
   },
   "devDependencies": {
