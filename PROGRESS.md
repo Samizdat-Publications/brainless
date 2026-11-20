@@ -3,10 +3,12 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Milestone:** M4 Campaign 1 to 4 done (tag `m4`); M5 Campaign 5 to 9 in progress
+- **Milestone:** M4 Campaign 1 to 4 done (tag `m4`); M5 Campaign 5 to 9 in progress (D4 5/5, D5 4/5, D7 5/5; D6 with Fable; D8, D10 being built; content, cards, VO script lines, fruiting bodies, toy box done)
+- **Play it:** `npm run dev` in the repo, open http://127.0.0.1:5199/ : main menu, Experiments levels 1 to 4, Sandbox with the tool tray and toy box, Beat the Mold. `?look=1` opens the bare look build.
+- **Blocked:** voice, VO lines and music wait for an ElevenLabs key in the repo .env (it is empty; reading the Noclip .env was blocked by the permission system).
 - **Cash spend to date:** about $2.40 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
 - **Prepaid credits used:** Meshy 0, ElevenLabs 0
-- **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3
+- **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3; M5 1 of 3
 
 ## Standing approvals from Stewart (2026-11-19)
 - The build thread may read `C:\Users\stewa\ClaudeProjects\Noclip\.env` once and copy only the Gemini, Meshy, ElevenLabs and Sketchfab keys into this repo's `.env` (gitignored, never printed).
@@ -20,6 +22,7 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | Date | Milestone | Problem | Brief summary | Outcome |
 |---|---|---|---|---|
 | 2026-11-20 | M2 | S2 critic stuck at 3.75: the fan read as gold foam (isotropic perforated sheet), after two Opus passes (render-side film and lace; sim front pressure and crowding death) | Recipe for a fan of radiating veins converging into trunks within GPU, flicker and detector constraints | Prototyped flow accumulation over colonized arrival times into the guidance channel plus agent coupling; D1, D9, D11 5 of 5 in its scratch copy. Patch and images in `docs/evidence/m2/`; ported by an Opus builder |
+| 2026-11-20 | M5 | D6 habituation and transfer by fusion passes 2 to 3 of 5 after two Opus attempts (crossing time set by the first agent across is noisy; harder slowing strands the front) | Fix within the papers' protocol, prototyped in a scratch copy | pending |
 
 ## Log
 
