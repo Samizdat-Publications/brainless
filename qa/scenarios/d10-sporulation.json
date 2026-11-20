@@ -1,0 +1,139 @@
+{
+  "name": "d10-sporulation",
+  "kind": "physarum",
+  "description": "D10 Sporulation (DESIGN 7): 24 lanes of a 5 x 5 layout (lane 24 empty), conditions interleaved by lane (lane i takes i mod 6): 4 trigger lanes (no food, light 0.4 over the dish) and 20 non-trigger lanes (8 fed and lit, 8 starved and dark, 4 fed and dark; fed lanes have a large oat touching the inoculum). A colony sporulates when it has been starved for sporeStarveHours and then lit (mean light under its agents at least sporeLight) for sporeLightHours; both times are shortened to 1 h here, as D9 shortens the sclerotium cycle. Pass: every trigger lane sporulates with at least one fruiting-body position at its network junctions, and none of the 20 non-trigger lanes does. Metabolism is low so the starved plasmodium stays large enough to sporulate.",
+  "ticks": 7200,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "readbackEveryTicks": 600,
+  "timeoutMs": 600000,
+  "params": {
+    "fieldSize": 2048,
+    "capacity": 600000,
+    "dishMm": 90,
+    "secondsPerStep": 2,
+    "strain": "default",
+    "humidity": 0.8,
+    "lanes": 5,
+    "labelEverySteps": 100,
+    "overrides": {
+      "sporeStarveHours": 1,
+      "sporeLightHours": 1,
+      "metabolicPerHour": 0.1,
+      "minColonyAgents": 60
+    },
+    "laneTemplate": {
+      "inoculum": {
+        "x": 0.5,
+        "y": 0.5,
+        "radius": 0.04,
+        "agents": 1500
+      }
+    },
+    "laneGroups": [
+      {
+        "name": "trigger",
+        "lanes": [
+          0,
+          6,
+          12,
+          18
+        ],
+        "paint": [
+          {
+            "channel": "light",
+            "shape": {
+              "circle": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            "value": 0.4,
+            "mode": "max"
+          }
+        ]
+      },
+      {
+        "name": "fedLit",
+        "lanes": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22
+        ],
+        "paint": [
+          {
+            "channel": "light",
+            "shape": {
+              "circle": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            "value": 0.4,
+            "mode": "max"
+          }
+        ],
+        "food": [
+          {
+            "x": 0.58,
+            "y": 0.5,
+            "radius": 0.05,
+            "P": 2000,
+            "C": 1000
+          }
+        ]
+      },
+      {
+        "name": "starvedDark",
+        "lanes": [
+          2,
+          5,
+          8,
+          11,
+          14,
+          17,
+          20,
+          23
+        ]
+      },
+      {
+        "name": "fedDark",
+        "lanes": [
+          3,
+          9,
+          15,
+          21
+        ],
+        "food": [
+          {
+            "x": 0.58,
+            "y": 0.5,
+            "radius": 0.05,
+            "P": 2000,
+            "C": 1000
+          }
+        ]
+      }
+    ],
+    "d10Trigger": "trigger",
+    "d10MinControls": 20
+  },
+  "detectors": [
+    {
+      "id": "physarum.d10",
+      "mode": "final"
+    }
+  ]
+}

@@ -324,6 +324,36 @@ Numbers on the card (shuttle streaming about 2 minutes, peak flow about 1 mm/s, 
 - Each colony keeps a bank of 48 oscillators with periods from 10 to 180 sim minutes. A stress onset under the colony resets every phase; oscillators that ran about one cycle since the previous onset move their memory toward cos(2 pi dt / T)^2 (`anticGain` 0.6), the onset re-expresses memory as amplitude, the amplitude decays over 1.5 of its periods and the memory over 48 hours. The colony slows by 0.6 x the strongest amplitude near phase 0 (`anticAmp`, `anticSharp`). This keeps the paper's idea (oscillators of many periods, the matching ones strengthened) in a simple form.
 - Result (M5): one hour pulses, three of them, then nothing. The trained lanes' speed against the control lanes dipped 22 to 23% at the first expected time and 8 to 9% at the second, and a single pulse three hours later brought back a 20% dip one hour on. D7 passed 5 of 5 seeds.
 
+## Level 9, Haste Makes Waste: Latty and Beekman 2011
+
+**Citation:** Latty T, Beekman M. "Speed-accuracy trade-offs during foraging decisions in the acellular slime mould *Physarum polycephalum*." *Proc R Soc B* 278(1705):539-545, 2011. doi:10.1098/rspb.2010.1624.
+
+**Sources read:** not re-read in this pass. The setup and results below come from the level 9 card (written in the M5 content pass) and the content builder's notes on the paper; the PDF is not yet in `docs/papers/`. Treat the numbers as approximate until the paper is read.
+
+### Setup and findings (from the level 9 card and the content builder's notes)
+- Plasmodia chose among three oatmeal agar discs, 28 mm across. Easy set 10%, 6% and 2% oatmeal; hard set 10%, 8% and 6%. Stress: bright light (about 6600 lux against about 43 lux); a second experiment used 24 hours without food instead.
+- On the hard choice stressed molds tended to decide faster; on the easy choice light slowed them down.
+- Light by itself did not measurably change how often molds picked the best disc (p = 0.25). Accuracy was lost by speed: across all molds, fast deciders were more likely to land on the worst disc. Hungry molds picked the best disc more often.
+- Overall 79% chose the richest disc on the easy set and 54% on the hard set.
+
+### What the game builds (M5, `qa/scenarios/d8-speed-accuracy.json`, all approximate)
+- Light stress (GPU, per agent, scaled by the light under it; off by default, on in the level 9 scenario): speed times 1 + `lightSpeed` x light, extra heading jitter `lightNoise` x light, and sensing noise: each of the three sensors samples at an angle jittered by up to `lightSenseNoise` x light x SA (position noise, so a strong smell is as hard to read as a weak one).
+- The decision (CPU, `choiceMode`, `src/sim/physarum/choice.ts`) is a drift-diffusion style accumulator per disc. Each update a disc gains its lead in intake rate (bites times quality, as a share of the lane's agent-steps) over the best rival disc, times sim hours, plus perception noise `choiceNoise` x (1 + `lightSenseNoise` x light) x its share of bites x sqrt(hours) x a normal draw; evidence is floored at 0. The lane commits to the first disc whose evidence reaches `commitEvidence` / (1 + `lightCommit` x light). This is the usual reading of a speed-accuracy trade-off: stress lowers the decision threshold, so the decision is quick and rests on little, noisy evidence.
+- Quality (1, 0.8, 0.6 for 10, 8 and 6% oatmeal) scales a disc's smell (chemo emission) and the nutrient per bite. Discs the mold has touched also read a taste preference `qualityGain` x (quality - lane mean), so biomass drifts toward the richer disc while the mold deliberates. After commitment the chosen disc reads +`commitPull` and the others -`commitPull`, so the mold settles on its choice.
+- How the model maps to the paper: light does not lower accuracy directly in the model; it makes the mold decide fast, and fast decisions are the inaccurate ones, which is the paper's across-mold finding. Because every stressed mold in the model is a fast decider, the stressed group as a whole loses accuracy, which is what QA D8 asks for. In the paper the light-only effect on accuracy was not significant, so on that point the model is stronger than the paper; the level 9 card says so (gold asks for the full trade-off, which the paper saw across individual fast deciders). Not modelled: the easy-set reversal (light slowing decisions) and the hunger experiment.
+- Scenario: 40 lanes of a 7 x 7 layout at 2048, 20 calm (dark) and 20 stressed (light 0.6 over the dish) in a checkerboard; the hard set, three discs at 120 degrees around a central inoculum, the quality order rotated through all 6 permutations. Time to commit is the step of the lane's commitment; a lane that never commits counts at the run end and as a wrong choice. D8 passes on the median time ratio (at most 0.75) and the best-disc rate gap (at least 0.1, two trials in twenty).
+- Result (M5, two 5-seed runs): calm molds committed after a median 0.8 to 1.9 sim hours and chose the richest disc 12 to 18 times in 20 (60 to 90%); stressed molds committed after about 0.08 h and chose it 6 to 12 times in 20 (30 to 60%). Time ratio 0.04 to 0.10, accuracy gap 0.05 to 0.60. D8 passed 5 of 5 and 4 of 5 (the miss: gap 0.05, calm 12 and stressed 11 of 20; GPU runs are not bit-identical between runs). The model's speed-up is far larger than the paper's (stressed molds commit almost at first contact), and its calm hard-set accuracy is higher than the paper's 54%.
+
+## Sporulation (D10, DESIGN 7)
+
+**Sources:** the DESIGN repertoire (when starved and exposed to light for a long time, the plasmodium forms stalked fruiting bodies). That a starved plasmodium needs light to sporulate is widely described for *P. polycephalum*, but no paper was read for this pass; the times below are game choices, to verify before a card cites them.
+
+### What the game builds (M5, `qa/scenarios/d10-sporulation.json`)
+- A light clock per colony (`src/sim/physarum/sporulation.ts`): it runs while the colony has eaten nothing for `sporeStarveHours` (6) and the mean light under its agents is at least `sporeLight` (0.15), and runs back down at the same rate otherwise. At `sporeLightHours` (2) an ACTIVE colony of at least `sporeMinAgents` (300) turns SPORULATING (state 4): it freezes like a sclerotium and never leaves the state. The light under each colony's agents comes from a new GPU dose counter per colony slot.
+- Fruiting bodies: on the trigger the sim reads the visible thickness back (N/4), extracts the colony's network (`extractNetwork`, restricted to the colony's label cells) and places bodies at its junctions (degree 3 or more), then its other nodes, tube midpoints and the thickest cells if there are too few, at most `sporeMaxBodies` (40), spread out. The positions go to `sim.sporulations` and the harness meta; the look build plants them with `fruiting.grow(points)` (render/fruiting.ts).
+- Scenario: 24 lanes of a 5 x 5 layout, conditions interleaved: 4 trigger lanes (no food, light 0.4 over the dish) and 20 non-trigger lanes (8 fed and lit, 8 starved and dark, 4 fed and dark). Times are shortened (`sporeStarveHours` 1, `sporeLightHours` 1), as D9 shortens the sclerotium cycle.
+- Result (M5, 5 seeds): all 4 trigger lanes sporulated in every seed, at 2.0 sim hours (1 h starved plus 1 h lit), with 8 to 12 fruiting-body positions at the fewest; none of the 20 non-trigger lanes sporulated in any seed (100 non-trigger runs in all). D10 passed 5 of 5.
+
 ---
 
 ## Data sources
@@ -347,4 +377,4 @@ Raw downloads are cached under `assets/build/data/` (gitignored); only the simpl
 
 ## Still wanted (optional)
 - Vogel and Dussutour 2016 (*Proc. R. Soc. B*), learning transferred by fusion (level 7).
-- PDFs of Reid 2012 and Dussutour 2010 for `docs/papers/` (read through PMC in M5), and the other campaign papers (Boisseau 2016, Saigusa 2008, Latty and Beekman 2011) before their milestones. Adamatzky's survey was read in M4; the per-country highway papers are still wanted.
+- PDFs of Reid 2012 and Dussutour 2010 for `docs/papers/` (read through PMC in M5), and the other campaign papers (Boisseau 2016, Saigusa 2008, Latty and Beekman 2011; the level 9 notes above come from the card, not the paper) before their milestones. Adamatzky's survey was read in M4; the per-country highway papers are still wanted.

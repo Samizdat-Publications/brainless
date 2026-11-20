@@ -10,7 +10,7 @@ export interface ParamDef {
   min: number;
   max: number;
   step?: number;
-  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env' | 'diet' | 'learning';
+  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env' | 'diet' | 'learning' | 'stress';
   gpu: boolean;
   /** CPU-side parameter read per lane (food logic), so lane groups may override it like a GPU parameter. */
   perLane?: boolean;
@@ -114,6 +114,31 @@ export const PARAM_DEFS = [
   { key: 'densityRef', value: 0.3, min: 0.5, max: 100, group: 'growth', gpu: true, note: 'starvation deaths favor agents whose surround density is below this (agents per cell)' },
   { key: 'surroundR', value: 10, min: 1, max: 40, step: 0.5, group: 'growth', gpu: true, note: 'radius of the 8-point ring that measures how well connected an agent is (cells)' },
   { key: 'lightDeath', value: 0.05, min: 0, max: 1, step: 0.005, group: 'growth', gpu: true, note: 'death chance per check per unit light' },
+  // Light stress (TECH 2.3 speed vs accuracy, Latty and Beekman 2011): under light an agent moves faster, turns more
+  // at random and reads its sensors less reliably. Each term scales with the light under the agent (0..1).
+  { key: 'lightSpeed', value: 0, min: 0, max: 4, step: 0.05, group: 'stress', gpu: true, note: 'light stress: speed times 1 + lightSpeed * light (the mold hurries out of the light; 0 = off)' },
+  { key: 'lightNoise', value: 0, min: 0, max: 2, step: 0.01, group: 'stress', gpu: true, note: 'light stress: extra random heading jitter (rad) per unit light' },
+  { key: 'lightSenseNoise', value: 0, min: 0, max: 4, step: 0.05, group: 'stress', gpu: true, note: 'light stress: sensing noise, each sensor samples at an angle jittered by up to lightSenseNoise * light * SA either way' },
+  // Choices between food patches (level 9, D8): with choiceMode on, each food accumulates evidence (its lead in share
+  // of the lane's agent-steps over the best rival food, times sim hours); the lane commits to the first food whose
+  // evidence reaches commitEvidence, a threshold light lowers (lightCommit: a shorter commitment time under stress).
+  // The committed food then reads +commitPull and the others -commitPull (the food preference path of nutrient
+  // balancing), so the mold settles on its choice. Food quality scales emission.
+  { key: 'choiceMode', perLane: true, value: 0, min: 0, max: 1, step: 1, group: 'stress', gpu: false, note: 'food choice tracking (level 9): 1 = the lane commits to one food (choices in meta) and settles on it, 0 = off' },
+  { key: 'commitEvidence', perLane: true, value: 0.1, min: 0.0001, max: 1, step: 0.0005, group: 'stress', gpu: false, note: 'evidence (share-hours of intake-rate lead over the best rival food; intake = bites times quality) that commits the lane to a food, without light' },
+  { key: 'lightCommit', perLane: true, value: 60, min: 0, max: 200, step: 0.1, group: 'stress', gpu: false, note: 'light stress shortens commitment: threshold commitEvidence / (1 + lightCommit * mean light under the lane agents)' },
+  { key: 'choiceNoise', perLane: true, value: 0.35, min: 0, max: 4, step: 0.01, group: 'stress', gpu: false, note: 'perception noise of patch assessment: evidence gains choiceNoise * (1 + lightSenseNoise * light) * presence share * sqrt(hours) * gauss per update (drift-diffusion), so a short deliberation is a noisy one' },
+  { key: 'commitPull', perLane: true, value: 0.5, min: 0, max: 1, step: 0.05, group: 'stress', gpu: false, note: 'after commitment the chosen food reads preference +commitPull and the lane other foods -commitPull (emission, sensing, balKill)' },
+  { key: 'qualityGain', perLane: true, value: 3, min: 0, max: 8, step: 0.05, group: 'stress', gpu: false, note: 'choiceMode: before commitment each food the lane has touched reads preference qualityGain * (quality - mean quality of the lane foods) (the mold tastes patch quality on contact)' },
+  // Sporulation (DESIGN 7, D10): a colony starved for sporeStarveHours that then spends sporeLightHours under light
+  // (mean light under its agents at least sporeLight) turns into fruiting bodies: state SPORULATING (frozen) and
+  // fruiting-body positions at the junctions of its network (sim.sporulations, meta, render/fruiting.ts).
+  { key: 'sporulation', value: 1, min: 0, max: 1, step: 1, group: 'sclerotium', gpu: false, note: 'sporulation toggle: 1 = long starvation plus light turns a colony into fruiting bodies' },
+  { key: 'sporeStarveHours', value: 6, min: 0.1, max: 96, step: 0.1, group: 'sclerotium', gpu: false, note: 'sim hours without food before light can trigger sporulation' },
+  { key: 'sporeLightHours', value: 2, min: 0.05, max: 48, step: 0.05, group: 'sclerotium', gpu: false, note: 'sim hours of light exposure (while starved) that trigger sporulation; the clock decays at the same rate in the dark' },
+  { key: 'sporeLight', value: 0.15, min: 0.01, max: 1, step: 0.01, group: 'sclerotium', gpu: false, note: 'mean light under the colony agents that counts as lit' },
+  { key: 'sporeMinAgents', value: 300, min: 0, max: 100000, step: 10, group: 'sclerotium', gpu: false, note: 'colonies smaller than this do not sporulate' },
+  { key: 'sporeMaxBodies', value: 40, min: 1, max: 256, step: 1, group: 'sclerotium', gpu: false, note: 'most fruiting bodies one colony forms (network junctions first, then other nodes)' },
   // vein guidance (docs/M1_DESIGN.md Changes, vein guide): the guidance channel holds vein strength G (0..1).
   // guideSource picks who writes it; M3 adds the Tero solver as another source (or blends it in).
   { key: 'guideSource', value: 1, min: 0, max: 2, step: 1, group: 'guide', gpu: true, note: 'who writes the guidance channel: 0 = nobody (painted or left empty), 1 = flow accumulation over the arrival-time tree, 2 = flow accumulation blended with the consolidation solver (solverWeight)' },

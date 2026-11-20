@@ -170,7 +170,7 @@ export class PhysarumRun {
       const bridges = [...listOf(template.bridges, 'laneTemplate.bridges'), ...listOf(g.raw.bridges, `laneGroups.${g.name}.bridges`)].map(parseBridge);
       for (const lane of g.lanes) {
         if (Object.keys(g.overrides).length > 0) this.sim.setLaneParams(lane, g.overrides);
-        for (const f of food) this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1), lane);
+        for (const f of food) this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1), lane, num(f, 'quality', 1));
         for (const pt of paint) this.sim.paintLane(lane, parsePainter(pt));
         for (const b of bridges) this.sim.addBitterBridge(b.x0, b.y0, b.x1, b.y1, b.hw, b.kind, lane);
       }
@@ -181,7 +181,7 @@ export class PhysarumRun {
         throw new Error(`${PHYSARUM_KIND}: laneFood[${i}].lanes must list lanes 0 to ${lanes * lanes - 1}`);
       }
       for (const lane of lf.lanes as number[]) {
-        for (const f of listOf(lf.food, `laneFood[${i}].food`)) this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1), lane);
+        for (const f of listOf(lf.food, `laneFood[${i}].food`)) this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1), lane, num(f, 'quality', 1));
       }
     }
     if (this.layout) {
@@ -192,7 +192,7 @@ export class PhysarumRun {
       if (!Array.isArray(p.food)) throw new Error(`${PHYSARUM_KIND}: food must be an array`);
       for (const f of p.food) {
         if (!isObj(f)) throw new Error(`${PHYSARUM_KIND}: food entries must be objects`);
-        this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1));
+        this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1), 0, num(f, 'quality', 1));
       }
     }
     if (p.paint !== undefined) {
@@ -249,8 +249,8 @@ export class PhysarumRun {
     });
   }
 
-  addFood(x: number, y: number, radius: number, P: number, C: number, weight = 1, lane = 0): number {
-    const id = this.sim.addFood(x, y, radius, P, C, lane);
+  addFood(x: number, y: number, radius: number, P: number, C: number, weight = 1, lane = 0, quality = 1): number {
+    const id = this.sim.addFood(x, y, radius, P, C, lane, quality);
     this.foodWeights.push(weight);
     return id;
   }

@@ -36,6 +36,8 @@ export const ColonyState = {
   DRYING: 1,
   SCLEROTIUM: 2,
   REVIVING: 3,
+  /** Long starvation plus light: the network froze and turned into fruiting bodies (terminal; D10). */
+  SPORULATING: 4,
 } as const;
 export type ColonyStateValue = (typeof ColonyState)[keyof typeof ColonyState];
 
@@ -45,10 +47,11 @@ const ACTIVITY_RANK: Record<ColonyStateValue, number> = {
   [ColonyState.REVIVING]: 2,
   [ColonyState.DRYING]: 1,
   [ColonyState.SCLEROTIUM]: 0,
+  [ColonyState.SPORULATING]: -1,
 };
 
 export function mostActiveState(states: readonly ColonyStateValue[]): ColonyStateValue {
-  let best: ColonyStateValue = ColonyState.SCLEROTIUM;
+  let best: ColonyStateValue = ColonyState.SPORULATING;
   for (const s of states) if (ACTIVITY_RANK[s] > ACTIVITY_RANK[best]) best = s;
   return best;
 }

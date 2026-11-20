@@ -10,8 +10,10 @@ import { defaultParams, packParams, PARAM_COUNT, type Params } from './params.ts
 import {
   AGENT_PASS_WGSL, AUX_WGSL, EMIT_WGSL, TICK_WGSL, CUT_WGSL, EXPORT_WGSL, VIEW_WGSL, THICK_DOWN_WGSL,
   FX, S_ALIVE, S_FOOD, S_WORDS, MAX_FOOD, OCC_OFFSET_WORDS,
-  S_REPEL_SLOT, S_LANE_CONTACT, S_FOOD_FIRST, S_LANE_MOVE, S_LANE_STEPS, NO_STEP, MOVE_FX, ANTIC_WORDS,
+  S_REPEL_SLOT, S_LANE_CONTACT, S_FOOD_FIRST, S_LANE_MOVE, S_LANE_STEPS, NO_STEP, MOVE_FX, ANTIC_WORDS, S_LIGHT_SLOT, LIGHT_FX,
 } from './kernels.ts';
+import { accumulateEvidence, choicePreference, commitThreshold, hashGauss, pickCommit, type LaneChoice } from './choice.ts';
+import { fruitingPoints, sporeClock, type Sporulation } from './sporulation.ts';
 import { labelComponents, ColonyTracker, packColonyTable, ColonyState, type ColonyRecord, type LabelResult, type ColonyUpdateResult, type ColonyEvent } from './colonies/index.ts';
 
 export const PHYSARUM_FIELDS: readonly FieldSpec[] = [
@@ -58,6 +60,10 @@ export interface FoodObject {
   firstBiteStep?: number;
   /** Eating this food moves the lane's intake toward the target from the far side (nutrient hunger applies). */
   corrective?: boolean;
+  /** Patch quality (level 9: oatmeal concentration relative to the richest, default 1): scales chemo emission. */
+  quality: number;
+  /** Bites in the last update interval (choice commitment). */
+  recentBites?: number;
 }
 
 /** Bitter substances for a bitter bridge (Boisseau et al. 2016) and the repellent value each paints (approximate, a game choice). */
@@ -194,6 +200,14 @@ export class PhysarumSim {
   readonly laneSessions: LaneSession[] = [];
   /** Pulses applied so far (start and end step, lanes), for detectors and the UI. */
   readonly pulseLog: { start: number; end: number; lanes: number[] }[] = [];
+  /** Mean light under each colony slot's agents over the last update interval (0..1). */
+  readonly slotLight = new Float64Array(64);
+  /** Mean light under each lane's agents over the last update interval (0..1). */
+  readonly laneLight: Float64Array;
+  /** Food choices (choiceMode lanes, level 9): one commitment per lane and session, in order. */
+  readonly choices: LaneChoice[] = [];
+  /** Sporulations so far (D10), each with its fruiting-body positions. */
+  readonly sporulations: Sporulation[] = [];
   /** Anticipatory slowdown per colony slot at the last update (0..1). */
   readonly anticSlow = new Float32Array(ANTIC_WORDS);
 
@@ -220,6 +234,17 @@ export class PhysarumSim {
   private temperatureDirty = false;
   /** Last read cumulative GPU counters (u32), for deltas across wraparound. */
   private readonly prevRepel = new Uint32Array(64);
+  private readonly prevLight = new Uint32Array(64);
+  /** Food each choiceMode lane committed to in its current session (food id). */
+  private readonly laneCommitted = new Map<number, number>();
+  /** Choice evidence per food id (share-hours of lead over the best rival food in its lane). */
+  private readonly foodEvidence = new Map<number, number>();
+  /** Sporulation light clock per colony id (sim hours). */
+  private readonly sporeClocks = new Map<number, number>();
+  /** Colonies that just turned SPORULATING and wait for their fruiting-body positions. */
+  private readonly pendingSpores: { colony: number; slot: number; lane: number; t: number }[] = [];
+  /** Sporulations already handed out by takeSporulations(). */
+  private sporeTaken = 0;
   private readonly prevMove = new Uint32Array(128);
   private readonly prevSteps = new Uint32Array(128);
   private lastBridgePaint = -Infinity;
@@ -264,6 +289,7 @@ export class PhysarumSim {
     this.laneHunger = new Float64Array(nl);
     this.laneMove = new Float64Array(nl);
     this.laneAgentSteps = new Float64Array(nl);
+    this.laneLight = new Float64Array(nl);
     this.foodGrid = new Uint32Array(this.fields.get('foodGrid').w ** 2);
 
     const U = GPUBufferUsage;
@@ -416,11 +442,11 @@ export class PhysarumSim {
   private readonly balSent = new Float32Array(MAX_FOOD);
 
   /** Adds an oat or other food (dish units of a lane). Returns its id. */
-  addFood(x: number, y: number, radius: number, P: number, C: number, lane = 0): number {
+  addFood(x: number, y: number, radius: number, P: number, C: number, lane = 0, quality = 1): number {
     if (this.food.length >= MAX_FOOD) throw new Error('addFood: too many food objects');
     const t = this.layout.tile;
     const ox = (lane % this.layout.side) * t; const oy = Math.floor(lane / this.layout.side) * t;
-    const f: FoodObject = { id: this.nextFoodId++, x: ox + x * t, y: oy + y * t, r: radius * t, P, C, P0: P, C0: C, bitesSeen: 0, lane, firstBite: -1, bal: 0 };
+    const f: FoodObject = { id: this.nextFoodId++, x: ox + x * t, y: oy + y * t, r: radius * t, P, C, P0: P, C0: C, bitesSeen: 0, lane, firstBite: -1, bal: 0, quality };
     this.food.push(f);
     this.foodDirty = true;
     return f.id;
@@ -604,6 +630,8 @@ export class PhysarumSim {
       this.device.queue.writeBuffer(this.simState, (S_FOOD_FIRST + idx) * 4, firstWords);
     });
     this.foodDirty = true;
+    this.laneCommitted.delete(lane);
+    for (const f of this.food) if (f.lane === lane) this.foodEvidence.delete(f.id);
     if (lane < 128) this.device.queue.writeBuffer(this.simState, (S_LANE_CONTACT + lane) * 4, firstWords);
     this.pendingAssign.push({ lane, step: this.stepIndex, inocula: assign });
     const prevDay = this.laneSessions.filter((x) => x.lane === lane).length;
@@ -703,7 +731,7 @@ export class PhysarumSim {
       this.food.forEach((f, idx) => {
         const remain = (f.P + f.C) / Math.max(1e-9, f.P0 + f.C0);
         // Emission strength: remaining fraction times the nutrient balancing factor exp(nbEmit * b).
-        const nb = Math.exp((this.params[f.lane] ?? this.params[0]!).nbEmit * f.bal);
+        const nb = Math.exp((this.params[f.lane] ?? this.params[0]!).nbEmit * f.bal) * f.quality;
         data.set([f.x, f.y, f.r, remain > 0 ? Math.max(0.05, remain) * nb : 0], idx * 4);
         bal[idx] = f.bal;
         this.balSent[idx] = f.bal;
@@ -923,6 +951,7 @@ export class PhysarumSim {
       this.aliveTotal = words[S_WORDS] ?? 0;
       this.birthsFailed = words[S_WORDS + 3] ?? 0;
       this.integrate(words, stepAtRead, grid);
+      if (this.pendingSpores.length > 0) await this.emitFruiting();
     } finally {
       this.updating = false;
     }
@@ -936,6 +965,12 @@ export class PhysarumSim {
     this.lastUpdateStep = stepAtRead;
     this.tracker.hFuseBias = p.fuseBias;
     this.readLaneCounters(words);
+    const lightDelta = new Float64Array(64);
+    for (let k = 0; k < 64; k++) {
+      const v = words[S_LIGHT_SLOT + k] ?? 0;
+      lightDelta[k] = ((v - (this.prevLight[k] ?? 0)) >>> 0) / LIGHT_FX;
+      this.prevLight[k] = v;
+    }
     let events: readonly ColonyEvent[] = [];
 
     if (grid) {
@@ -967,6 +1002,7 @@ export class PhysarumSim {
     const colonies = this.tracker.colonies;
     for (const c of colonies) c.alive = this.alivePerSlot[c.slot] ?? c.alive;
     if (grid) this.applyLaneAssign(stepAtRead, colonies);
+    this.updateLight(colonies, lightDelta, dtSteps);
 
     // Food: bites since last update become nutrient, credited to the colony on top of the food.
     const labW = this.labelDown.w;
@@ -979,9 +1015,10 @@ export class PhysarumSim {
       const bites = words[S_FOOD + idx] ?? 0;
       const delta = bites - f.bitesSeen;
       f.bitesSeen = bites;
+      f.recentBites = Math.max(0, delta);
       if (delta > 0 && f.firstBite < 0) f.firstBite = stepAtRead;
       if (delta <= 0 || f.P + f.C <= 0) return;
-      const want = delta * p.eatRate;
+      const want = delta * p.eatRate * f.quality;
       const total = f.P + f.C;
       const take = Math.min(want, total);
       const fp = f.P / total;
@@ -999,6 +1036,7 @@ export class PhysarumSim {
       if (f.corrective && f.lane < corrective.length) corrective[f.lane] = (corrective[f.lane] ?? 0) + take;
     });
     this.updateHunger(dtH, corrective);
+    this.updateChoices(colonies, dtSteps, dtH, stepAtRead);
     if (this.updateFoodBalance()) this.foodDirty = true;
     if (anyFoodChange) this.foodDirty = true;
     else if (this.food.length > 0 && Math.floor(stepAtRead / 600) !== Math.floor((stepAtRead - dtSec / p.secondsPerStep) / 600)) this.foodDirty = true; // refresh emission strength now and then
@@ -1015,6 +1053,7 @@ export class PhysarumSim {
       const hum = this.humidityUnder(c);
       this.stepStateMachine(c, hum, dtH);
     }
+    this.updateSporulation(colonies, events, dtH, stepAtRead);
     // No colonies yet but an inoculum waiting: keep the provisional row 0 budget written by seedInoculum.
     if (colonies.length > 0 || this.pendingInitialBudget <= 0) this.uploadTable(colonies);
   }
@@ -1123,6 +1162,13 @@ export class PhysarumSim {
         b = foodBalance(li.P, li.C, r, p.targetPC, p.nbGain, p.nbPrior);
         f.corrective = isCorrective(li.P, li.C, r, p.targetPC, p.nbPrior);
         if (f.corrective) b += p.nbHunger * (this.laneHunger[f.lane] ?? 0);
+      }
+      if (p.choiceMode > 0.5) {
+        const lane = this.food.filter((g) => g.lane === f.lane);
+        const meanQ = lane.reduce((a, g) => a + g.quality, 0) / Math.max(1, lane.length);
+        const committed = this.laneCommitted.get(f.lane) ?? null;
+        // Before commitment the mold only tastes foods it has touched.
+        if (committed !== null || f.firstBite >= 0) b += choicePreference(f.quality, meanQ, p.qualityGain, committed, f.id, p.commitPull);
       }
       f.bal = b;
       if (Math.abs(b - (this.balSent[idx] ?? 0)) >= BAL_EPS) changed = true;
@@ -1294,6 +1340,115 @@ export class PhysarumSim {
     const hum = this.humidityUnder(c);
     const temp = this.coarseUnder(this.temperature, c);
     return Math.min(1, Math.max(0, Math.max(0.5 - temp, p.humidityRef - hum) / Math.max(1e-6, p.anticStress)));
+  }
+
+  /** Lane of a colony (by its centroid). */
+  private laneOfColony(c: ColonyRecord): number {
+    const k = this.size / this.labelDown.w;
+    return laneAt(this.layout, (c.cx + 0.5) * k, (c.cy + 0.5) * k);
+  }
+
+  /** Mean light under each colony's and each lane's agents since the last update (from the per-slot dose counters). */
+  private updateLight(colonies: readonly ColonyRecord[], lightDelta: Float64Array, dtSteps: number): void {
+    this.slotLight.fill(0);
+    const dose = new Float64Array(this.laneLight.length);
+    const steps = new Float64Array(this.laneLight.length);
+    for (const c of colonies) {
+      if (c.slot <= 0 || c.slot >= 64 || dtSteps <= 0) continue;
+      const as = Math.max(1, c.alive * dtSteps);
+      this.slotLight[c.slot] = Math.min(1, (lightDelta[c.slot] ?? 0) / as);
+      const l = this.laneOfColony(c);
+      if (l < dose.length) { dose[l] = (dose[l] ?? 0) + (lightDelta[c.slot] ?? 0); steps[l] = (steps[l] ?? 0) + as; }
+    }
+    for (let l = 0; l < this.laneLight.length; l++) this.laneLight[l] = (steps[l] ?? 0) > 0 ? Math.min(1, (dose[l] ?? 0) / (steps[l] ?? 1)) : 0;
+  }
+
+  /**
+   * Food choice (choiceMode lanes, level 9, D8): each food of a lane that has not committed yet accumulates evidence,
+   * its lead in share of the lane's agent-steps over the best rival food times sim hours (accumulateEvidence); the lane
+   * commits to the first food whose evidence reaches commitEvidence / (1 + lightCommit * light) (light: mean light
+   * under the lane's agents). Recorded in `choices`; the food preferences then pull the mold onto the chosen food
+   * (updateFoodBalance, choicePreference).
+   */
+  private updateChoices(colonies: readonly ColonyRecord[], dtSteps: number, dtH: number, stepAtRead: number): void {
+    if (dtSteps <= 0 || !this.params.some((q) => q.choiceMode > 0.5)) return;
+    const agentSteps = new Float64Array(this.laneLight.length);
+    for (const c of colonies) {
+      const l = this.laneOfColony(c);
+      if (l < agentSteps.length) agentSteps[l] = (agentSteps[l] ?? 0) + Math.max(0, c.alive) * dtSteps;
+    }
+    for (let l = 0; l < agentSteps.length; l++) {
+      const p = this.params[l] ?? this.params[0]!;
+      if (p.choiceMode <= 0.5 || this.laneCommitted.has(l) || (agentSteps[l] ?? 0) <= 0) continue;
+      const foods = this.food.filter((f) => f.lane === l);
+      if (foods.length === 0) continue;
+      // Intake rate per food (bites times quality) as a share of the lane's agent-steps: what the forager earns there.
+      const shares = foods.map((f) => ((f.recentBites ?? 0) * f.quality) / (agentSteps[l] ?? 1));
+      const presence = foods.map((f) => (f.recentBites ?? 0) / (agentSteps[l] ?? 1));
+      const light = this.laneLight[l] ?? 0;
+      // Perception noise of the patch assessment; light stress raises it with the agents' sensing noise.
+      const noise = p.choiceNoise * (1 + p.lightSenseNoise * light);
+      const gauss = foods.map((f) => hashGauss(this.seed, stepAtRead, f.id));
+      const ev = accumulateEvidence(foods.map((f) => this.foodEvidence.get(f.id) ?? 0), shares, dtH, noise, presence, gauss);
+      foods.forEach((f, i) => this.foodEvidence.set(f.id, ev[i] ?? 0));
+      const thr = commitThreshold(p.commitEvidence, p.lightCommit, light);
+      const k = pickCommit(ev, thr);
+      if (k < 0) continue;
+      const f = foods[k]!;
+      const bestQuality = Math.max(...foods.map((g) => g.quality));
+      this.laneCommitted.set(l, f.id);
+      this.choices.push({ lane: l, food: f.id, step: stepAtRead, quality: f.quality, bestQuality, best: f.quality >= bestQuality - 1e-9, share: shares[k] ?? 0, evidence: ev[k] ?? 0, threshold: thr, light });
+    }
+  }
+
+  /**
+   * Sporulation (D10): a colony's light clock runs while it is starved (sporeStarveHours without food) and lit (mean
+   * light under its agents at least sporeLight), and back down otherwise (sporeClock). At sporeLightHours an ACTIVE
+   * colony of at least sporeMinAgents turns SPORULATING (frozen like a sclerotium, terminal) and is queued for its
+   * fruiting-body positions (emitFruiting, after this update).
+   */
+  private updateSporulation(colonies: readonly ColonyRecord[], events: readonly ColonyEvent[], dtH: number, stepAtRead: number): void {
+    const p = this.params[0]!;
+    for (const e of events) {
+      if (e.type !== 'split') continue;
+      const v = this.sporeClocks.get(e.parent);
+      if (v !== undefined) for (const ch of e.children) if (!this.sporeClocks.has(ch)) this.sporeClocks.set(ch, v);
+    }
+    const seen = new Set<number>();
+    for (const c of colonies) {
+      seen.add(c.id);
+      if (p.sporulation <= 0.5 || c.state !== ColonyState.ACTIVE) continue;
+      const starved = c.starveSeconds / 3600 >= p.sporeStarveHours;
+      const lit = (this.slotLight[c.slot] ?? 0) >= p.sporeLight;
+      const clock = sporeClock(this.sporeClocks.get(c.id) ?? 0, starved, lit, dtH);
+      this.sporeClocks.set(c.id, clock);
+      if (clock >= p.sporeLightHours && c.alive >= p.sporeMinAgents && c.slot > 0) {
+        c.state = ColonyState.SPORULATING;
+        this.pendingSpores.push({ colony: c.id, slot: c.slot, lane: this.laneOfColony(c), t: stepAtRead });
+      }
+    }
+    for (const id of [...this.sporeClocks.keys()]) if (!seen.has(id)) this.sporeClocks.delete(id);
+  }
+
+  /** Fruiting-body positions for the colonies that just sporulated: junctions of their visible network (N/4 thickness readback). */
+  private async emitFruiting(): Promise<void> {
+    const list = this.pendingSpores.splice(0);
+    const th = await this.readThickness(4, true);
+    const lw = this.labelDown.w; const k = lw / th.w;
+    const slots = this.lastSlotGrid;
+    const max = Math.max(1, Math.round(this.params[0]!.sporeMaxBodies));
+    for (const s of list) {
+      const inside = (x: number, y: number): boolean => !slots || (slots[Math.floor(y * k) * lw + Math.floor(x * k)] ?? 0) === s.slot;
+      const points = fruitingPoints(th.grid, th.w, inside, max);
+      this.sporulations.push({ t: s.t, colony: s.colony, lane: s.lane, points });
+    }
+  }
+
+  /** Sporulations not yet taken (the look build plants fruiting bodies at their points). */
+  takeSporulations(): Sporulation[] {
+    const out = this.sporulations.slice(this.sporeTaken);
+    this.sporeTaken = this.sporulations.length;
+    return out;
   }
 
   /** Anticipation memory of a colony (for the UI and tests): onsets seen and the strongest remembered period (sim s). */

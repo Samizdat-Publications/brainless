@@ -197,6 +197,8 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const fieldFood = () => sim.food.filter((f) => !isHidden(f.id)).map((f) => ({ id: f.id, kind: foodKinds.get(f.id) ?? ('oat' as const), ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: (f.r / size) * (preset.oatScale ?? 1), remaining: (f.P + f.C) / Math.max(1e-6, f.P0 + f.C0) }));
   const syncCpu = () => {
     world.food.sync(fieldFood());
+    // Sporulation (D10): plant fruiting bodies at the junctions the sim found when a colony sporulated.
+    for (const s of sim.takeSporulations()) fruiting.grow(s.points);
     const c = sim.tracker.colonies[0];
     if (c) {
       const lw = size / 8;

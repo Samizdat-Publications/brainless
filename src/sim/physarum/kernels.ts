@@ -18,7 +18,11 @@ export const S_FOOD_FIRST = 608;
 export const S_LANE_MOVE = 864;
 /** Per lane (128): cumulative agent-steps (measureSpeed on). */
 export const S_LANE_STEPS = 992;
-export const S_WORDS = 1120;
+/** Per colony slot (64): cumulative light under the slot's agents, LIGHT_FX per unit light per agent-step (stochastic rounding). */
+export const S_LIGHT_SLOT = 1120;
+export const S_WORDS = 1184;
+/** Fixed-point scale of the light dose counters (small, so a fully lit 2M-agent dish does not wrap u32 between updates). */
+export const LIGHT_FX = 4;
 /** Value of an atomicMin step word that has seen nothing yet. */
 export const NO_STEP = 0xffffffff;
 /** Fixed-point scale of the per-lane displacement counters. */
@@ -56,6 +60,8 @@ const S_LANE_CONTACT = ${S_LANE_CONTACT}u;
 const S_FOOD_FIRST = ${S_FOOD_FIRST}u;
 const S_LANE_MOVE = ${S_LANE_MOVE}u;
 const S_LANE_STEPS = ${S_LANE_STEPS}u;
+const S_LIGHT_SLOT = ${S_LIGHT_SLOT}u;
+const LIGHT_FX = ${LIGHT_FX}.0;
 const MOVE_FX = ${MOVE_FX}.0;
 const FX = ${FX}.0;
 ${PARAMS_WGSL}
@@ -154,8 +160,8 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // repelDiv), less so as it habituates.
   let repHere = F[L.oRepel + cell(p, 2u)];
   let aver = repHere * h;
-  if (cstate == 2u) {
-    // Sclerotium: frozen in place, still counted and visible.
+  if (cstate == 2u || cstate == 4u) {
+    // Sclerotium, or sporulating (the network has turned into fruiting bodies): frozen in place, still counted and visible.
     atomicAdd(&U[L.oCount + here], 1u);
     return eff + 1u;
   }
@@ -178,9 +184,20 @@ fn agentStep(i: u32, step: u32) -> u32 {
   let wG = P(lane, P_wGuide) * (1.0 - front);
   // young: 1 on freshly colonized agar, 0 after veinAge steps (the window in which the mesh thins to veins).
   let young = 1.0 - clamp(age / max(P(lane, P_veinAge), 1.0), 0.0, 1.0);
-  let fl = sense(lane, p + SO * dir(a + SA), h, wT, wG);
-  let fc = sense(lane, p + SO * dir(a), h, wT, wG);
-  let fr = sense(lane, p + SO * dir(a - SA), h, wT, wG);
+  // Light stress (speed vs accuracy, Latty and Beekman 2011): under light each sensor samples at a jittered angle
+  // (up to lightSenseNoise * light * SA either way), so stressed agents read gradients less reliably. Position noise,
+  // so a strong signal is as hard to read as a weak one.
+  let lightHere = F[L.oLight + cell(p, 2u)];
+  let sn = P(lane, P_lightSenseNoise) * lightHere * SA;
+  var jl = 0.0; var jc = 0.0; var jr = 0.0;
+  if (sn > 0.0) {
+    jl = sn * (rnd() - 0.5) * 2.0;
+    jc = sn * (rnd() - 0.5) * 2.0;
+    jr = sn * (rnd() - 0.5) * 2.0;
+  }
+  let fl = sense(lane, p + SO * dir(a + SA + jl), h, wT, wG);
+  let fc = sense(lane, p + SO * dir(a + jc), h, wT, wG);
+  let fr = sense(lane, p + SO * dir(a - SA + jr), h, wT, wG);
   if (fc > fl && fc > fr) {
   } else if (fc < fl && fc < fr) {
     a = a + select(-RA, RA, rnd() < 0.5);
@@ -189,7 +206,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
   } else if (fr > fl) {
     a = a - RA;
   }
-  a = a + (rnd() - 0.5) * 2.0 * (P(lane, P_turnNoise) + P(lane, P_frontNoise) * front);
+  a = a + (rnd() - 0.5) * 2.0 * (P(lane, P_turnNoise) + P(lane, P_frontNoise) * front + P(lane, P_lightNoise) * lightHere);
   // Front pressure (fan-shaped front): on front cells the heading turns, by at most frontPush rad per
   // step, down the local density gradient toward empty agar. The gradient comes from an 8-point ring of
   // radius frontPushR and is scaled by its asymmetry (0 inside a uniform sheet, about 0.6 at a straight
@@ -227,6 +244,8 @@ fn agentStep(i: u32, step: u32) -> u32 {
   spd = spd * max(0.1, 1.0 - P(lane, P_drySpeed) * max(0.0, P(lane, P_humidityRef) - hum));
   spd = spd * (1.0 - clamp(colony[L.oFoodBal + ${MAX_FOOD}u + eff], 0.0, 0.95));
   spd = spd / dil;
+  // Light stress: the mold hurries under light.
+  spd = spd * (1.0 + P(lane, P_lightSpeed) * lightHere);
   // The margin advances by growth more than by running: front agents move slower, so mass piles
   // up into a dense leading sheet instead of streaming out as thin runners.
   spd = spd * mix(1.0, P(lane, P_frontSpeed), front);
@@ -266,6 +285,13 @@ fn agentStep(i: u32, step: u32) -> u32 {
   if (P(lane, P_measureSpeed) > 0.5) {
     atomicAdd(&S[S_LANE_MOVE + (lane & 127u)], u32(length(np - p) * MOVE_FX + 0.5));
     atomicAdd(&S[S_LANE_STEPS + (lane & 127u)], 1u);
+  }
+  // Light dose per colony slot (sporulation, choice commitment): stochastic rounding from a separate hash, so the
+  // agent's own random stream is untouched.
+  if (lightHere > 1e-4) {
+    let u = f32(pcg((i * 2654435761u) ^ (step + 0x9e3779b9u))) / 4294967295.0;
+    let q = u32(lightHere * LIGHT_FX + u);
+    if (q > 0u) { atomicAdd(&S[S_LIGHT_SLOT + eff], q); }
   }
   // Habituation exposure and first contact with repellent agar.
   let repNew = F[L.oRepel + cell(np, 2u)];

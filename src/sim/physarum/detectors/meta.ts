@@ -15,7 +15,7 @@ export interface ColonyRow {
   alive: number;
   massBudget: number;
   h: number;
-  /** 0 ACTIVE, 1 DRYING, 2 SCLEROTIUM, 3 REVIVING. */
+  /** 0 ACTIVE, 1 DRYING, 2 SCLEROTIUM, 3 REVIVING, 4 SPORULATING. */
   state: number;
   /** Centroid in dish units (0..1 across the field). */
   cx: number;
@@ -80,6 +80,8 @@ export interface FoodRow {
   C0?: number;
   /** Nutrient balancing preference b at the last update (-1..1). */
   bal?: number;
+  /** Patch quality (level 9; 1 when not set). */
+  quality?: number;
 }
 
 /** Lanes of a multi-dish run: its layout, the named lane groups and the cumulative intake per lane. */
@@ -116,6 +118,32 @@ export interface PhysarumMeta {
   speedHistory?: SpeedEntry[];
   /** Simulated seconds per step (to turn step counts into time). */
   secondsPerStep?: number;
+  /** Food choices of choiceMode lanes (D8): the first food each lane committed to. */
+  choices?: ChoiceRow[];
+  /** Sporulations (D10) with their fruiting-body positions (field units). */
+  sporulations?: SporulationRow[];
+}
+
+/** A lane's commitment to one food (sim.ts updateChoices). */
+export interface ChoiceRow {
+  lane: number;
+  food: number;
+  step: number;
+  quality: number;
+  bestQuality: number;
+  best: boolean;
+  share: number;
+  evidence?: number;
+  threshold: number;
+  light: number;
+}
+
+/** A colony that turned into fruiting bodies (sim.ts updateSporulation). */
+export interface SporulationRow {
+  t: number;
+  colony: number;
+  lane: number;
+  points: { x: number; y: number }[];
 }
 
 /** One lane session (a habituation "day"); steps are -1 until seen. */

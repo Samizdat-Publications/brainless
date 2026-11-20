@@ -295,7 +295,7 @@ class PhysarumScenario implements ScenarioInstance {
     }));
     const food: FoodRow[] = sim.food.map((f) => ({
       id: f.id, x: f.x / sim.size, y: f.y / sim.size, remaining: (f.P + f.C) / Math.max(1e-9, f.P0 + f.C0),
-      lane: f.lane, firstBite: f.firstBite, P0: f.P0, C0: f.C0, bal: f.bal,
+      lane: f.lane, firstBite: f.firstBite, P0: f.P0, C0: f.C0, bal: f.bal, quality: f.quality,
     }));
     const lanes = { side: sim.layout.side, groups: this.run.laneGroups, intake: sim.laneIntake.map((l) => ({ P: l.P, C: l.C })) };
     const cons = this.run.consolidator;
@@ -312,6 +312,8 @@ class PhysarumScenario implements ScenarioInstance {
       sessions: sim.laneSessions.map((x): SessionRow => ({ ...x, h0: [...x.h0] })),
       pulses: sim.pulseLog.map((x) => ({ ...x, lanes: [...x.lanes] })),
       speedHistory: this.speedHistory, secondsPerStep: sim.params[0]?.secondsPerStep ?? 2,
+      choices: sim.choices.map((c) => ({ ...c })),
+      sporulations: sim.sporulations.map((s) => ({ ...s, points: s.points.map((q) => ({ ...q })) })),
     };
     return m as unknown as Record<string, unknown>;
   }
