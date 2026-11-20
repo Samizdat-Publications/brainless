@@ -6,3 +6,4 @@ docs/papers/*.pdf
 qa/results/
 qa/*.log
 assets/build/
+.claude/settings.local.json
