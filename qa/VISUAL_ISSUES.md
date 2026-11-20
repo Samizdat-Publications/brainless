@@ -101,3 +101,187 @@ Appended by `npm run critic`. Anything the critic scored 3 or less on any rubric
   - Left edge of the paper is cropped out at the bottom left frame
   - Too abstract and non-communicative to serve effectively as a store page screenshot
 
+### 2026-11-20 m2/S1-bench.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 3; (c) no placeholder or debug art visible: 3; (e) no aliasing, banding or shimmering: 3; (f) UI text legible and aligned: 3; (g) nothing overlapping or clipped: 2; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - Beaker on the right is completely floating and awkwardly clipping directly over the open notebook
+  - Petri dishes stacked on the left lack realistic transparency or materials, appearing like solid grey placeholder cylinders
+  - Test tube rack and mug on the far left have flat, untextured prototype-quality shaders
+  - Visible noise and firefly sampling artifacts on the rim of the central petri dish
+  - No actual UI text present to assess, notebook sketch is faint and low contrast
+  - Composition feels cluttered with ungrounded glassware, not ready for store page presentation
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (g) nothing overlapping or clipped: 3
+- Issues:
+  - oat flake in top-left corner is heavily cropped by the frame edge
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (b) consistent with ART_BIBLE: 3; (c) no placeholder or debug art visible: 3; (d) lighting has a clear key light and depth: 2; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - slime mold network looks like a flat vector overlay rather than organic plasmodium with biological depth and translucency
+  - oat flakes look like identical cutouts copy-pasted across the surface without natural variation or contact shadows
+  - lighting is flat and washed out on the petri dish with no sense of key light or specular lab highlights
+  - unintentional camera framing shows dark background edges at the left and upper right corners
+  - lacks lab context or environmental polish needed for a compelling store page presentation
+
+### 2026-11-20 m2/S1-bench.png
+- Low scores: (c) no placeholder or debug art visible: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Stack of petri dishes and cylinder cup under the lamp look like untextured greybox assets
+  - Lacks gameplay context or interactive UI hooks, feeling more like a static render than a game store screenshot
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (b) consistent with ART_BIBLE: 3; (c) no placeholder or debug art visible: 3; (d) lighting has a clear key light and depth: 2; (h) would this look good as a screenshot on a store page?: 2
+- Issues:
+  - The oat flakes look like flat cutout stickers pasted over the network with artificial dark halos instead of blending into the agar
+  - The lighting is completely flat and washed out with almost no key light or depth cues on the slime mold network
+  - The slime network looks like an artificial procedural voronoi wireframe rather than natural organic plasmodium with thickness variations
+  - The scene is extremely sterile and empty, lacking context to work well on a store page
+
+### 2026-11-20 m2/S1-bench.png
+- Low scores: (c) no placeholder or debug art visible: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Stack of petri dishes on the left has unnatural pure white opacity and missing refraction/specular details, appearing like placeholder geometry
+  - Clear glass beaker behind the main dish lacks edge definition and looks incomplete
+  - Overall scene is too sparse and dark for an engaging store page hero shot
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Organism appears to float in a pitch-black void with no visible agar substrate or petri dish context
+  - Lacks environmental or laboratory framing, making it read more like an abstract foam render than a living slime mold
+  - Does not communicate gameplay or setting clearly enough for a standalone store page screenshot
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - oat flakes lack contact shadows and appear to hover over the backlit surface
+  - slime mold veins appear completely flat and lack specular highlights or tubular depth
+  - image is overly stark and empty for a store page screenshot with no lab context or interface
+
+### 2026-11-20 m2/S1-bench.png
+- Low scores: (c) no placeholder or debug art visible: 3
+- Issues:
+  - Glass beaker and stacked petri dishes on the left use flat alpha transparency and look like placeholder assets
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Slime mold mesh looks overly thick, rigid, and metallic or plastic like cheese rather than organic biological plasmodium
+  - Extreme depth of field and blow-out in top left obscures macro structure details
+  - Lacks clear context or petri dish/substrate interaction, appearing to float in void
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar plate with weak shadow depth under oat flakes and veins
+  - lacks game context or UI making it feel like a standalone asset render rather than a store page screenshot
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - slime mold looks like rigid extruded plastic rather than translucent organic plasmodium
+  - extreme depth of field and blur make the outer network unreadable and mushy
+  - monotonous flat yellow coloration lacks biological internal streaming and vein differentiation
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar plate with weak shadow depth beneath the oat flakes and vein network
+  - composition lacks framing context or lab environment to sell the scene for a store page
+
+### 2026-11-20 m2/S1-bench.png
+- Low scores: (e) no aliasing, banding or shimmering: 3
+- Issues:
+  - Petri dish glass rim exhibits visible sampling noise and fireflies
+  - Translucent dish stack on the left appears ghostly without proper refraction or shadow casting
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (a) reads clearly at a glance: 3; (b) consistent with ART_BIBLE: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Slime mold mesh looks overly extruded and uniform like rigid plastic or foam instead of organic protoplasm
+  - Lack of lab environment context, petri dish, or substrate makes the composition abstract and unclear for a game store page
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar plate with weak shadow depth under the oat flakes and vein network
+  - composition lacks framing context or gameplay HUD to be compelling as a standalone store screenshot
+
+### 2026-11-20 m2/S1-bench.png
+- Low scores: (e) no aliasing, banding or shimmering: 3
+- Issues:
+  - firefly noise and speckled aliasing on the rim of the petri dish and inside the glass beaker
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar plate with weak contact shadows under the oat flakes
+  - top and bottom oat flakes are cropped off by the camera framing
+  - lacks game context or UI, feeling like a standalone asset render rather than a store page screenshot
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (b) consistent with ART_BIBLE: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - central network pattern forms rigid polygonal Voronoi cells that look synthetic rather than organic slime mold growth
+  - macro shot lacks gameplay context or laboratory framing making it unclear what kind of game this is on a store page
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar plate with minimal contact shadows beneath oat flakes
+  - lacks context, framing, and lab apparatus to look compelling as a standalone store screenshot
+
+### 2026-11-20 m2/S1-bench.png
+- Low scores: (e) no aliasing, banding or shimmering: 3
+- Issues:
+  - fireflies and sparkling noise along the rim of the petri dish and on the window glass indicate aliasing or unfinished denoising
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (b) consistent with ART_BIBLE: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Central hub displays unnaturally straight geometric edges and Voronoi cell artifacts instead of organic biological tube morphology
+  - Composition lacks gameplay or lab context, reading more like an abstract procedural shader test than a game screenshot
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar plate with weak shadow depth under the oat flakes
+  - oat flakes clip abruptly off the top and bottom edges of the frame
+  - composition lacks context or framing of a petri dish, looking unfinished for a store page
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lacks gameplay context, lab environment, or interactable elements, reading like an isolated procedural shader test rather than a playable game
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar surface with insufficient cast shadows from oat flakes
+  - slanted high camera angle makes the petri dish crop awkwardly at the top and bottom edges
+  - overall composition lacks context or gameplay indicators, making it look like an isolated asset test rather than a store-ready scene
+
+### 2026-11-20 m2/S1-bench.png
+- Low scores: (e) no aliasing, banding or shimmering: 3
+- Issues:
+  - fireflies or bright bokeh dots along the upper rim of the petri dish and window create pixelated shimmering
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar surface with weak cast shadows under the oat flakes
+  - composition is completely bare of lab context or UI, making it feel more like a raw render than a compelling store page screenshot
+
+### 2026-11-20 m2/S2-macro-front.png
+- Low scores: (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lacks gameplay context or framing so it looks more like an abstract procedural texture than a compelling game screenshot
+
+### 2026-11-20 m2/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Lighting on the agar and slime veins lacks depth and appears washed out and flat across the dish
+  - Composition feels sparse and lacks gameplay context or compelling contrast for a marketing screenshot
+
