@@ -1,5 +1,6 @@
 // Brief and results screens of the level flow (notebook UI kit, ART_BIBLE 8). The PI's memos are
-// shown as microcassette transcripts (ANTIGRAVITY_COMPARISON item 7) until the recordings exist.
+// microcassette cards: the tape plays through the audio core's VO player when the line's file
+// exists, and the card shows the transcript only while it does not (ANTIGRAVITY_COMPARISON item 7).
 import type { ComponentChildren } from 'preact';
 import { Button, Label, Pencil, Tape, cx } from '../../ui/kit/kit.tsx';
 import type { LevelDef } from '../../data/levels/index.ts';
@@ -8,6 +9,8 @@ import { ResultsPlate, type PlateData } from '../../ui/results/plate.tsx';
 import type { Kind } from './runner.ts';
 import type { MedalTier } from './medals.ts';
 import { parseVoScript, spokenSeconds } from './vo.ts';
+import { useVoMemo, type VoPlayer } from '../../audio/index.ts';
+import { sfx } from '../../app/sfx.ts';
 import VO_MD from '../../../docs/VO_SCRIPT.md?raw';
 import card1 from '../../../assets/art/cards/level1.jpg';
 import card2 from '../../../assets/art/cards/level2.jpg';
@@ -31,19 +34,46 @@ function Cassette(p: { id: string }) {
   );
 }
 
-/** A static waveform drawn from the transcript's word lengths (no audio yet). */
-function Waveform(p: { text: string }) {
+/** Waveform drawn from the transcript's word lengths; while the tape plays, the played part darkens and the bars breathe with the voice level. */
+function Waveform(p: { text: string; progress?: number; level?: number }) {
   const words = p.text.split(/\s+/).slice(0, 64);
+  const played = Math.floor((p.progress ?? 0) * words.length);
+  const k = 0.75 + 0.5 * (p.level ?? 0);
   return (
     <svg class="bl-wave" viewBox={`0 0 ${words.length * 4} 24`} preserveAspectRatio="none" aria-hidden="true">
-      {words.map((w, i) => { const h = 3 + Math.min(18, w.length * 2.1); return <line x1={i * 4 + 2} x2={i * 4 + 2} y1={12 - h / 2} y2={12 + h / 2} />; })}
+      {words.map((w, i) => { const h = Math.min(22, (3 + Math.min(18, w.length * 2.1)) * (i === played ? k : 1)); return <line class={cx(i < played && 'is-played')} x1={i * 4 + 2} x2={i * 4 + 2} y1={12 - h / 2} y2={12 + h / 2} />; })}
     </svg>
+  );
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** Play, pause and scrub for a memo whose recording exists. Renders nothing for a transcript-only line. */
+function TapeControls(p: { vo: VoPlayer }) {
+  const st = p.vo.state.value;
+  if (st === 'missing') return null;
+  const dur = p.vo.duration.value;
+  const playing = st === 'playing';
+  return (
+    <div class="bl-tape">
+      <button type="button" class="bl-tape-btn" aria-label={playing ? 'Pause the tape' : 'Play the tape'}
+        onPointerEnter={() => sfx('tick')} onClick={() => { sfx('tap'); p.vo.toggle(); }}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">{playing ? <path d="M5 3.5 V12.5 M11 3.5 V12.5" /> : <path d="M5 3 L13 8 L5 13 Z" />}</svg>
+      </button>
+      <input type="range" class="bl-tape-scrub" min={0} max={Math.max(0.01, dur)} step={0.05} value={p.vo.position.value}
+        aria-label="Tape position" disabled={dur <= 0}
+        onInput={(e) => p.vo.seek(Number((e.currentTarget as HTMLInputElement).value))} />
+      <span class="bl-mono">{clock(p.vo.position.value)}</span>
+    </div>
   );
 }
 
 export function Memo(p: { voId: string; title: string; tilt?: number; compact?: boolean }) {
   const line = VO.get(p.voId);
   const text = line?.text ?? '';
+  const vo = useVoMemo(p.voId);
+  const hasTape = vo.state.value !== 'missing';
+  const dur = vo.duration.value;
   return (
     <div class={cx('bl-memo bl-card bl-paper bl-index', p.compact && 'is-compact')} style={{ transform: `rotate(${p.tilt ?? 0.6}deg)` }}>
       <Tape x="40%" y="-0.7rem" angle={2} />
@@ -52,8 +82,10 @@ export function Memo(p: { voId: string; title: string; tilt?: number; compact?: 
         <div class="bl-memo-meta">
           <Label>{p.title}</Label>
           <div class="bl-memo-from">From the PI, by microcassette</div>
-          <Waveform text={text} />
-          <div class="bl-memo-len">{`${Math.floor(spokenSeconds(text) / 60)}:${String(spokenSeconds(text) % 60).padStart(2, '0')}`} <span>transcript</span></div>
+          <Waveform text={text} progress={dur > 0 ? vo.position.value / dur : 0} level={vo.level.value} />
+          {hasTape
+            ? <TapeControls vo={vo} />
+            : <div class="bl-memo-len">{clock(spokenSeconds(text))} <span>transcript</span></div>}
         </div>
       </div>
       <div class="bl-memo-text bl-scroll">{text.split('\n\n').map((para) => <p>{para}</p>)}</div>
@@ -126,6 +158,7 @@ function Unlocks(p: { level: LevelDef; medal: MedalTier | null }): ComponentChil
 
 export function ResultsView(p: { data: PlateData; level: LevelDef; medal: MedalTier | null; reaction: 'matched' | 'beat' | 'missed'; next: (() => void) | null; again: () => void; back: () => void }) {
   const vo = p.level.vo[p.reaction];
+  const tape = useVoMemo(vo);
   return (
     <div class="bl-resview" data-flow="results" data-medal={p.medal ?? 'none'}>
       <div class="bl-plate-wrap bl-card"><ResultsPlate data={p.data} /></div>
@@ -136,7 +169,7 @@ export function ResultsView(p: { data: PlateData; level: LevelDef; medal: MedalT
           <p class="bl-res-desc">{p.medal ? p.level.medals[p.medal].description : p.level.success.description}</p>
           <Unlocks level={p.level} medal={p.medal} />
           <div class="bl-res-memo">
-            <div class="bl-res-memo-head"><Cassette id={vo} /><Label>The PI, on tape</Label></div>
+            <div class="bl-res-memo-head"><Cassette id={vo} /><Label>The PI, on tape</Label><TapeControls vo={tape} /></div>
             <p>{VO.get(vo)?.text ?? ''}</p>
           </div>
           <div class="bl-res-actions">

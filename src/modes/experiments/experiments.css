@@ -40,6 +40,14 @@
 .bl-memo-from { font: italic 400 0.86rem/1.2 var(--serif); color: var(--graphite); }
 .bl-wave { width: 100%; height: 1.4rem; }
 .bl-wave line { stroke: var(--ink-60); stroke-width: 1.6; stroke-linecap: round; }
+.bl-wave line.is-played { stroke: var(--ink); }
+.bl-tape { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.bl-tape-btn { flex: none; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border: var(--u) solid var(--ink); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; transition: background 160ms ease; }
+.bl-tape-btn:hover { background: var(--ink-15); }
+.bl-tape-btn svg { width: 0.8rem; height: 0.8rem; fill: var(--ink); stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.bl-tape-scrub { flex: 1; min-width: 0; accent-color: var(--ink); }
+.bl-tape .bl-mono { font: 500 0.72rem/1 var(--mono); color: var(--ink); }
+.bl-res-memo-head .bl-tape { flex: 1; }
 .bl-memo-len { font: 500 0.72rem/1 var(--mono); color: var(--ink); }
 .bl-memo-len span { color: var(--ink-60); margin-left: 0.4rem; }
 .bl-memo-text { max-height: 19rem; padding-right: 0.4rem; }

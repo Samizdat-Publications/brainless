@@ -9,6 +9,7 @@ import { clockParts } from '../../app/speed.ts';
 import { sfx } from '../../app/sfx.ts';
 import { Button, Label, Pencil, Segmented, Slider, Stamp, Tape, Toggle, cx, inkFlash } from '../kit/kit.tsx';
 import { CREDITS } from './credits.ts';
+import { volumes, setVolume, type BusId } from '../../audio/index.ts';
 import { startBeat } from '../../modes/beat/state.ts';
 
 function go(p: MenuPage) { sfx('page'); menuPage.value = p; }
@@ -76,8 +77,14 @@ function Experiments() {
 
 const QUALITY: readonly { id: QualityTier; label: string }[] = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }];
 
+const SOUND: readonly { id: BusId; label: string }[] = [
+  { id: 'master', label: 'Master' }, { id: 'music', label: 'Music' }, { id: 'ambience', label: 'Ambience' },
+  { id: 'sfx', label: 'Effects' }, { id: 'voice', label: 'Voice' }, { id: 'organism', label: 'Organism' },
+];
+
 function Settings() {
   const s = settings.value;
+  const vol = volumes.value;
   return (
     <div class="bl-page-body">
       <div class="bl-page-head"><Back /><span class="bl-folio">p. 41</span></div>
@@ -85,10 +92,10 @@ function Settings() {
       <div class="bl-settings">
         <div class="bl-set-row"><span class="bl-set-label">Quality</span><Segmented value={s.quality} options={QUALITY} onChange={(q) => updateSettings({ quality: q })} /></div>
         <Pencil class="bl-set-note">Lower quality draws the dish at a smaller size, for slower graphics cards.</Pencil>
-        <Slider label="Master" value={s.master} onInput={(v) => updateSettings({ master: v })} />
-        <Slider label="Music" value={s.music} onInput={(v) => updateSettings({ music: v })} />
-        <Slider label="Effects" value={s.sfx} onInput={(v) => updateSettings({ sfx: v })} />
-        <Pencil class="bl-set-note">Music and the voice memos arrive with the sound pass; the volumes are kept for then.</Pencil>
+        <div class="bl-set-sound">
+          {SOUND.map((b) => <Slider label={b.label} value={vol[b.id]} onInput={(v) => setVolume(b.id, v)} />)}
+        </div>
+        <Pencil class="bl-set-note">Organism is the quiet sound of the mold itself, kept low by default.</Pencil>
         <Toggle label="Reduce motion" on={s.reduceMotion} onChange={(on) => updateSettings({ reduceMotion: on })} />
       </div>
     </div>

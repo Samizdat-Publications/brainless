@@ -88,6 +88,7 @@
 .bl-settings { display: flex; flex-direction: column; gap: 1.05rem; margin-top: 0.8rem; max-width: 27rem; }
 .bl-set-row { display: flex; align-items: center; justify-content: space-between; }
 .bl-set-label { font: 400 0.95rem/1.2 var(--serif); }
+.bl-set-sound { display: flex; flex-direction: column; gap: 0.55rem; }
 .bl-set-note { font-size: 0.86rem; margin-top: -0.5rem; }
 
 /* ---------- credits ---------- */
