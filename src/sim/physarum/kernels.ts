@@ -23,7 +23,8 @@ struct Layout {
   oHumid: u32, oTemp: u32, oColonized: u32, nowStep: u32,
   oDep: u32, oCount: u32, oColonyGrid: u32, oFoodGrid: u32,
   stamp: f32, thickScale: f32, trailScale: f32, trailToDensity: f32,
-  oFlux: u32, oAccA: u32, oAccB: u32, padL: u32,
+  oFlux: u32, oAccA: u32, oAccB: u32, oSolver: u32,
+  solverStamp: f32, oSolverKeep: u32, padN: u32, padO: u32,
 };
 const S_STEP = ${S_STEP}u;
 const S_ALIVE = ${S_ALIVE}u;
@@ -232,6 +233,19 @@ fn agentStep(i: u32, step: u32) -> u32 {
     if (dens > dmax && fid == 0u) { pdie = pdie + 0.5; }
     // Young agar behind the front with little guidance (G under 0.25) thins out: space opens between veins.
     pdie = pdie + P(lane, P_guideKill) * (1.0 - front) * young * max(0.0, 1.0 - 4.0 * G) * f32(fid == 0u);
+    // Consolidation (guideSource 2): agents on tubes the solver found weak die back. The verdict channel
+    // solverKeep holds each solver tube's value flat across its width (no falloff, so the flanks of a
+    // live tube are not thinned), a small floor on visible tissue the solver network does not cover, and
+    // 0 where the last consolidation saw nothing. Only on agar colonized before its readback
+    // (solverStamp), behind the front, off food.
+    if (u32(P(lane, P_guideSource) + 0.5) == 2u && L.solverStamp > 0.0) {
+      let colC = F[L.oColonized + c];
+      let sv = F[L.oSolverKeep + cell(np, 2u)];
+      if (sv > 0.0 && colC > 0.0 && colC < L.solverStamp && fid == 0u) {
+        let lo = max(P(lane, P_solverLo), 1e-4);
+        pdie = pdie + P(lane, P_solverKill) * (1.0 - front) * clamp(1.0 - sv / lo, 0.0, 1.0);
+      }
+    }
     let fed = exp(-colony[cb + 8u] / max(1.0, P(lane, P_exploreHours) * 3600.0));
     if (alivePrev > budget && alivePrev > 0.0) {
       // Starvation deaths favor weakly connected agents: the mean density on a ring of radius
@@ -289,7 +303,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_ind
 // guideSource (param) picks who writes guidance, the vein strength G in 0..1 that agents and the export read:
 //   0: nobody (the channel keeps whatever was painted into it)
 //   1: flow accumulation over the arrival-time tree (guideFromFlow below)
-// M3 adds the Tero solver as a further source here (replace, or blend its conductivity into G).
+//   2: as 1, with the target blended toward the consolidation solver's conductivity (the half-res solver
+//      channel, written by consolidate.ts) by solverWeight, once a consolidation has run (solverStamp > 0)
 export const AUX_WGSL = /* wgsl */ `
 ${LAYOUT_WGSL}
 @group(0) @binding(0) var<uniform> L: Layout;
@@ -368,6 +383,10 @@ fn guideFromFlow(x: i32, y: i32, i: u32, occ: u32) {
       m = max(m, g * fall);
     }
   }
+  // guideSource 2: blend the consolidation solver's conductivity (0..1, written by the Consolidator) into the target.
+  if (u32(prm[P_guideSource] + 0.5) == 2u && L.solverStamp > 0.0) {
+    m = mix(m, F[L.oSolver + i], prm[P_solverWeight]);
+  }
   F[L.oGuide + i] = mix(F[L.oGuide + i], m, prm[P_guideEase]);
 }
 
@@ -382,9 +401,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let s = F[L.oSlime + i];
   F[L.oSlime + i] = min(4.0, (s + prm[lane * PARAM_COUNT + P_slimeRate] * min(1.0, f32(occ))) * (1.0 - prm[lane * PARAM_COUNT + P_slimeDecay]));
   F[L.oRepel + i] = F[L.oRepel + i] * (1.0 - prm[lane * PARAM_COUNT + P_repelDecay]);
-  // guideSource 1: flow accumulation. M3 adds the solver here as another source.
+  // guideSource 1: flow accumulation; 2: flow accumulation blended with the consolidation solver.
   let guideSource = u32(prm[lane * PARAM_COUNT + P_guideSource] + 0.5);
-  if (guideSource == 1u) { guideFromFlow(i32(gid.x), i32(gid.y), i, occ); }
+  if (guideSource == 1u || guideSource == 2u) { guideFromFlow(i32(gid.x), i32(gid.y), i, occ); }
 }
 `;
 
@@ -512,5 +531,28 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (Vw.logScale != 0u) { v = log2(1.0 + max(v, 0.0)) / 8.0; }
   let c = select(turbo(v), vec3f(0.0), v <= 0.0);
   textureStore(outTex, vec2i(gid.xy), vec4f(c, 1.0));
+}
+`;
+
+// Thickness readback: block mean or max of the export's R channel (the visible thickness) over k x k
+// texels into a flat f32 buffer of outW squared, for the consolidation solver and detectors D2 and D3.
+export const THICK_DOWN_WGSL = /* wgsl */ `
+struct TD { k: u32, outW: u32, useMax: u32, pad: u32 };
+@group(0) @binding(0) var<uniform> P: TD;
+@group(0) @binding(1) var tex: texture_2d<f32>;
+@group(0) @binding(2) var<storage, read_write> outBuf: array<f32>;
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= P.outW || gid.y >= P.outW) { return; }
+  var s = 0.0;
+  var m = 0.0;
+  for (var dy = 0u; dy < P.k; dy++) {
+    for (var dx = 0u; dx < P.k; dx++) {
+      let v = textureLoad(tex, vec2i(i32(gid.x * P.k + dx), i32(gid.y * P.k + dy)), 0).r;
+      s = s + v;
+      m = max(m, v);
+    }
+  }
+  outBuf[gid.y * P.outW + gid.x] = select(s / f32(P.k * P.k), m, P.useMax != 0u);
 }
 `;

@@ -8,7 +8,7 @@ import { makeLaneLayout, laneCount, laneDish, type LaneLayout } from '../../core
 import type { TimestampProfiler } from '../../core/gpu/timestamps.ts';
 import { defaultParams, packParams, PARAM_COUNT, type Params } from './params.ts';
 import {
-  AGENT_PASS_WGSL, AUX_WGSL, EMIT_WGSL, TICK_WGSL, CUT_WGSL, EXPORT_WGSL, VIEW_WGSL,
+  AGENT_PASS_WGSL, AUX_WGSL, EMIT_WGSL, TICK_WGSL, CUT_WGSL, EXPORT_WGSL, VIEW_WGSL, THICK_DOWN_WGSL,
   FX, S_ALIVE, S_FOOD, S_WORDS, MAX_FOOD, OCC_OFFSET_WORDS,
 } from './kernels.ts';
 import { labelComponents, ColonyTracker, packColonyTable, ColonyState, type ColonyRecord, type LabelResult, type ColonyUpdateResult } from './colonies/index.ts';
@@ -33,6 +33,10 @@ export const PHYSARUM_FIELDS: readonly FieldSpec[] = [
   { name: 'flux', div: 2 },
   { name: 'accA', div: 2, kind: 'u32' },
   { name: 'accB', div: 2, kind: 'u32' },
+  // Consolidation (guideSource 2): the Tero solver's conductivity rasterized by consolidate.ts (0..1), with a
+  // smooth falloff (guidance), and the same values stamped flat across each tube (the solverKill verdict).
+  { name: 'solver', div: 2 },
+  { name: 'solverKeep', div: 2 },
 ];
 
 export interface FoodObject {
@@ -59,7 +63,10 @@ export interface PhysarumOptions {
 
 export interface Inoculum { x: number; y: number; radius: number; agents: number; lane?: number }
 
-const LAYOUT_BYTES = 128;
+const LAYOUT_BYTES = 144;
+
+/** A thickness readback: the export's R channel (visible thickness, 0..1), block-reduced to w squared. */
+export interface ThicknessGrid { grid: Float32Array; w: number; step: number }
 
 export class PhysarumSim {
   readonly size: number;
@@ -117,6 +124,11 @@ export class PhysarumSim {
   private updating = false;
   private nextFoodId = 1;
   private viewTex: GPUTexture | null = null;
+  /** Step index of the readback the uploaded solver field came from (0 = none yet; gates guideSource 2). */
+  private solverStamp = 0;
+  /** Thickness reductions by block size and pooling (each keeps its buffer, so readbacks of different sizes coexist). */
+  private readonly thickDowns = new Map<string, { k: number; useMax: boolean; w: number; buf: GPUBuffer; staging: GPUBuffer; ubuf: GPUBuffer; bg: GPUBindGroup }>();
+  private thickPipe: GPUComputePipeline | null = null;
   private readonly viewUniforms: GPUBuffer[] = [];
 
   constructor(device: GPUDevice, opts: PhysarumOptions) {
@@ -205,7 +217,8 @@ export class PhysarumSim {
     u[12] = o('light'); u[13] = o('slime'); u[14] = o('guidance'); u[15] = o('barrier');
     u[16] = o('humidity'); u[17] = o('temperature'); u[18] = o('colonized');
     u[20] = o('dep'); u[21] = o('count'); u[22] = o('colonyGrid'); u[23] = o('foodGrid');
-    u[28] = o('flux'); u[29] = o('accA'); u[30] = o('accB');
+    u[28] = o('flux'); u[29] = o('accA'); u[30] = o('accB'); u[31] = o('solver');
+    f[32] = this.solverStamp; u[33] = o('solverKeep');
     const p0 = this.params[0]!;
     f[24] = stamp; f[25] = 1.5 / Math.max(1, p0.cellCap); f[26] = 0.05; f[27] = p0.trailDecay / Math.max(1e-6, p0.deposit * 0.6);
     this.device.queue.writeBuffer(this.layoutBuf, 0, b);
@@ -424,6 +437,97 @@ export class PhysarumSim {
     return this.viewTex;
   }
 
+  // ---------- thickness readback and consolidation hook ----------
+
+  /**
+   * Encodes the thickness export and a k x k block reduction of its R channel (the thickness the player
+   * sees) into a buffer of (N / k) squared floats. Returns that buffer (reused across calls with the same k).
+   */
+  encodeThicknessDown(enc: GPUCommandEncoder, k: number, useMax = false): { buffer: GPUBuffer; w: number; bytes: number } {
+    const kk = Math.max(1, Math.round(k));
+    const w = Math.floor(this.size / kk);
+    const key = `${kk}/${useMax ? 'max' : 'mean'}`;
+    let td = this.thickDowns.get(key);
+    if (!td) {
+      this.thickPipe ??= this.device.createComputePipeline({
+        label: 'phys-thick-down', layout: 'auto',
+        compute: { module: this.device.createShaderModule({ label: 'phys-thick-down', code: THICK_DOWN_WGSL }), entryPoint: 'main' },
+      });
+      const bytes = w * w * 4;
+      const buf = this.device.createBuffer({ label: 'phys.thickDown', size: bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+      const staging = this.device.createBuffer({ label: 'phys.thickDown.staging', size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      const ubuf = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      this.device.queue.writeBuffer(ubuf, 0, new Uint32Array([kk, w, useMax ? 1 : 0, 0]));
+      const bg = this.device.createBindGroup({
+        layout: this.thickPipe.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: ubuf } }, { binding: 1, resource: this.thickness.createView() }, { binding: 2, resource: { buffer: buf } }],
+      });
+      td = { k: kk, useMax, w, buf, staging, ubuf, bg };
+      this.thickDowns.set(key, td);
+    }
+    this.encodeExport(enc);
+    const p = enc.beginComputePass({ label: 'phys-thick-down' });
+    p.setPipeline(this.thickPipe!); p.setBindGroup(0, td.bg);
+    p.dispatchWorkgroups(Math.ceil(w / 16), Math.ceil(w / 16));
+    p.end();
+    return { buffer: td.buf, w, bytes: w * w * 4 };
+  }
+
+  /** Reads the visible thickness back to the CPU (k x k block mean of the export's R channel). Await with the GPU free. */
+  async readThickness(k: number, useMax = false): Promise<ThicknessGrid> {
+    const enc = this.device.createCommandEncoder({ label: 'phys-thick-read' });
+    const d = this.encodeThicknessDown(enc, k, useMax);
+    const td = this.thickDowns.get(`${Math.max(1, Math.round(k))}/${useMax ? 'max' : 'mean'}`)!;
+    enc.copyBufferToBuffer(d.buffer, 0, td.staging, 0, d.bytes);
+    const step = this.stepIndex;
+    this.device.queue.submit([enc.finish()]);
+    await td.staging.mapAsync(GPUMapMode.READ);
+    const grid = new Float32Array(td.staging.getMappedRange().slice(0));
+    td.staging.unmap();
+    return { grid, w: d.w, step };
+  }
+
+  /**
+   * Uploads the consolidation solver's conductivity (half-res grid, N/2 squared, 0..1) into the solver
+   * channel (guidance) and `keep` (flat per tube, the solverKill verdict; defaults to the same grid) into
+   * solverKeep. `stamp` is the step of the thickness readback they were computed from: only agar
+   * colonized before it is thinned by solverKill. Takes effect with guideSource 2.
+   */
+  uploadSolverField(grid: Float32Array, stamp: number, keep: Float32Array = grid): void {
+    const f = this.fields.get('solver');
+    if (grid.length !== f.w * f.h || keep.length !== f.w * f.h) throw new Error(`uploadSolverField: expected ${f.w * f.h} values, got ${grid.length} and ${keep.length}`);
+    this.fields.upload('solver', grid);
+    this.fields.upload('solverKeep', keep);
+    this.solverStamp = Math.max(1, stamp);
+    this.writeLayout();
+  }
+
+  private readonly chanDowns = new Map<string, { d: ReturnType<FieldOps['downsampler']>; staging: GPUBuffer }>();
+
+  /** Reads a channel back max-pooled to w squared (w must divide the channel's width). Await with the GPU free. */
+  async readChannelMax(name: string, w: number): Promise<Float32Array> {
+    const f = this.fields.get(name);
+    const k = Math.max(1, Math.round(f.w / w));
+    const key = `${name}/${k}`;
+    let c = this.chanDowns.get(key);
+    if (!c) {
+      const d = this.ops.downsampler(name, k, 'max');
+      c = { d, staging: this.device.createBuffer({ size: d.bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) };
+      this.chanDowns.set(key, c);
+    }
+    const enc = this.device.createCommandEncoder();
+    c.d.encode(enc);
+    enc.copyBufferToBuffer(c.d.buffer, 0, c.staging, 0, c.d.bytes);
+    this.device.queue.submit([enc.finish()]);
+    await c.staging.mapAsync(GPUMapMode.READ);
+    const out = new Float32Array(c.staging.getMappedRange().slice(0));
+    c.staging.unmap();
+    return out;
+  }
+
+  /** Step of the readback behind the current solver field (0 when none has been uploaded). */
+  get solverFieldStep(): number { return this.solverStamp; }
+
   // ---------- CPU side ----------
 
   /**
@@ -484,7 +588,8 @@ export class PhysarumSim {
         else if (c.massBudget <= 0) c.massBudget = massBySlot[c.slot] ?? 0; // genuinely new: its own mass, not 0
         if (c.oscPeriod <= 0) c.oscPeriod = p.oscPeriod;
       }
-      this.pendingInitialBudget = 0;
+      // Keep the inoculum budget until a labeling finds colonies (an update before the first step sees an empty density field).
+      if (res.colonies.length > 0) this.pendingInitialBudget = 0;
       const slots = new Uint32Array(res.slotGrid.length);
       for (let i = 0; i < slots.length; i++) slots[i] = res.slotGrid[i] ?? 0;
       this.fields.upload('colonyGrid', slots);
@@ -530,7 +635,8 @@ export class PhysarumSim {
       const hum = this.humidityUnder(c);
       this.stepStateMachine(c, hum, dtH);
     }
-    this.uploadTable(colonies);
+    // No colonies yet but an inoculum waiting: keep the provisional row 0 budget written by seedInoculum.
+    if (colonies.length > 0 || this.pendingInitialBudget <= 0) this.uploadTable(colonies);
   }
 
   private stepStateMachine(c: ColonyRecord, hum: number, dtH: number): void {
@@ -611,6 +717,8 @@ export class PhysarumSim {
   }
 
   destroy(): void {
+    for (const td of this.thickDowns.values()) { td.buf.destroy(); td.staging.destroy(); td.ubuf.destroy(); }
+    for (const c of this.chanDowns.values()) { c.d.buffer.destroy(); c.staging.destroy(); }
     this.fields.destroy(); this.ops.destroy(); this.agents.destroy(); this.thickness.destroy(); this.viewTex?.destroy(); for (const b of this.viewUniforms) b.destroy();
     for (const b of [this.layoutBuf, this.prmBuf, this.simState, this.tableBuf, this.foodBuf, this.cutBuf, this.cutRBuf, this.staging, this.labelDown.buffer, this.labelStaging]) b.destroy();
   }

@@ -74,7 +74,7 @@ export const PARAM_DEFS = [
   { key: 'lightDeath', value: 0.05, min: 0, max: 1, step: 0.005, group: 'growth', gpu: true, note: 'death chance per check per unit light' },
   // vein guidance (docs/M1_DESIGN.md Changes, vein guide): the guidance channel holds vein strength G (0..1).
   // guideSource picks who writes it; M3 adds the Tero solver as another source (or blends it in).
-  { key: 'guideSource', value: 1, min: 0, max: 1, step: 1, group: 'guide', gpu: true, note: 'who writes the guidance channel: 0 = nobody (painted or left empty), 1 = flow accumulation over the arrival-time tree (M3 adds the solver)' },
+  { key: 'guideSource', value: 1, min: 0, max: 2, step: 1, group: 'guide', gpu: true, note: 'who writes the guidance channel: 0 = nobody (painted or left empty), 1 = flow accumulation over the arrival-time tree, 2 = flow accumulation blended with the consolidation solver (solverWeight)' },
   { key: 'guideRef', value: 4, min: 0.1, max: 10000, group: 'guide', gpu: true, note: 'flow (upstream occupied half-res cells) that maps to G = 1 / guideSpan; G = log2(1 + flow / guideRef) / guideSpan' },
   { key: 'guideSpan', value: 8, min: 0.5, max: 30, step: 0.5, group: 'guide', gpu: true, note: 'octaves of flow between a twig and a full trunk (G = 1)' },
   { key: 'guideEase', value: 0.1, min: 0, max: 1, step: 0.01, group: 'guide', gpu: true, note: 'per-step blend of G toward its new value (smooths the vein field in time)' },
@@ -92,6 +92,11 @@ export const PARAM_DEFS = [
   { key: 'veinFloor', value: 1.2, min: 0, max: 4, step: 0.05, group: 'guide', gpu: true, note: 'export: thickness floor on trunks (tube width grows with flow), times smoothstep(veinFloorLo, 1, G)' },
   { key: 'veinFloorLo', value: 0.6, min: 0, max: 0.99, step: 0.01, group: 'guide', gpu: true, note: 'export: vein strength where the trunk thickness floor starts' },
   { key: 'veinFloorGate', value: 0.05, min: 0.001, max: 1, step: 0.005, group: 'guide', gpu: true, note: 'export: the trunk floor needs this much occupancy (density or trail) at the cell, so retracted veins do not linger' },
+  // consolidation (TECH 2.4, M3): the Tero solver's conductivity, rasterized into the half-res solver channel by
+  // the Consolidator, blends into G (guideSource 2) and thins agents on weak tubes.
+  { key: 'solverWeight', value: 0.7, min: 0, max: 1, step: 0.05, group: 'guide', gpu: true, note: 'guideSource 2: G target = mix(flow G, solver conductivity, solverWeight)' },
+  { key: 'solverKill', value: 0.04, min: 0, max: 1, step: 0.005, group: 'guide', gpu: true, note: 'extra death chance per check behind the front, off food, on agar the last consolidation saw where solver conductivity is below solverLo (scaled by how far below)' },
+  { key: 'solverLo', value: 0.15, min: 0.001, max: 1, step: 0.01, group: 'guide', gpu: true, note: 'solver conductivity (0..1 of the strongest tube) under which solverKill applies' },
   // mass budget
   { key: 'eatRate', value: 5e-05, min: 0, max: 0.05, step: 0.0005, group: 'mass', gpu: false, note: 'nutrient units taken per agent step on food' },
   { key: 'massPerNutrient', value: 200, min: 10, max: 20000, group: 'mass', gpu: false, note: 'agents of budget per nutrient unit' },

@@ -1,0 +1,73 @@
+{
+  "name": "d3-tokyo",
+  "kind": "physarum",
+  "description": "D3 Tokyo replicated (Tero et al. 2010): a 170 mm arena with 36 oats at the digitised town positions (Tokyo bigger and weighted 7 in the solver), the sea and lakes painted strongly into light, a small plasmodium on Tokyo. It spreads over the land (about 2000 steps, 8.7 sim hr at 15.6 s per step, DECISIONS D-020), then the consolidation solver (sigmoid, gamma 1.15, I0 0.20, warm started) steers it into a network, read at 26 sim hr. Passes when the visible network connects all 36 towns, its TL_MST, MD_MST and FT fall in the SCIENCE_NOTES bands, and at most 1% of its length lies over water.",
+  "ticks": 6000,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "readbackEveryTicks": 1000,
+  "timeoutMs": 900000,
+  "params": {
+    "fieldSize": 1024,
+    "capacity": 1000000,
+    "secondsPerStep": 15.6,
+    "strain": "default",
+    "humidity": 0.8,
+    "layout": {
+      "id": "tokyo",
+      "oatRadius": 0.009,
+      "hubRadius": 0.02,
+      "P": 60,
+      "C": 30,
+      "light": 1
+    },
+    "inoculum": {
+      "x": 0.4657,
+      "y": 0.5391,
+      "radius": 0.02,
+      "agents": 3000
+    },
+    "overrides": {
+      "guideSource": 2,
+      "lightDeath": 0.3,
+      "wLight": 15,
+      "solverLo": 0.06,
+      "metabolicPerHour": 0.064,
+      "exploreHours": 3.9,
+      "starveHours": 46.8
+    },
+    "readback": "thickness",
+    "consolidate": {
+      "mode": "tokyo",
+      "gamma": 1.15,
+      "i0": 0.2,
+      "everySteps": 40,
+      "iterations": 3000,
+      "warmIterations": 10,
+      "startFoodFraction": 1,
+      "initialFloor": 1,
+      "thicknessWeight": 0,
+      "exponent": 0.3,
+      "extract": {
+        "threshold": 0.03,
+        "thresholdLow": 0.015
+      },
+      "warmNew": 0,
+      "startStep": 2200,
+      "foodSnapRadius": 0.015,
+      "startDeadline": 3000,
+      "liveFloor": 0.4
+    }
+  },
+  "detectors": [
+    {
+      "id": "physarum.d3",
+      "mode": "final"
+    }
+  ]
+}
