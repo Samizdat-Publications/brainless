@@ -101,7 +101,9 @@ export function makeDish(opts: { lid: boolean; density?: 0 | 1 | 2 }): { group: 
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(DISH_WALL_R, DISH_WALL_R, DISH_H, 192, 1, true), glass);
   wall.position.y = DISH_H / 2;
   group.add(wall);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(DISH_WALL_R, 0.0022, 12, 192), glass);
+  // The rim is a thin highlight catcher; transmission there made fireflies (critic, M2).
+  const rimMat = new THREE.MeshPhysicalNodeMaterial({ color: 0xdfe8ea, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.55, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(DISH_WALL_R, 0.0022, 12, 192), rimMat);
   rim.rotation.x = Math.PI / 2;
   rim.position.y = DISH_H;
   group.add(rim);
@@ -156,13 +158,13 @@ export function makeDish(opts: { lid: boolean; density?: 0 | 1 | 2 }): { group: 
 /** The small LED light box the dish sits on: white acrylic top (glows in light-box mode), dark body. */
 export function makeLightBox(U: { lightBox: UF }): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 1.2), new THREE.MeshPhysicalNodeMaterial({ color: 0x23282c, roughness: 0.55, metalness: 0.2 }));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.06, 2.1), new THREE.MeshPhysicalNodeMaterial({ color: 0x23282c, roughness: 0.55, metalness: 0.2 }));
   body.position.y = -0.033;
   g.add(body);
   const topMat = new THREE.MeshPhysicalNodeMaterial({ color: 0x2c3134, roughness: 0.45 });
   const r = length(vec2(positionWorld.x, positionWorld.z));
   topMat.emissiveNode = vec3(0.93, 0.96, 1.0).mul(U.lightBox.mul(0.9)).mul(smoothstep(0.75, 0.2, r).mul(0.4).add(0.6));
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.004, 1.08), topMat);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.004, 1.98), topMat);
   top.position.y = -0.002;
   g.add(top);
   return g;

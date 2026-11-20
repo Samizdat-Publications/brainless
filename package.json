@@ -20,7 +20,9 @@
     "qa:gpu": "node tools/qa/gpu-info.mjs",
     "gen": "tsx tools/gen/cli.ts",
     "critic": "tsx tools/critic/cli.ts",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "qa:shots": "node tools/qa/shots.mjs",
+    "qa:perf": "node tools/qa/shots.mjs --perf-only"
   },
   "simple-git-hooks": {
     "pre-commit": "node tools/hooks/pre-commit.mjs",

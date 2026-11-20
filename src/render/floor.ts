@@ -17,7 +17,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, textureBicubicLevel, uniform, positionWorld, vec2, vec3, vec4, float, exp, mix, smoothstep, clamp,
-  max, min, dot, dFdx, dFdy, sin, length, log2, fwidth, normalize, transformNormalToView, mx_noise_float, mx_worley_noise_vec2, sqrt,
+  max, min, dot, dFdx, dFdy, sin, length, log2, fwidth, normalize, transformNormalToView, mx_noise_float, mx_worley_noise_vec2, sqrt, pow, cameraPosition,
 } from 'three/tsl';
 
 export type UF = THREE.UniformNode<'float', number>;
@@ -37,7 +37,11 @@ export interface FloorUniforms {
   oscPhase: UF;
   oscCenter: UV2;
   oscAmp: UF;
+  /** Render-side front film and lace (0 = off: since M2 the sim's fan front makes its own lace). */
   sheet: UF;
+  /** Analytic lamp glint on wet gel (Blinn-Phong on top of the PBR lobe). */
+  glint: UF;
+  lampPos: THREE.UniformNode<'vec3', THREE.Vector3>;
   backlight: UF;
   time: UF;
   /** 1 = plain bilinear at level 0 (the flicker metric's ceiling); 0 = the real filtering. */
@@ -58,7 +62,9 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     oscPhase: uniform(0),
     oscCenter: uniform(new THREE.Vector2(0.5, 0.5)),
     oscAmp: uniform(0.05),
-    sheet: uniform(1.0),
+    sheet: uniform(0.0),
+    glint: uniform(1.0),
+    lampPos: uniform(new THREE.Vector3(-0.9, 1.35, -0.55)),
     backlight: uniform(0.95),
     time: uniform(0),
     aaOff: uniform(0),
@@ -71,9 +77,9 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
 
   // Albedos are pre-saturated so that after AgX the displayed gel matches the bible (#F6E27A thin, #E8A317 thick).
   const thin = vec3(...lin(0xf6dc4a).toArray());
-  const thick = vec3(...lin(0xecad1c).toArray());
+  const thick = vec3(...lin(0xf0b424).toArray());
   // Clear agar on a dark light box reads dark teal-gray (the surface below shows through), so the gel pops (style frame SF2).
-  const agarCol = vec3(...lin(0x4f6168).toArray());
+  const agarCol = vec3(...lin(0x6d858d).toArray());
   const agarLit = vec3(...lin(0xe9f1f2).toArray());
   const slimeTint = vec3(...lin(0xd9cfa0).toArray());
 
@@ -125,7 +131,10 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     const d = length(p.sub(U.oscCenter));
     const pulse = float(1).add(sin(U.oscPhase.sub(d.mul(60.0))).mul(U.oscAmp));
     const film = f.film.mul(0.1).add(f.rim.mul(0.05));
-    return max(s.g.mul(pulse), film).mul(U.height);
+    // Thick gel is never a flat plateau: a gentle low-frequency swell gives the lamp something to
+    // glint on (static in dish space, so it never boils).
+    const swell = mx_noise_float(vec3(p.mul(26.0), 7.0)).mul(0.5).add(0.5).mul(smoothstep(0.45, 0.95, s.g)).mul(0.22);
+    return max(s.g.mul(pulse).add(swell), film).mul(U.height);
   };
 
   const shade = () => {
@@ -155,7 +164,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     const T = exp(sigma.mul(od).negate());
     const gelAmt = clamp(max(cov, f.film), 0.0, 1.0);
     // Physarum is strongly pigmented: even a thin film reads clearly yellow.
-    const opacity = float(1).sub(exp(od.mul(-4.0)));
+    const opacity = float(1).sub(exp(od.mul(-8.0)));
     const body = mix(thin, thick, smoothstep(0.15, 0.85, s.g));
 
     // Albedo: agar seen through the gel (tinted by T), blended toward the gel body by opacity.
@@ -176,12 +185,23 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
 
     // Light box: backlight through agar, then through the gel. Thick tubes go deep orange.
     // Backlit path length is longer (light crosses the whole gel), so absorption is stronger.
-    const Tb = exp(sigma.mul(od).mul(2.6).negate());
+    const Tb = exp(sigma.mul(od).mul(9.0).negate());
     const back = agarLit.mul(Tb.mul(gelAmt).add(float(1).sub(gelAmt))).mul(U.backlight).mul(U.lightBox);
     // A soft inner glow in thick gel even under the lamp (subsurface stand-in).
     const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox));
 
-    return { albedo, nW, rough, ccRough, gelAmt, slime, emissive: back.add(glow) };
+    // Wet glint: the lamp reflected in the gel's skin. Exponent drops where the normal varies
+    // within the pixel footprint so thin ridges do not sparkle.
+    const Lw = normalize(U.lampPos.sub(positionWorld));
+    const Vw = normalize(cameraPosition.sub(positionWorld));
+    const Hw = normalize(Lw.add(Vw));
+    const expo = mix(float(70), float(20), clamp(fp.sub(1.0), 0.0, 1.0));
+    const lampLin = vec3(...lin(0xffd8a0).toArray());
+    const nh = max(dot(nW, Hw), float(0));
+    const glintTerm = lampLin.mul(pow(nh, expo)).mul(gelAmt).mul(U.glint).mul(1.6).mul(float(1).sub(U.lightBox.mul(0.6)));
+    // Wet agar: a broad, faint sheen of the lamp so the bare surface reads as glossy, not void.
+    const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox));
+    return { albedo, nW, rough, ccRough, gelAmt, slime, emissive: back.add(glow).add(glintTerm).add(sheen) };
   };
 
   const r = shade();

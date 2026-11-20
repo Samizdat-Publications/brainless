@@ -230,7 +230,8 @@ export class FoodLayer {
     if (this.contactMat) return this.contactMat;
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     m.colorNode = vec3(0.01, 0.012, 0.014);
-    m.opacityNode = texture(this.albedo, uv()).level(float(4)).a.mul(0.65);
+    // Contact shadows exist under the lamp, not on a backlit light box (no dark halos there).
+    m.opacityNode = texture(this.albedo, uv()).level(float(4)).a.mul(0.65).mul(float(1).sub(this.backlight.mul(0.6)));
     m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
     this.contactMat = m;
     return m;
@@ -243,7 +244,7 @@ export class FoodLayer {
       m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
       m.colorNode = vec3(0.01, 0.012, 0.014);
       const d = uv().sub(0.5).length().mul(2);
-      m.opacityNode = smoothstep(float(1), float(0.15), d).mul(strength);
+      m.opacityNode = smoothstep(float(1), float(0.15), d).mul(strength).mul(float(1).sub(this.backlight.mul(0.95)));
       m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
       this.blobMats.set(strength, m);
     }

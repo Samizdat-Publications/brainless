@@ -43,7 +43,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // Coverage: a soft threshold on thickness; below covLo it is agar, above covHi solid gel.
   let cov = smoothstep(u.covLo, u.covHi, s.r);
   // Optical height: thicker tubes stand taller and absorb more (gamma under 1 lifts thin veins).
-  let h = pow(clamp(s.r, 0.0, 1.0), u.heightGamma);
+  // Height also follows the trail (traffic): busy routes stand taller and read as main veins,
+  // the fine mesh stays thin, so the network shows a hierarchy rather than a uniform lattice.
+  let h = pow(clamp(s.r * (0.55 + 0.6 * s.g * s.g), 0.0, 1.0), u.heightGamma);
   let front = clamp(s.b * u.frontGain, 0.0, 1.0);
   textureStore(dst, p, vec4f(cov, h, front, clamp(s.a, 0.0, 1.0)));
 }

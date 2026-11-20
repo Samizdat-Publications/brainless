@@ -84,7 +84,7 @@ export class World {
     this.key.shadow.radius = 4;
     s.add(this.key, this.key.target);
     // Fill: cool night ambient from the room.
-    this.fill = new THREE.HemisphereLight(0x5a6c80, 0x161210, 0.35);
+    this.fill = new THREE.HemisphereLight(0x5a6c80, 0x161210, 0.6);
     s.add(this.fill);
     // Rim: cold window light from behind right.
     this.rim = new THREE.DirectionalLight(0x9fb6d8, 0.5);
@@ -92,6 +92,7 @@ export class World {
     s.add(this.rim);
 
     this.floor = makeFloor(this.opts.gelTex, this.opts.fieldSize);
+    this.floor.uniforms.lampPos.value.copy(this.key.position);
     s.add(this.floor.mesh);
     this.dish = makeDish({ lid: true, density: 1 });
     s.add(this.dish.group);
@@ -136,7 +137,7 @@ export class World {
   macroPose(): CameraPose {
     // Top-down through a macro lens with a slight tilt, so the far rim falls out of focus.
     const z = Math.max(1, this.zoom);
-    const h = 1.34 / z;
+    const h = 1.18 / z;
     const tgt = new THREE.Vector3(this.pan.x, AGAR_TOP, this.pan.y);
     const pos = new THREE.Vector3(tgt.x, AGAR_TOP + h * Math.cos(this.tilt), tgt.z + h * Math.sin(this.tilt));
     return { pos, target: tgt, fov: 38, focus: h, focalLength: 0.08 / z + 0.015, bokeh: 1.2 };
@@ -208,10 +209,10 @@ export class World {
     this.dish.uniforms.lightBox.value = lb;
     this.food.setBacklight(lb);
     // Lamp dims and bloom rises in light-box mode.
-    this.key.intensity = 9 * (1 - 0.8 * lb);
-    this.fill.intensity = 0.35 * (1 - 0.5 * lb);
+    this.key.intensity = 9 * (1 - 0.35 * lb);
+    this.fill.intensity = 0.6 * (1 - 0.5 * lb);
     this.post.uniforms.bloomStrength.value = this.flicker ? 0 : 0.1 + 0.25 * lb;
-    this.renderer.toneMappingExposure = 1.25 - 0.45 * lb;
+    this.renderer.toneMappingExposure = 1.25 - 0.35 * lb;
     // Lid droplets: defocused in Macro (they sit above the focal plane), crisp in Bench.
     this.dish.uniforms.lidDefocus.value = this.view === 'macro' ? 2.2 : 0;
     this.bench.update(dt);

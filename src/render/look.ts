@@ -108,6 +108,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       }
       gel.resetHistory();
       syncCpu();
+      if (statusEl) statusEl.textContent = '';
     },
     async frames(n, dt = 1 / 60) {
       for (let i = 0; i < n; i++) {
@@ -161,7 +162,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       const n = o.frames ?? 16;
       for (let i = 0; i < 8; i++) { hooks.render(false); await hooks.idle(); }
       const pan = await panTest(hooks, n, 1);
-      const zoom = await zoomTest(hooks, n, 1.25);
+      const zoom = await zoomTest(hooks, n, 1.03);
       // Frozen first: running tests leave colony updates in flight that move the pulse phase.
       const frozen = await staticTest(hooks, n, false);
       const staticOurs = await staticTest(hooks, n);

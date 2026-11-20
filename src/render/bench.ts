@@ -108,9 +108,13 @@ export function makeBench(): Bench {
     const place: Record<string, [number, number, number, number]> = {
       bench_mug: [-1.75, -0.06, -1.05, 0.62],
       bench_petri_stack: [-1.45, -0.06, -0.35, 0.7],
-      bench_beakers: [0.35, -0.06, -1.55, 0.62],
+      bench_beakers: [-0.55, -0.06, -1.75, 0.55],
       bench_tipbox: [-2.4, -0.06, -0.6, 0.8],
     };
+    // The petri stack is glass, not gray plastic; the mug is glazed stoneware.
+    const glaze = new THREE.MeshPhysicalNodeMaterial({ color: 0x8a5a3c, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.12 });
+    gltf.scene.getObjectByName('bench_mug')?.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = glaze; });
+    gltf.scene.getObjectByName('bench_petri_stack')?.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = glassMat; });
     for (const [n, [x, y, z, k]] of Object.entries(place)) {
       const o = gltf.scene.getObjectByName(n);
       if (o) { o.position.set(x, y, z); o.scale.multiplyScalar(k); }

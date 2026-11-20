@@ -72,7 +72,8 @@ export function makePost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, cam
   };
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
-  const scenePass = pass(scene, camera);
+  // 4x MSAA: oat cards and glass edges are geometry; without it they stair-step under pans.
+  const scenePass = pass(scene, camera, { samples: 4 });
   let color: THREE.Node<'vec4'>;
   if (useTraa) {
     // TRAA (PLAN 2.4: "only if the metric says it helps"). Measured in M2: it cut pan shimmer

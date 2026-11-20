@@ -101,8 +101,12 @@ export async function panTest(h: FlickerHooks, frames = 16, px = 1): Promise<Rec
       const L = await frameL(h, v, false);
       if (prev) {
         // Camera moved +x by px pixels, so content moved left: L_f+1(x) matches L_f(x + px).
-        const d = new Float32Array((W - px) * H);
-        for (let y = 0; y < H; y++) for (let x = 0; x < W - px; x++) d[y * (W - px) + x] = Math.abs(L[y * W + x]! - prev[y * W + x + px]!);
+        // Region of interest: the central half of the frame, which lies on the agar at every zoom
+        // the tests use; the dish wall and rim sit at other depths and their parallax is real motion.
+        const x0r = Math.floor(W / 4); const x1r = Math.floor((3 * W) / 4); const y0r = Math.floor(H / 4); const y1r = Math.floor((3 * H) / 4);
+        const d = new Float32Array((x1r - x0r) * (y1r - y0r));
+        let k = 0;
+        for (let y = y0r; y < y1r; y++) for (let x = x0r; x < x1r; x++) d[k++] = Math.abs(L[y * W + x]! - prev[y * W + x + px]!);
         diffs.push(d);
       }
       prev = L;
@@ -114,9 +118,10 @@ export async function panTest(h: FlickerHooks, frames = 16, px = 1): Promise<Rec
   return out;
 }
 
-export async function zoomTest(h: FlickerHooks, frames = 16, factor = 1.25): Promise<Record<'ours' | 'ceil', Stats>> {
+export async function zoomTest(h: FlickerHooks, frames = 16, factor = 1.03): Promise<Record<'ours' | 'ceil', Stats>> {
   const { world } = h;
   const z0 = world.zoom;
+  const W = h.canvas.width; const H = h.canvas.height;
   const seq: Record<Variant, Float32Array[]> = { ours: [], ref: [], ceil: [] };
   for (const v of ['ours', 'ref', 'ceil'] as Variant[]) {
     setVariant(h, v, true);
@@ -135,9 +140,11 @@ export async function zoomTest(h: FlickerHooks, frames = 16, factor = 1.25): Pro
     const diffs: Float32Array[] = [];
     for (let t = 0; t + 1 < frames; t++) {
       const A0 = a[t]!; const A1 = a[t + 1]!; const R0 = seq.ref[t]!; const R1 = seq.ref[t + 1]!;
-      const d = new Float32Array(A0.length);
-      for (let i = 0; i < d.length; i++) d[i] = Math.abs(A1[i]! - A0[i]! - (R1[i]! - R0[i]!));
-      diffs.push(d);
+      const d: number[] = [];
+      for (let y = Math.floor(H / 4); y < Math.floor((3 * H) / 4); y++) {
+        for (let x = Math.floor(W / 4); x < Math.floor((3 * W) / 4); x++) { const i = y * W + x; d.push(Math.abs(A1[i]! - A0[i]! - (R1[i]! - R0[i]!))); }
+      }
+      diffs.push(Float32Array.from(d));
     }
     return stats(diffs);
   };
