@@ -289,6 +289,40 @@ Numbers on the card (shuttle streaming about 2 minutes, peak flow about 1 mm/s, 
 - Intake is the dish's (the lane's) total, not each labeled piece's: labeling splits one connected plasmodium at thin tubes, and per-piece intake made a lobe on the carbohydrate food and the body on the protein food each reject their own food.
 - Scenario: two of the paper's pairs, 6:1 vs 1:2 and 9:1 vs 1:3, a quarter dish either side of the inoculum, with balancing on (judged) and off (control). Eating both alike would give about 1.4:1.
 - Result (M5): the balanced lanes end between 1.88 and 2.10 when the colony keeps a tube to both foods (controls range 0.8 to 2.6, so the passive outcome is far from 2:1). A lane that loses its tube to the food it needs stops eating and freezes off target (2.3 to 2.5 on 2 of 10 lanes), so D5 passed 3 of 5 seeds in the last run, short of the 4 of 5 rule.
+- Nutrient hunger (M5, third D5 pass; a game mechanism, not from the paper): a lane whose intake is off target and that eats none of the foods on the far side of the target grows hungry for them (`nbHunger`, `hungerHours`, `hungerFade`, `hungerDev`); those foods read b + 2 x hunger, so their smell and pull grow until the mold re-grows a tube. With it D5 passed 4 of 5 seeds (seed 2 lane 0 still drifted to 2.49 while eating the protein food late in the run).
+
+## Level 7, Learning to Ignore: Boisseau, Vogel and Dussutour 2016; Vogel and Dussutour 2016
+
+**Citations:** Boisseau RP, Vogel D, Dussutour A. "Habituation in non-neural organisms: evidence from slime moulds." *Proc R Soc B* 283(1829):20160446, 2016. doi:10.1098/rspb.2016.0446 (open access, PMC4855389). Vogel D, Dussutour A. "Direct transfer of learned behaviour via cell fusion in non-neural organisms." *Proc R Soc B* 283(1845):20162382, 2016. doi:10.1098/rspb.2016.2382.
+
+**Sources read:** the two abstracts and press summaries through a web search in M5 (PubMed, the ULB repository record, CNRS and phys.org releases). The PDFs are not yet in `docs/papers/`; the bridge size and schedule on the level 7 card came from the earlier M5 content pass and are not re-checked here.
+
+### Findings (from the abstracts)
+- Habituation: molds had to cross an agar bridge laced with quinine (4 mM) or caffeine (1 mM) to reach food, once a day for 5 days. They learnt to ignore the bitter substance when it was repeated and responded again after it was withheld for a while (response decline and spontaneous recovery). Molds habituated to quinine still avoided caffeine and the reverse (stimulus specificity), which rules out sensory adaptation or motor fatigue.
+- Transfer by fusion: molds habituated to salt passed the habituation to naive molds by fusing with them; a mixed fusion of a few habituated with many naive molds still responded like a habituated one, and the fusion had to last a minimum time. The press release puts that time at about 3 hours, when a vein had formed at the fusion point (approximate; the vein as the channel is the authors' interpretation).
+- Not in the abstracts and not used as numbers: the actual crossing times per day.
+
+### What the game builds (M5, `qa/scenarios/d6-habituation.json`, all approximate)
+- Colony state h (1 naive, down to `habMin` 0.1). Exposure is the share of the colony's agent-steps on repellent agar over `habContactRef` (0.0002, so any contact counts); h falls toward `habMin` at `habRate` 0.4 per sim hour of exposure and recovers toward 1 at `habRecover` 0.005 per hour without (rest between days is applied as `restHours` 20).
+- The bridge acts by time dilation (`repelSlow` 2): on repellent agar the mold's clock runs 1 + 2 x repel x h times slower (movement, front pressure, division, dying and the front-ness clock), so the delay grades with h. Sensing aversion (`wRepel`) is off in the scenario: with it the crossing was all or nothing. A bitter bridge is a persistent painter (`addBitterBridge`; quinine paints 1, caffeine 0.8, a game choice).
+- Fusion: the merged colony's h = mix(mass-weighted h, lowest parent h, `fuseBias` 0.9) (TECH 2.3: biased toward the habituated parent). The tracker applies it at every merge; D11 checks the same rule. No minimum fusion time is modeled.
+- Days: each lane is reset every 6000 steps (`resetLane`: the mold goes back to the start with its h carried). Crossing delay = first contact with the bridge to first bite of the oat beyond it.
+- Result (M5): every lane habituates (h at day end 0.36, 0.20, 0.15) and the delay usually falls each day (for example 52, 31, 25 sim minutes), and a fused trained plus naive mold crosses like a trained one (fused over trained 0.8 to 1.1 on most seeds). D6 passed 3 of 5 seeds in its tuning run and 2 of 5 in the final full run (trained lanes monotone in 9 of 10; failures: a trained lane that never crossed on day 1, and the fused lane 31% and 98% slower than the trained lanes on two seeds). Crossing a bridge is a front event with a large spread (first agent across), so the delays are noisy.
+
+## Level 8, It Saw That Coming: Saigusa, Tero, Nakagaki and Kuramoto 2008
+
+**Citation:** Saigusa T, Tero A, Nakagaki T, Kuramoto Y. "Amoebae anticipate periodic events." *Physical Review Letters* 100:018101, 2008. doi:10.1103/PhysRevLett.100.018101 (Hokkaido University repository).
+
+**Sources read:** abstract fragments and the Nature news piece through a web search in M5; the PDF is not yet in `docs/papers/`.
+
+### Findings (from the abstract)
+- Plasmodia exposed to unfavourable conditions in three pulses at a constant interval slowed down at each pulse. Later, under favourable conditions, they slowed down on their own at the time the next pulse would have come. After this had happened several times locomotion returned to normal, but a single later pulse brought the anticipation back (recall of the period). The authors modelled it as a dynamical system (a population of oscillators of different periods).
+- The level 8 card's chamber numbers (about 26 C, 90% humidity, pulses of about 10 minutes, intervals of about 30 to 90 minutes) are marked approximate there and are not re-checked here.
+
+### What the game builds (M5, `qa/scenarios/d7-anticipation.json`, all approximate)
+- Pulses (`setPulseSchedule`): cold (temperature 0.2, slowed by `temperatureSpeed`) and or dry (humidity 0.45, slowed by `drySpeed`) over chosen lanes.
+- Each colony keeps a bank of 48 oscillators with periods from 10 to 180 sim minutes. A stress onset under the colony resets every phase; oscillators that ran about one cycle since the previous onset move their memory toward cos(2 pi dt / T)^2 (`anticGain` 0.6), the onset re-expresses memory as amplitude, the amplitude decays over 1.5 of its periods and the memory over 48 hours. The colony slows by 0.6 x the strongest amplitude near phase 0 (`anticAmp`, `anticSharp`). This keeps the paper's idea (oscillators of many periods, the matching ones strengthened) in a simple form.
+- Result (M5): one hour pulses, three of them, then nothing. The trained lanes' speed against the control lanes dipped 22 to 23% at the first expected time and 8 to 9% at the second, and a single pulse three hours later brought back a 20% dip one hour on. D7 passed 5 of 5 seeds.
 
 ---
 

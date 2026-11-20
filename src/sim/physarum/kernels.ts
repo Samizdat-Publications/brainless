@@ -8,7 +8,23 @@ export const FX = 256; // fixed-point scale of trail deposits
 export const S_STEP = 0;
 export const S_ALIVE = 16; // two banks of 64 slots, alternating by step parity
 export const S_FOOD = 160; // cumulative bites per food object (256)
-export const S_WORDS = 416;
+/** Cumulative agent-steps on repellent agar (repel >= habContactMin) per colony slot (64): habituation exposure. */
+export const S_REPEL_SLOT = 416;
+/** Per lane (128): 1 + the first step an agent of the lane stood on repellent agar (atomicMin; NO_STEP = never). */
+export const S_LANE_CONTACT = 480;
+/** Per food (256): 1 + the first step an agent stood on the food (atomicMin; NO_STEP = never). */
+export const S_FOOD_FIRST = 608;
+/** Per lane (128): cumulative displacement in cells times MOVE_FX (measureSpeed on). */
+export const S_LANE_MOVE = 864;
+/** Per lane (128): cumulative agent-steps (measureSpeed on). */
+export const S_LANE_STEPS = 992;
+export const S_WORDS = 1120;
+/** Value of an atomicMin step word that has seen nothing yet. */
+export const NO_STEP = 0xffffffff;
+/** Fixed-point scale of the per-lane displacement counters. */
+export const MOVE_FX = 16;
+/** Colony table buffer: per-slot anticipatory slowdown (64 f32) after the per-food preferences. */
+export const ANTIC_WORDS = 64;
 export const MAX_FOOD = 256;
 export const TABLE_STRIDE = 16;
 /** Word offset of last step's occupancy copy inside the colony table buffer. */
@@ -35,6 +51,12 @@ struct Layout {
 const S_STEP = ${S_STEP}u;
 const S_ALIVE = ${S_ALIVE}u;
 const S_FOOD = ${S_FOOD}u;
+const S_REPEL_SLOT = ${S_REPEL_SLOT}u;
+const S_LANE_CONTACT = ${S_LANE_CONTACT}u;
+const S_FOOD_FIRST = ${S_FOOD_FIRST}u;
+const S_LANE_MOVE = ${S_LANE_MOVE}u;
+const S_LANE_STEPS = ${S_LANE_STEPS}u;
+const MOVE_FX = ${MOVE_FX}.0;
 const FX = ${FX}.0;
 ${PARAMS_WGSL}
 fn pcg(v: u32) -> u32 {
@@ -128,6 +150,10 @@ fn agentStep(i: u32, step: u32) -> u32 {
   let alivePrev = f32(atomicLoad(&S[S_ALIVE + bank * 64u + eff]));
 
   let here = cell(p, 1u);
+  // Repellent under the agent times the colony's habituation h: the mold hesitates on a bitter bridge (repelSlow,
+  // repelDiv), less so as it habituates.
+  let repHere = F[L.oRepel + cell(p, 2u)];
+  let aver = repHere * h;
   if (cstate == 2u) {
     // Sclerotium: frozen in place, still counted and visible.
     atomicAdd(&U[L.oCount + here], 1u);
@@ -140,7 +166,11 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // Front-ness: 1 on freshly colonized agar, 0 once a cell is older than frontAge steps.
   // The front senses at a shorter offset (finer mesh) and is where division happens.
   let col0 = F[L.oColonized + here];
-  let age = select(0.0, f32(step + 1u) - col0, col0 > 0.0);
+  // On repellent agar the mold's clock runs slow (habituation-scaled time dilation, repelSlow): it moves, pushes and
+  // divides slower, and its fresh margin stays front for longer, so a bitter bridge delays the crossing in proportion
+  // to 1 + repelSlow * repel * h instead of stranding the front.
+  let dil = 1.0 + P(lane, P_repelSlow) * aver;
+  let age = select(0.0, f32(step + 1u) - col0, col0 > 0.0) / dil;
   let front = 1.0 - clamp(age / max(P(lane, P_frontAge), 1.0), 0.0, 1.0);
   let SO = P(lane, P_SO) * mix(1.0, P(lane, P_frontSO), front);
   let wT = P(lane, P_wTrail) * mix(1.0, P(lane, P_frontTrail), front);
@@ -167,7 +197,8 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // stable, porous-medium-like front) instead of running out along its own trail as fingers. An agent
   // whose own density is below frontPushDens has run ahead of the sheet onto empty agar and is not
   // pushed further. Behind the front the plain Jones rules (and crowding death) turn the sheet into a mesh.
-  let push = P(lane, P_frontPush) * front * clamp(F[L.oDensity + here] / max(P(lane, P_frontPushDens), 1e-3), 0.0, 1.0);
+  let push = P(lane, P_frontPush) * front * clamp(F[L.oDensity + here] / max(P(lane, P_frontPushDens), 1e-3), 0.0, 1.0)
+           / dil;
   if (cstate == 0u && push > 0.0) {
     let R = P(lane, P_frontPushR);
     var g = vec2f(0.0);
@@ -190,7 +221,12 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // Speed: oscillator wave, temperature, drying.
   let localPhase = phase - 6.2831853 * length(p - pace) / max(P(lane, P_oscWavelength), 1.0);
   let temp = F[L.oTemp + cell(p, 16u)];
+  let hum = F[L.oHumid + cell(p, 16u)];
   var spd = P(lane, P_SS) * (1.0 + P(lane, P_oscAmp) * sin(localPhase)) * max(0.1, 1.0 + P(lane, P_temperatureSpeed) * (temp - 0.5));
+  // Dry pulse (D7) and the colony's anticipatory slowdown (CPU, per slot after the food preferences; 0 = none).
+  spd = spd * max(0.1, 1.0 - P(lane, P_drySpeed) * max(0.0, P(lane, P_humidityRef) - hum));
+  spd = spd * (1.0 - clamp(colony[L.oFoodBal + ${MAX_FOOD}u + eff], 0.0, 0.95));
+  spd = spd / dil;
   // The margin advances by growth more than by running: front agents move slower, so mass piles
   // up into a dense leading sheet instead of streaming out as thin runners.
   spd = spd * mix(1.0, P(lane, P_frontSpeed), front);
@@ -227,10 +263,20 @@ fn agentStep(i: u32, step: u32) -> u32 {
   if (moved) { atomicAdd(&U[L.oDep + c], u32(P(lane, P_deposit) * FX)); }
   else { atomicAdd(&U[L.oDep + c], u32(P(lane, P_deposit) * P(lane, P_stuckDeposit) * FX)); }
   if (F[L.oColonized + c] == 0.0) { F[L.oColonized + c] = f32(step + 1u); }
+  if (P(lane, P_measureSpeed) > 0.5) {
+    atomicAdd(&S[S_LANE_MOVE + (lane & 127u)], u32(length(np - p) * MOVE_FX + 0.5));
+    atomicAdd(&S[S_LANE_STEPS + (lane & 127u)], 1u);
+  }
+  // Habituation exposure and first contact with repellent agar.
+  let repNew = F[L.oRepel + cell(np, 2u)];
+  if (repNew >= max(P(lane, P_habContactMin), 1e-6)) {
+    atomicAdd(&S[S_REPEL_SLOT + eff], 1u);
+    atomicMin(&S[S_LANE_CONTACT + (lane & 127u)], step + 1u);
+  }
 
-  // Food bites (cumulative per food object).
+  // Food bites (cumulative per food object) and the first bite.
   let fid = atomicLoad(&U[L.oFoodGrid + cell(np, 8u)]);
-  if (fid > 0u && fid <= ${MAX_FOOD}u) { atomicAdd(&S[S_FOOD + fid - 1u], 1u); }
+  if (fid > 0u && fid <= ${MAX_FOOD}u) { atomicAdd(&S[S_FOOD + fid - 1u], 1u); atomicMin(&S[S_FOOD_FIRST + fid - 1u], step + 1u); }
 
   // Growth and death, staggered across agents.
   let ge = max(1u, u32(P(lane, P_growthEvery)));
@@ -276,7 +322,8 @@ fn agentStep(i: u32, step: u32) -> u32 {
       pdie = pdie + P(lane, P_starveRate) * excess * f32(ge) * clamp(P(lane, P_densityRef) / max(sur, 0.01), 0.25, 4.0)
            * (1.0 - P(lane, P_frontSpare) * front * fed) * (1.0 - P(lane, P_guideSpare) * smoothstep(0.0, 0.5, G));
     }
-    if (rnd() < pdie) {
+    // Time dilation on repellent agar applies to dying too, so a slow probe across a bitter bridge is not culled first.
+    if (rnd() * dil < pdie) {
       state[i] = st & ~1u;
       agentKill(i);
       return 0u;
@@ -285,7 +332,8 @@ fn agentStep(i: u32, step: u32) -> u32 {
     // At or over budget the front still divides at the turnover rate; the excess then dies
     // behind it (thin, old parts first): mass moves from the back to the front.
     // Veins keep a division floor (guideDiv * G) so trunks refill as they carry mass.
-    let pdiv = P(lane, P_divProb) * max(max(room * mix(P(lane, P_divBehind), 1.0, front), P(lane, P_turnover) * fed * front), P(lane, P_guideDiv) * G);
+    let pdiv = P(lane, P_divProb) * max(max(room * mix(P(lane, P_divBehind), 1.0, front), P(lane, P_turnover) * fed * front), P(lane, P_guideDiv) * G)
+             / (dil + P(lane, P_repelDiv) * aver);
     let divLimit = mix(P(lane, P_divMaxDensity), P(lane, P_frontDivMaxDensity), front) * gLim;
     if ((cstate == 0u || cstate == 3u) && dens < divLimit && rnd() < pdiv) {
       let ja = a + (rnd() - 0.5) * 1.2;

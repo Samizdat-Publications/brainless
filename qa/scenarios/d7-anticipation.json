@@ -1,0 +1,105 @@
+{
+  "name": "d7-anticipation",
+  "kind": "physarum",
+  "description": "D7 Anticipation (Saigusa, Tero, Nakagaki and Kuramoto 2008): 4 lanes (2 x 2) of 90 mm dishes, a fed plasmodium in each. Lanes 0 and 3 (trained) get three cold and dry pulses (10 sim minutes at temperature 0.2 and humidity 0.45) one hour apart, starting at step 1800; lanes 1 and 2 (control) never do. Pulses slow locomotion (temperatureSpeed 1.5, drySpeed 1). Locomotion is the mean distance moved per agent-step per lane (measureSpeed 1). Pass: after the pulses stop, each trained lane's speed relative to the control lanes dips by at least 15% within 0.2 interval of an expected pulse time in at least 1 of the next 2 cycles. A single recall pulse at step 16200, after the slowdowns faded, tests the paper's one-shot recall (reported, gold medal). Metabolism is low and exploration long, as in D4, so the plasmodium keeps moving.",
+  "ticks": 19000,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "readbackEveryTicks": 30,
+  "timeoutMs": 600000,
+  "params": {
+    "fieldSize": 2048,
+    "capacity": 1000000,
+    "dishMm": 90,
+    "secondsPerStep": 2,
+    "strain": "default",
+    "humidity": 0.8,
+    "lanes": 2,
+    "labelEverySteps": 200,
+    "overrides": {
+      "metabolicPerHour": 0.1,
+      "exploreHours": 200,
+      "temperatureSpeed": 1.5,
+      "drySpeed": 1,
+      "measureSpeed": 1
+    },
+    "laneTemplate": {
+      "inoculum": {
+        "x": 0.35,
+        "y": 0.5,
+        "radius": 0.03,
+        "agents": 6000
+      },
+      "food": [
+        {
+          "x": 0.6,
+          "y": 0.5,
+          "radius": 0.03,
+          "P": 100,
+          "C": 50
+        }
+      ]
+    },
+    "laneGroups": [
+      {
+        "name": "trained",
+        "lanes": [
+          0,
+          3
+        ]
+      },
+      {
+        "name": "control",
+        "lanes": [
+          1,
+          2
+        ]
+      }
+    ],
+    "events": [
+      {
+        "tick": 0,
+        "action": "pulses",
+        "interval": 3600,
+        "duration": 600,
+        "kind": "both",
+        "count": 3,
+        "start": 3600,
+        "lanes": [
+          0,
+          3
+        ]
+      },
+      {
+        "tick": 16200,
+        "action": "pulses",
+        "interval": 3600,
+        "duration": 600,
+        "kind": "both",
+        "count": 1,
+        "start": 0,
+        "lanes": [
+          0,
+          3
+        ]
+      }
+    ],
+    "d7Trained": "trained",
+    "d7Control": "control",
+    "d7Window": 0.2,
+    "d7MinDip": 0.15,
+    "d7Cycles": 2,
+    "d7SmoothSteps": 150
+  },
+  "detectors": [
+    {
+      "id": "physarum.d7",
+      "mode": "final"
+    }
+  ]
+}

@@ -134,6 +134,21 @@ export interface ColonyUpdateResult {
 
 const TWO_PI = Math.PI * 2;
 
+/**
+ * Habituation of a fused colony (TECH 2.3; Vogel and Dussutour 2016): the mass-weighted mean of the parents' h,
+ * pulled toward the most habituated (lowest h) parent by `bias` (0 = plain mass-weighted blend, 1 = the lowest h).
+ * With a bias, an unset h (0 or less) reads as naive (1), as in the agent pass. Weights of 0 everywhere fall back to
+ * equal weights.
+ */
+export function fuseH(parents: readonly { h: number; w: number }[], bias = 0): number {
+  if (parents.length === 0) return Number.NaN;
+  const hv = (h: number): number => (bias > 0 && !(h > 0) ? 1 : h);
+  let wSum = 0; let s = 0; let lo = Infinity;
+  for (const p of parents) { wSum += p.w; s += p.w * hv(p.h); lo = Math.min(lo, hv(p.h)); }
+  const mean = wSum > 0 ? s / wSum : parents.reduce((a, p) => a + hv(p.h), 0) / parents.length;
+  return bias > 0 ? mean + Math.min(1, bias) * (lo - mean) : mean;
+}
+
 function wrapPhase(p: number): number {
   const r = p % TWO_PI;
   return r < 0 ? r + TWO_PI : r;
@@ -154,6 +169,8 @@ export class ColonyTracker {
   private nextId = 1;
   private freeSlots: number[] = [];
   private pendingFree: number[] = [];
+  /** Fusion bias of h toward the most habituated parent (fuseH); 0 = mass-weighted blend. Set by the sim from fuseBias. */
+  hFuseBias = 0;
 
   constructor(opts: ColonyTrackerOptions = {}) {
     this.maxSlots = Math.min(255, Math.max(1, opts.maxSlots ?? 63));
@@ -304,7 +321,7 @@ export class ColonyTracker {
           intakeC: parent.intakeC * fraction,
         };
       } else {
-        rec = blend(list, id, comp);
+        rec = blend(list, id, comp, this.hFuseBias);
         const self = this.byId.get(id);
         rec.slot = self ? self.slot : 0;
       }
@@ -363,7 +380,7 @@ export class ColonyTracker {
 }
 
 /** Blend several parents into one record (merge). */
-function blend(list: readonly Contribution[], id: number, comp: ComponentInfo): ColonyRecord {
+function blend(list: readonly Contribution[], id: number, comp: ComponentInfo, hBias = 0): ColonyRecord {
   let wSum = 0;
   let h = 0;
   let oscPeriod = 0;
@@ -417,7 +434,9 @@ function blend(list: readonly Contribution[], id: number, comp: ComponentInfo): 
     cy: comp.cy,
     alive,
     massBudget,
-    h: mean((p) => p.h, h),
+    h: hBias > 0
+      ? fuseH(list.map(({ parent: p, fraction: f }) => ({ h: p.h, w: (p.alive > 0 ? p.alive : p.cells) * f })), hBias)
+      : mean((p) => p.h, h),
     oscPhase,
     oscPeriod: mean((p) => p.oscPeriod, oscPeriod),
     state: mostActiveState(states),

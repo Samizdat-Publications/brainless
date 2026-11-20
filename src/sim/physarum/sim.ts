@@ -3,15 +3,16 @@
 // labeling). See docs/M1_DESIGN.md.
 import { FieldSet, type FieldSpec } from '../../core/fields/fieldset.ts';
 import { FieldOps, type FieldPainter } from '../../core/fields/ops.ts';
-import { AgentBuffers, type AgentSeed } from '../../core/agents/agents.ts';
+import { AgentBuffers, COUNTER_BIRTH_REQ, type AgentSeed } from '../../core/agents/agents.ts';
 import { makeLaneLayout, laneCount, laneDish, laneAt, dishToField, type LaneLayout } from '../../core/lanes/lanes.ts';
 import type { TimestampProfiler } from '../../core/gpu/timestamps.ts';
 import { defaultParams, packParams, PARAM_COUNT, type Params } from './params.ts';
 import {
   AGENT_PASS_WGSL, AUX_WGSL, EMIT_WGSL, TICK_WGSL, CUT_WGSL, EXPORT_WGSL, VIEW_WGSL, THICK_DOWN_WGSL,
   FX, S_ALIVE, S_FOOD, S_WORDS, MAX_FOOD, OCC_OFFSET_WORDS,
+  S_REPEL_SLOT, S_LANE_CONTACT, S_FOOD_FIRST, S_LANE_MOVE, S_LANE_STEPS, NO_STEP, MOVE_FX, ANTIC_WORDS,
 } from './kernels.ts';
-import { labelComponents, ColonyTracker, packColonyTable, ColonyState, type ColonyRecord, type LabelResult, type ColonyUpdateResult } from './colonies/index.ts';
+import { labelComponents, ColonyTracker, packColonyTable, ColonyState, type ColonyRecord, type LabelResult, type ColonyUpdateResult, type ColonyEvent } from './colonies/index.ts';
 
 export const PHYSARUM_FIELDS: readonly FieldSpec[] = [
   { name: 'trail', div: 1 },
@@ -51,9 +52,65 @@ export interface FoodObject {
   lane: number;
   /** Step of the CPU update that first saw a bite (-1: never touched). */
   firstBite: number;
-  /** Nutrient balancing preference b (-1..1, 0 = neutral; see foodBalance). */
+  /** Nutrient balancing preference b (-1..1, 0 = neutral; see foodBalance), plus the lane's nutrient hunger on corrective foods. */
   bal: number;
+  /** Exact step of the first bite since placement or the last refill (-1: none yet; GPU atomicMin, read at updates). */
+  firstBiteStep?: number;
+  /** Eating this food moves the lane's intake toward the target from the far side (nutrient hunger applies). */
+  corrective?: boolean;
 }
+
+/** Bitter substances for a bitter bridge (Boisseau et al. 2016) and the repellent value each paints (approximate, a game choice). */
+export const BITTER_VALUE = { quinine: 1, caffeine: 0.8 } as const;
+export type BitterKind = keyof typeof BITTER_VALUE;
+
+/** A persistent bitter agar strip: an oriented rectangle from (x0, y0) to (x1, y1), half width hw, in field units. */
+export interface BitterBridge { x0: number; y0: number; x1: number; y1: number; hw: number; kind: BitterKind; value: number }
+
+/** Periodic cold or dry pulses (Saigusa et al. 2008). Times in sim seconds. */
+export interface PulseSchedule {
+  /** Seconds between pulse starts. */
+  interval: number;
+  /** Seconds each pulse lasts. */
+  duration: number;
+  kind: 'cold' | 'dry' | 'both';
+  /** Pulses to send (0 = until stopped). */
+  count: number;
+  /** Seconds from now to the first pulse (default 0). */
+  start?: number;
+  /** Lanes the pulses reach (default every lane). */
+  lanes?: number[];
+  /** Temperature during a cold pulse (comfortable is 0.5; default 0.2). */
+  coldTemperature?: number;
+  /** Humidity during a dry pulse (default 0.45, above the sclerotium threshold). */
+  dryHumidity?: number;
+}
+
+/** An inoculum for resetLane: its colony's h is a number, or 'carry' (the lane's h before the reset, rested). */
+export interface LaneInoculum { x: number; y: number; radius: number; agents: number; h?: number | 'carry' }
+
+/** One lane's session between resets (a "day" of the habituation protocol): first contact with repellent and first bite. */
+export interface LaneSession {
+  lane: number;
+  /** Session index in this lane (0 = the first, from seedInoculum). */
+  day: number;
+  /** Step the session started. */
+  start: number;
+  /** Step an agent of the lane first stood on repellent agar (-1: not yet). */
+  contact: number;
+  /** Step an agent first stood on one of the lane's foods (-1: not yet). */
+  bite: number;
+  /** h of each inoculum at the start (by inoculum order). */
+  h0: number[];
+  /** Alive-weighted h of the lane's colonies at the last update. */
+  h: number;
+}
+
+/** Anticipation state of one colony (Saigusa et al. 2008): oscillator bank amplitudes A and memories M. */
+interface AnticState { tLast: number; A: Float64Array; M: Float64Array; prevStress: number; onsets: number }
+const ANTIC_BANK = 48;
+/** Steps between repaints of the bitter bridges and fuse strips (repel decays repelDecay per step in between). */
+const BRIDGE_REPAINT = 20;
 
 /** Cumulative nutrient intake of one lane (every colony in it), with the step of the update that recorded it. */
 export interface LaneIntake { P: number; C: number }
@@ -124,6 +181,21 @@ export class PhysarumSim {
   readonly humidity: Float32Array;
   /** Cumulative nutrient intake per lane (all colonies of the lane), for detectors and the results screen. */
   readonly laneIntake: LaneIntake[];
+  /** Temperature CPU mirror (coarse grid, 0.5 = comfortable), uploaded when changed. */
+  readonly temperature: Float32Array;
+  /** Nutrient hunger per lane (0..1, see updateHunger). */
+  readonly laneHunger: Float64Array;
+  /** Cumulative locomotion per lane (cells moved and agent-steps; measureSpeed on), for D7. */
+  readonly laneMove: Float64Array;
+  readonly laneAgentSteps: Float64Array;
+  /** Persistent bitter bridges, repainted into repel every BRIDGE_REPAINT steps. */
+  readonly bridges: BitterBridge[] = [];
+  /** Sessions per lane (habituation days), oldest first. */
+  readonly laneSessions: LaneSession[] = [];
+  /** Pulses applied so far (start and end step, lanes), for detectors and the UI. */
+  readonly pulseLog: { start: number; end: number; lanes: number[] }[] = [];
+  /** Anticipatory slowdown per colony slot at the last update (0..1). */
+  readonly anticSlow = new Float32Array(ANTIC_WORDS);
 
   private readonly device: GPUDevice;
   private readonly seed: number;
@@ -145,6 +217,20 @@ export class PhysarumSim {
   private readonly foodGrid: Uint32Array;
   private lastUpdateStep = 0;
   private humidityDirty = true;
+  private temperatureDirty = false;
+  /** Last read cumulative GPU counters (u32), for deltas across wraparound. */
+  private readonly prevRepel = new Uint32Array(64);
+  private readonly prevMove = new Uint32Array(128);
+  private readonly prevSteps = new Uint32Array(128);
+  private lastBridgePaint = -Infinity;
+  /** Fuse strips: attractant capsules (field units) repainted until `until` (step). */
+  private readonly fuseStrips: { capsule: [number, number, number, number, number]; until: number }[] = [];
+  /** Active pulse schedule (start step, interval and duration in steps), the pulse in progress and its snapshot. */
+  private pulse: { s: PulseSchedule; start: number; every: number; dur: number; lanes: number[]; on: number; snapT: Float32Array | null; snapH: Float32Array | null } | null = null;
+  /** Lane resets waiting for the first labeling after them (h and budget per inoculum). */
+  private readonly pendingAssign: { lane: number; step: number; inocula: { x: number; y: number; h: number; budget: number }[] }[] = [];
+  /** Anticipation state per colony id. */
+  private readonly antic = new Map<number, AnticState>();
   private foodDirty = true;
   private needsLabel = true;
   private lastLabelStep = -1;
@@ -173,6 +259,11 @@ export class PhysarumSim {
     const hum = this.fields.get('humidity');
     this.humidity = new Float32Array(hum.w * hum.h).fill(opts.humidity ?? 0.8);
     this.fields.fill('temperature', 0.5);
+    this.temperature = new Float32Array(hum.w * hum.h).fill(0.5);
+    const nl = laneCount(this.layout);
+    this.laneHunger = new Float64Array(nl);
+    this.laneMove = new Float64Array(nl);
+    this.laneAgentSteps = new Float64Array(nl);
     this.foodGrid = new Uint32Array(this.fields.get('foodGrid').w ** 2);
 
     const U = GPUBufferUsage;
@@ -181,7 +272,8 @@ export class PhysarumSim {
     this.simState = device.createBuffer({ label: 'phys.state', size: S_WORDS * 4, usage: U.STORAGE | U.COPY_DST | U.COPY_SRC });
     // Colony table (64 x 16 f32) followed by last step's per-cell occupancy (u32, N^2) for the exclusion test.
     // Then one f32 per food object: its nutrient balancing preference b (agents read it when sensing a food disk).
-    this.tableBuf = device.createBuffer({ label: 'phys.colonies+occ+bal', size: (this.foodBalOffset + MAX_FOOD) * 4, usage: U.STORAGE | U.COPY_DST });
+    // Then one f32 per colony slot: the anticipatory slowdown (0 = none).
+    this.tableBuf = device.createBuffer({ label: 'phys.colonies+occ+bal+antic', size: (this.foodBalOffset + MAX_FOOD + ANTIC_WORDS) * 4, usage: U.STORAGE | U.COPY_DST });
     this.foodBuf = device.createBuffer({ label: 'phys.food', size: MAX_FOOD * 16, usage: U.STORAGE | U.COPY_DST });
     this.cutBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
     this.cutRBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
@@ -232,6 +324,13 @@ export class PhysarumSim {
     this.writeParams();
     this.paintDishRims();
     this.uploadTable([]);
+    this.resetStepWords();
+  }
+
+  /** Marks every first-contact and first-bite word as unseen. */
+  private resetStepWords(): void {
+    this.device.queue.writeBuffer(this.simState, S_LANE_CONTACT * 4, new Uint32Array(128).fill(NO_STEP));
+    this.device.queue.writeBuffer(this.simState, S_FOOD_FIRST * 4, new Uint32Array(MAX_FOOD).fill(NO_STEP));
   }
 
   // ---------- setup ----------
@@ -301,6 +400,10 @@ export class PhysarumSim {
     this.aliveTotal = seeds.length;
     this.tracker.reset();
     this.needsLabel = true;
+    this.resetStepWords();
+    this.laneSessions.length = 0;
+    const lanesSeeded = [...new Set(list.map((i) => i.lane ?? 0))].sort((a, b) => a - b);
+    for (const lane of lanesSeeded) this.laneSessions.push({ lane, day: 0, start: this.stepIndex, contact: -1, bite: -1, h0: [1], h: 1 });
     // Initial budget: the inoculum's own mass plus a little reserve, assigned at the first labeling.
     this.pendingInitialBudget = seeds.length * Math.max(1, this.params[0]!.seedReserve);
     // Until the first labeling, every agent reads row 0: give it the inoculum's budget so nothing starves at birth.
@@ -328,7 +431,8 @@ export class PhysarumSim {
 
   /** Paints a field (painter positions in whole-field units, 0..1 across the field; with one lane that is the dish). */
   paint(p: FieldPainter): void {
-    if (p.channel === 'humidity') { this.paintHumidity(p); return; }
+    if (p.channel === 'humidity') { this.paintCoarse(this.humidity, p); this.humidityDirty = true; return; }
+    if (p.channel === 'temperature') { this.paintCoarse(this.temperature, p); this.temperatureDirty = true; return; }
     this.ops.paint(p);
   }
 
@@ -345,7 +449,8 @@ export class PhysarumSim {
     this.writeParams();
   }
 
-  private paintHumidity(p: FieldPainter): void {
+  /** Paints a coarse CPU-mirrored channel (humidity, temperature); the caller marks it dirty. */
+  private paintCoarse(mirror: Float32Array, p: FieldPainter): void {
     const w = this.fields.get('humidity').w;
     for (let y = 0; y < w; y++) {
       for (let x = 0; x < w; x++) {
@@ -361,11 +466,10 @@ export class PhysarumSim {
         } else inside = true;
         if (!inside) continue;
         const i = y * w + x;
-        const old = this.humidity[i] ?? 0;
-        this.humidity[i] = p.mode === 'set' ? p.value : p.mode === 'add' ? old + p.value : p.mode === 'max' ? Math.max(old, p.value) : old * p.value;
+        const old = mirror[i] ?? 0;
+        mirror[i] = p.mode === 'set' ? p.value : p.mode === 'add' ? old + p.value : p.mode === 'max' ? Math.max(old, p.value) : old * p.value;
       }
     }
-    this.humidityDirty = true;
   }
 
   /** Scalpel: kills agents and wipes trail inside a capsule (field units 0..1). */
@@ -383,10 +487,214 @@ export class PhysarumSim {
     this.needsLabel = true;
   }
 
+  // ---------- habituation, fusion, lane sessions, pulses (M5) ----------
+
+  /**
+   * Bitter bridge (Boisseau et al. 2016): a persistent strip of agar laced with quinine or caffeine, an oriented
+   * rectangle from (x0, y0) to (x1, y1) with half width `halfWidth`, painted into repel and kept there. Positions in
+   * field units (one lane: the dish), or in dish units of `lane` when it is given. Returns the bridge index.
+   */
+  addBitterBridge(x0: number, y0: number, x1: number, y1: number, halfWidth: number, kind: BitterKind = 'quinine', lane?: number): number {
+    let a: [number, number] = [x0, y0]; let b: [number, number] = [x1, y1]; let hw = halfWidth;
+    if (lane !== undefined && !(this.layout.side === 1 && lane === 0)) {
+      a = dishToField(this.layout, lane, x0, y0); b = dishToField(this.layout, lane, x1, y1); hw = halfWidth * this.layout.tile / this.layout.size;
+    }
+    this.bridges.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], hw, kind, value: BITTER_VALUE[kind] ?? 1 });
+    this.lastBridgePaint = -Infinity;
+    return this.bridges.length - 1;
+  }
+
+  /** Removes every bitter bridge (the repel already painted decays at repelDecay). */
+  clearBitterBridges(): void { this.bridges.length = 0; }
+
+  /**
+   * Fuse tool (Vogel and Dussutour 2016): joins the plasmodia under points a and b (field units) by laying a strip of
+   * the mold's own attractant between them for `hours` sim hours, so both grow along it and touch; the colony tracker
+   * then merges them, and the merged h leans toward the habituated parent (fuseBias). Returns false when a and b do
+   * not lie on two different colonies (the strip is laid anyway).
+   */
+  fusePlasmodia(ax: number, ay: number, bx: number, by: number, hours = 2): boolean {
+    const r = 4 / this.size; // about 8 cells wide
+    this.fuseStrips.push({ capsule: [ax, ay, bx, by, r], until: this.stepIndex + Math.round((hours * 3600) / Math.max(1e-6, this.params[0]!.secondsPerStep)) });
+    this.lastBridgePaint = -Infinity;
+    const w = this.labelDown.w;
+    const at = (x: number, y: number): number => this.slotAtLabel(Math.min(w - 1, Math.max(0, Math.floor(x * w))), Math.min(w - 1, Math.max(0, Math.floor(y * w))));
+    const sa = at(ax, ay); const sb = at(bx, by);
+    return sa > 0 && sb > 0 && sa !== sb;
+  }
+
+  private repaintStrips(): void {
+    for (const b of this.bridges) {
+      const dx = b.x1 - b.x0; const dy = b.y1 - b.y0; const len = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / len) * b.hw; const ny = (dx / len) * b.hw;
+      this.ops.paint({ channel: 'repel', shape: { polygon: [[b.x0 + nx, b.y0 + ny], [b.x1 + nx, b.y1 + ny], [b.x1 - nx, b.y1 - ny], [b.x0 - nx, b.y0 - ny]] }, value: b.value, mode: 'max' });
+    }
+    for (let i = this.fuseStrips.length - 1; i >= 0; i--) {
+      const f = this.fuseStrips[i]!;
+      if (this.stepIndex >= f.until) { this.fuseStrips.splice(i, 1); continue; }
+      this.ops.paint({ channel: 'trail', shape: { capsule: f.capsule }, value: 40, mode: 'max' });
+    }
+    this.lastBridgePaint = this.stepIndex;
+  }
+
+  /**
+   * Adds agents without touching the rest of the population: CPU-written birth requests, popped from the free list
+   * by the birth pass (state lane bits as in seedInoculum). Submits its own work.
+   */
+  spawnAgents(seeds: readonly AgentSeed[]): void {
+    const a = this.agents;
+    const max = a.maxBirthsPerStep;
+    for (let i = 0; i < seeds.length; i += max) {
+      const chunk = seeds.slice(i, i + max);
+      const data = new Float32Array(chunk.length * 4);
+      const u = new Uint32Array(data.buffer);
+      chunk.forEach((sd, k) => { data[k * 4] = sd.x; data[k * 4 + 1] = sd.y; data[k * 4 + 2] = sd.heading; u[k * 4 + 3] = (sd.state & ~1) >>> 0; });
+      this.device.queue.writeBuffer(a.births, 0, data);
+      this.device.queue.writeBuffer(a.counters, COUNTER_BIRTH_REQ * 4, new Uint32Array([chunk.length]));
+      const enc = this.device.createCommandEncoder({ label: 'phys-spawn' });
+      a.encodeBirths(enc);
+      this.device.queue.submit([enc.finish()]);
+    }
+    this.aliveTotal += seeds.length;
+  }
+
+  /**
+   * A new session ("day") in one lane: kills the lane's mold, clears its trail, guidance, colonized marks and slime,
+   * refills the lane's food, and seeds `inocula` (dish units of the lane). Each inoculum's colony gets its h (a number,
+   * or 'carry': the alive-weighted h of the lane before the reset after `restHours` of recovery) and a fresh budget
+   * (agents times seedReserve) at the first labeling after the reset. Opens a LaneSession.
+   */
+  resetLane(lane: number, inocula: readonly LaneInoculum[], restHours = 0): void {
+    const p = this.params[lane] ?? this.params[0]!;
+    const d = laneDish(this.layout, lane);
+    const N = this.size;
+    const cx = d.cx / N; const cy = d.cy / N; const rr = (this.layout.tile * 0.49) / N;
+    // Carried h: alive-weighted over the lane's colonies, then recovery over the rest.
+    const lw = this.labelDown.w; const k = N / lw;
+    let wS = 0; let hS = 0;
+    for (const c of this.tracker.colonies) {
+      if (laneAt(this.layout, (c.cx + 0.5) * k, (c.cy + 0.5) * k) !== lane) continue;
+      const w = Math.max(1, c.alive); wS += w; hS += w * (c.h > 0 ? c.h : 1);
+    }
+    let carried = wS > 0 ? hS / wS : 1;
+    carried = 1 - (1 - carried) * Math.exp(-p.habRecover * Math.max(0, restHours));
+    this.cut(cx, cy, cx, cy, rr);
+    for (const ch of ['colonized', 'slime', 'flux']) this.ops.paint({ channel: ch, shape: { circle: [cx, cy, rr] }, value: 0, mode: 'set' });
+    // Seeds.
+    const seeds: AgentSeed[] = [];
+    let s = ((this.seed * 2654435761) ^ (this.stepIndex * 40503) ^ (lane * 9973)) >>> 0;
+    const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+    const t = this.layout.tile;
+    const ox = (lane % this.layout.side) * t; const oy = Math.floor(lane / this.layout.side) * t;
+    const assign: { x: number; y: number; h: number; budget: number }[] = [];
+    for (const ino of inocula) {
+      for (let j = 0; j < ino.agents; j++) {
+        const r = ino.radius * t * Math.sqrt(rnd()); const a = rnd() * Math.PI * 2;
+        seeds.push({ x: ox + ino.x * t + r * Math.cos(a), y: oy + ino.y * t + r * Math.sin(a), heading: rnd() * Math.PI * 2, state: (lane & 127) << 1 });
+      }
+      const h = ino.h === 'carry' || ino.h === undefined ? carried : ino.h;
+      assign.push({ x: ox + ino.x * t, y: oy + ino.y * t, h, budget: ino.agents * Math.max(1, p.seedReserve) });
+    }
+    this.spawnAgents(seeds);
+    // Food of the lane: full again, first bite unseen.
+    const firstWords = new Uint32Array([NO_STEP]);
+    this.food.forEach((f, idx) => {
+      if (f.lane !== lane) return;
+      f.P = f.P0; f.C = f.C0; f.firstBite = -1; f.firstBiteStep = -1;
+      this.device.queue.writeBuffer(this.simState, (S_FOOD_FIRST + idx) * 4, firstWords);
+    });
+    this.foodDirty = true;
+    if (lane < 128) this.device.queue.writeBuffer(this.simState, (S_LANE_CONTACT + lane) * 4, firstWords);
+    this.pendingAssign.push({ lane, step: this.stepIndex, inocula: assign });
+    const prevDay = this.laneSessions.filter((x) => x.lane === lane).length;
+    this.laneSessions.push({ lane, day: prevDay, start: this.stepIndex, contact: -1, bite: -1, h0: assign.map((x) => x.h), h: carried });
+    this.needsLabel = true;
+  }
+
+  /**
+   * Environment controller (Saigusa et al. 2008): periodic cold and or dry pulses in the given lanes, starting
+   * `start` seconds from now. null stops them (a pulse in progress ends now). Pulses switch at the start of
+   * encodeSteps; the harness splits its steps at stepsToPulseBoundary() so they land on exact steps.
+   */
+  setPulseSchedule(s: PulseSchedule | null): void {
+    if (this.pulse && this.pulse.on >= 0) this.endPulse();
+    if (!s) { this.pulse = null; return; }
+    const sps = Math.max(1e-6, this.params[0]!.secondsPerStep);
+    const lanes = s.lanes ?? Array.from({ length: laneCount(this.layout) }, (_, i) => i);
+    this.pulse = {
+      s, lanes, on: -1, snapT: null, snapH: null,
+      start: this.stepIndex + Math.max(0, Math.round((s.start ?? 0) / sps)),
+      every: Math.max(1, Math.round(s.interval / sps)), dur: Math.max(1, Math.round(s.duration / sps)),
+    };
+  }
+
+  /** Steps until the next pulse starts or ends (Infinity when none is scheduled). */
+  stepsToPulseBoundary(): number {
+    const q = this.pulse;
+    if (!q) return Infinity;
+    const i = this.stepIndex;
+    if (q.on >= 0) return Math.max(0, q.start + q.on * q.every + q.dur - i);
+    let k = i <= q.start ? 0 : Math.ceil((i - q.start) / q.every);
+    const inside = i >= q.start && (i - q.start) % q.every < q.dur;
+    if (inside) k = Math.floor((i - q.start) / q.every);
+    if (q.s.count > 0 && k >= q.s.count) return Infinity;
+    return Math.max(0, q.start + k * q.every - i);
+  }
+
+  /** Applies a pulse start or end due at the current step (encodeSteps calls it; the harness too, before sizing a step batch). */
+  syncPulses(): void {
+    const q = this.pulse;
+    if (!q) return;
+    const i = this.stepIndex;
+    if (q.on >= 0) {
+      if (i >= q.start + q.on * q.every + q.dur) this.endPulse();
+      else return;
+    }
+    if (i < q.start) return;
+    const k = Math.floor((i - q.start) / q.every);
+    if (q.s.count > 0 && k >= q.s.count) { this.pulse = null; return; }
+    if ((i - q.start) % q.every >= q.dur) return;
+    // Start pulse k: snapshot the mirrors and set the pulse values over the lanes.
+    q.on = k; q.snapT = this.temperature.slice(); q.snapH = this.humidity.slice();
+    const cold = q.s.kind !== 'dry'; const dry = q.s.kind !== 'cold';
+    const coldT = q.s.coldTemperature ?? 0.2; const dryH = q.s.dryHumidity ?? 0.45;
+    this.forLaneCoarse(q.lanes, (j) => {
+      if (cold) this.temperature[j] = Math.min(this.temperature[j] ?? 0.5, coldT);
+      if (dry) this.humidity[j] = Math.min(this.humidity[j] ?? 0.8, dryH);
+    });
+    if (cold) this.temperatureDirty = true;
+    if (dry) this.humidityDirty = true;
+    this.pulseLog.push({ start: i, end: -1, lanes: [...q.lanes] });
+  }
+
+  private endPulse(): void {
+    const q = this.pulse;
+    if (!q || q.on < 0) return;
+    const sT = q.snapT; const sH = q.snapH;
+    this.forLaneCoarse(q.lanes, (j) => {
+      if (sT) this.temperature[j] = sT[j] ?? 0.5;
+      if (sH) this.humidity[j] = sH[j] ?? 0.8;
+    });
+    this.temperatureDirty = true; this.humidityDirty = true;
+    q.on = -1; q.snapT = null; q.snapH = null;
+    const last = this.pulseLog[this.pulseLog.length - 1];
+    if (last && last.end < 0) last.end = this.stepIndex;
+  }
+
+  /** Calls fn for every coarse (humidity / temperature) cell whose center lies in one of `lanes`. */
+  private forLaneCoarse(lanes: readonly number[], fn: (i: number) => void): void {
+    const w = this.fields.get('humidity').w; const k = this.size / w;
+    const set = new Set(lanes);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) if (set.has(laneAt(this.layout, (x + 0.5) * k, (y + 0.5) * k))) fn(y * w + x);
+  }
+
   // ---------- per step ----------
 
   private flushUploads(): void {
+    this.syncPulses();
     if (this.humidityDirty) { this.fields.upload('humidity', this.humidity); this.humidityDirty = false; }
+    if (this.temperatureDirty) { this.fields.upload('temperature', this.temperature); this.temperatureDirty = false; }
+    if ((this.bridges.length > 0 || this.fuseStrips.length > 0) && this.stepIndex - this.lastBridgePaint >= BRIDGE_REPAINT) this.repaintStrips();
     if (this.foodDirty) {
       const fw = this.fields.get('foodGrid').w;
       this.foodGrid.fill(0);
@@ -622,14 +930,19 @@ export class PhysarumSim {
 
   private integrate(words: Uint32Array, stepAtRead: number, grid: Float32Array | null): void {
     const p = this.params[0]!;
-    const dtSec = Math.max(0, stepAtRead - this.lastUpdateStep) * p.secondsPerStep;
+    const dtSteps = Math.max(0, stepAtRead - this.lastUpdateStep);
+    const dtSec = dtSteps * p.secondsPerStep;
     const dtH = dtSec / 3600;
     this.lastUpdateStep = stepAtRead;
+    this.tracker.hFuseBias = p.fuseBias;
+    this.readLaneCounters(words);
+    let events: readonly ColonyEvent[] = [];
 
     if (grid) {
       const w = this.labelDown.w;
       const lab = this.dropSpecks(labelComponents(grid, w, w, this.labelThreshold, { connectivity: 8, minCells: 4 }), grid, p.minColonyAgents);
       const res = this.tracker.update(lab.labels, lab.components, { alivePerSlot: this.alivePerSlot });
+      events = res.events;
       this.lastLabeling = res;
       this.lastLabelingStep = stepAtRead;
       // Agents (estimated from the density grid) per slot, for colonies that appear without a parent.
@@ -653,12 +966,16 @@ export class PhysarumSim {
     }
     const colonies = this.tracker.colonies;
     for (const c of colonies) c.alive = this.alivePerSlot[c.slot] ?? c.alive;
+    if (grid) this.applyLaneAssign(stepAtRead, colonies);
 
     // Food: bites since last update become nutrient, credited to the colony on top of the food.
     const labW = this.labelDown.w;
     let anyFoodChange = false;
     const intakeBySlot = new Float64Array(64);
+    const corrective = new Float64Array(this.laneIntake.length);
     this.food.forEach((f, idx) => {
+      const fb = words[S_FOOD_FIRST + idx] ?? NO_STEP;
+      f.firstBiteStep = fb === NO_STEP ? -1 : fb - 1;
       const bites = words[S_FOOD + idx] ?? 0;
       const delta = bites - f.bitesSeen;
       f.bitesSeen = bites;
@@ -679,11 +996,16 @@ export class PhysarumSim {
       if (col) { col.intakeP += take * fp; col.intakeC += take * (1 - fp); }
       const li = this.laneIntake[f.lane];
       if (li) { li.P += take * fp; li.C += take * (1 - fp); }
+      if (f.corrective && f.lane < corrective.length) corrective[f.lane] = (corrective[f.lane] ?? 0) + take;
     });
+    this.updateHunger(dtH, corrective);
     if (this.updateFoodBalance()) this.foodDirty = true;
     if (anyFoodChange) this.foodDirty = true;
     else if (this.food.length > 0 && Math.floor(stepAtRead / 600) !== Math.floor((stepAtRead - dtSec / p.secondsPerStep) / 600)) this.foodDirty = true; // refresh emission strength now and then
 
+    this.updateHabituation(colonies, words, dtSteps, dtH);
+    this.updateAnticipation(colonies, events, stepAtRead * p.secondsPerStep, dtSec);
+    this.updateSessions(colonies);
     for (const c of colonies) {
       const intake = intakeBySlot[c.slot] ?? 0;
       c.massBudget += intake * p.massPerNutrient;
@@ -713,7 +1035,9 @@ export class PhysarumSim {
     }
   }
 
-  private humidityUnder(c: ColonyRecord): number {
+  private humidityUnder(c: ColonyRecord): number { return this.coarseUnder(this.humidity, c); }
+
+  private coarseUnder(mirror: Float32Array, c: ColonyRecord): number {
     const w = this.fields.get('humidity').w;
     const k = this.labelDown.w / w; // label cells per humidity cell
     const x = Math.min(w - 1, Math.max(0, Math.floor(c.cx / k)));
@@ -723,7 +1047,7 @@ export class PhysarumSim {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const xx = x + dx; const yy = y + dy;
       if (xx < 0 || yy < 0 || xx >= w || yy >= w) continue;
-      s += this.humidity[yy * w + xx] ?? 0; n++;
+      s += mirror[yy * w + xx] ?? 0; n++;
     }
     return n ? s / n : 0;
   }
@@ -793,11 +1117,194 @@ export class PhysarumSim {
       const p = this.params[f.lane] ?? this.params[0]!;
       const li = this.laneIntake[f.lane];
       let b = 0;
-      if (p.nutrientBalance > 0.5 && f.P0 + f.C0 > 0 && li) b = foodBalance(li.P, li.C, f.P0 / (f.P0 + f.C0), p.targetPC, p.nbGain, p.nbPrior);
+      f.corrective = false;
+      if (p.nutrientBalance > 0.5 && f.P0 + f.C0 > 0 && li) {
+        const r = f.P0 / (f.P0 + f.C0);
+        b = foodBalance(li.P, li.C, r, p.targetPC, p.nbGain, p.nbPrior);
+        f.corrective = isCorrective(li.P, li.C, r, p.targetPC, p.nbPrior);
+        if (f.corrective) b += p.nbHunger * (this.laneHunger[f.lane] ?? 0);
+      }
       f.bal = b;
       if (Math.abs(b - (this.balSent[idx] ?? 0)) >= BAL_EPS) changed = true;
     });
     return changed;
+  }
+
+  /** Per-lane GPU counters: locomotion (measureSpeed), first contact with repellent (sessions). */
+  private readLaneCounters(words: Uint32Array): void {
+    const nl = Math.min(this.laneMove.length, 128);
+    for (let l = 0; l < nl; l++) {
+      const m = words[S_LANE_MOVE + l] ?? 0; const st = words[S_LANE_STEPS + l] ?? 0;
+      this.laneMove[l] = (this.laneMove[l] ?? 0) + ((m - (this.prevMove[l] ?? 0)) >>> 0) / MOVE_FX;
+      this.laneAgentSteps[l] = (this.laneAgentSteps[l] ?? 0) + ((st - (this.prevSteps[l] ?? 0)) >>> 0);
+      this.prevMove[l] = m; this.prevSteps[l] = st;
+    }
+    this.laneContact.length = nl;
+    for (let l = 0; l < nl; l++) { const c = words[S_LANE_CONTACT + l] ?? NO_STEP; this.laneContact[l] = c === NO_STEP ? -1 : c - 1; }
+  }
+  /** Step an agent of each lane first stood on repellent agar since the lane's last reset (-1: never). */
+  readonly laneContact: number[] = [];
+
+  /**
+   * Nutrient hunger (D5): a lane whose cumulative intake is off target and that ate none of the foods that would
+   * correct it since the last update grows hungry (0..1 over hungerHours at a deficit of hungerDev or more); eating a
+   * corrective food, or sitting at the target, lets the hunger fade (hungerFade). Corrective foods read
+   * b + nbHunger * hunger (updateFoodBalance), so their emission and sensing pull grow until the mold re-grows a
+   * tube to one of them.
+   */
+  private updateHunger(dtH: number, corrective: Float64Array): void {
+    for (let l = 0; l < this.laneHunger.length; l++) {
+      const p = this.params[l] ?? this.params[0]!;
+      const li = this.laneIntake[l];
+      if (!li || p.nutrientBalance <= 0.5 || p.nbHunger <= 0) { this.laneHunger[l] = 0; continue; }
+      const t = p.targetPC / (1 + p.targetPC);
+      const tot = li.P + li.C + p.nbPrior;
+      const x = tot > 0 ? (li.P + p.nbPrior * t) / tot : t;
+      const deficit = Math.min(1, Math.abs(t - x) / Math.max(1e-6, p.hungerDev));
+      const hasCorrective = this.food.some((f) => f.lane === l && f.corrective && f.P + f.C > 0);
+      const h = this.laneHunger[l] ?? 0;
+      if (!hasCorrective || (corrective[l] ?? 0) > 0 || deficit <= 0) this.laneHunger[l] = h * Math.exp(-dtH / Math.max(1e-6, p.hungerFade));
+      else this.laneHunger[l] = Math.min(1, h + (dtH / Math.max(1e-6, p.hungerHours)) * deficit);
+    }
+  }
+
+  /**
+   * Habituation (Boisseau et al. 2016): exposure is the share of a colony's agent-steps on repellent agar since the
+   * last update over habContactRef (capped at 1); h falls toward habMin at habRate per hour of full exposure and
+   * recovers toward 1 at habRecover per hour without exposure. Unset h (0) reads as naive (1).
+   */
+  private updateHabituation(colonies: readonly ColonyRecord[], words: Uint32Array, dtSteps: number, dtH: number): void {
+    const p = this.params[0]!;
+    const delta = new Float64Array(64);
+    for (let k = 0; k < 64; k++) {
+      const v = words[S_REPEL_SLOT + k] ?? 0;
+      delta[k] = (v - (this.prevRepel[k] ?? 0)) >>> 0;
+      this.prevRepel[k] = v;
+    }
+    for (const c of colonies) {
+      if (!(c.h > 0)) c.h = 1;
+      if (dtSteps <= 0) continue;
+      const share = (delta[c.slot] ?? 0) / Math.max(1, c.alive * dtSteps);
+      const e = Math.min(1, share / Math.max(1e-9, p.habContactRef));
+      const lo = Math.min(1, Math.max(0, p.habMin));
+      let h = c.h;
+      if (e > 0) h = lo + (h - lo) * Math.exp(-p.habRate * e * dtH);
+      h = 1 - (1 - h) * Math.exp(-p.habRecover * (1 - e) * dtH);
+      c.h = Math.min(1, Math.max(lo, h));
+    }
+  }
+
+  /** After a lane reset, the first labeling assigns each colony of the lane the h and budget of its nearest inoculum. */
+  private applyLaneAssign(stepAtRead: number, colonies: readonly ColonyRecord[]): void {
+    if (this.pendingAssign.length === 0) return;
+    const k = this.size / this.labelDown.w;
+    for (let i = this.pendingAssign.length - 1; i >= 0; i--) {
+      const pa = this.pendingAssign[i]!;
+      if (stepAtRead <= pa.step) continue;
+      const mine = colonies.filter((c) => laneAt(this.layout, (c.cx + 0.5) * k, (c.cy + 0.5) * k) === pa.lane);
+      if (mine.length === 0) continue;
+      const groups = pa.inocula.map(() => [] as ColonyRecord[]);
+      for (const c of mine) {
+        let best = 0; let bd = Infinity;
+        pa.inocula.forEach((ino, j) => { const dd = Math.hypot((c.cx + 0.5) * k - ino.x, (c.cy + 0.5) * k - ino.y); if (dd < bd) { bd = dd; best = j; } });
+        groups[best]!.push(c);
+      }
+      pa.inocula.forEach((ino, j) => {
+        const g = groups[j]!;
+        const cells = g.reduce((a, c) => a + c.cells, 0);
+        for (const c of g) {
+          c.h = ino.h; c.massBudget = ino.budget * (c.cells / Math.max(1, cells));
+          c.starveSeconds = 0; c.intakeP = 0; c.intakeC = 0; c.state = ColonyState.ACTIVE; c.dryness = 0;
+        }
+      });
+      this.pendingAssign.splice(i, 1);
+    }
+  }
+
+  /** Open sessions take the latest first contact, first bite and alive-weighted h of their lane. */
+  private updateSessions(colonies: readonly ColonyRecord[]): void {
+    if (this.laneSessions.length === 0) return;
+    const k = this.size / this.labelDown.w;
+    const open = new Map<number, LaneSession>();
+    for (const se of this.laneSessions) open.set(se.lane, se); // the last one per lane
+    for (const [lane, se] of open) {
+      se.contact = this.laneContact[lane] ?? -1;
+      let bite = -1;
+      for (const f of this.food) if (f.lane === lane && (f.firstBiteStep ?? -1) >= 0 && (bite < 0 || (f.firstBiteStep ?? -1) < bite)) bite = f.firstBiteStep ?? -1;
+      se.bite = bite;
+      let wS = 0; let hS = 0;
+      for (const c of colonies) {
+        if (laneAt(this.layout, (c.cx + 0.5) * k, (c.cy + 0.5) * k) !== lane) continue;
+        const w = Math.max(1, c.alive); wS += w; hS += w * (c.h > 0 ? c.h : 1);
+      }
+      if (wS > 0) se.h = hS / wS;
+    }
+  }
+
+  /**
+   * Anticipation (Saigusa et al. 2008). Each colony keeps a bank of ANTIC_BANK oscillators with periods log spaced
+   * from anticMinMin to anticMaxMin. A stress onset (cold or dry under the colony rising through 0.5) resets every
+   * phase; an oscillator that completed about one cycle since the previous onset (round(dt / T) = 1) moves its memory M
+   * by anticGain toward cos(2 pi dt / T)^2 (the others keep theirs); the onset then re-expresses M as the
+   * amplitude A (A = max(A, M)). A decays over anticDecayCycles of the oscillator's own period, M over
+   * anticMemoryHours. The colony slows by anticAmp * max_k A_k * exp(anticSharp * (cos(phase_k) - 1)), so it slows
+   * at the expected pulse times, fading after 1 to 3 cycles, and one later pulse brings the slowdowns back.
+   */
+  private updateAnticipation(colonies: readonly ColonyRecord[], events: readonly ColonyEvent[], tSec: number, dtSec: number): void {
+    const p = this.params[0]!;
+    this.anticSlow.fill(0);
+    if (p.anticipation > 0.5) {
+      const periods = anticPeriods(p.anticMinMin, p.anticMaxMin);
+      for (const e of events) {
+        if (e.type !== 'split') continue;
+        const par = this.antic.get(e.parent);
+        if (!par) continue;
+        for (const ch of e.children) if (!this.antic.has(ch)) this.antic.set(ch, { tLast: par.tLast, A: par.A.slice(), M: par.M.slice(), prevStress: par.prevStress, onsets: par.onsets });
+      }
+      const seen = new Set<number>();
+      for (const c of colonies) {
+        seen.add(c.id);
+        const stress = this.stressUnder(c);
+        let st = this.antic.get(c.id);
+        if (!st) { st = { tLast: -Infinity, A: new Float64Array(ANTIC_BANK), M: new Float64Array(ANTIC_BANK), prevStress: stress, onsets: 0 }; this.antic.set(c.id, st); }
+        const memK = Math.exp(-dtSec / Math.max(1, p.anticMemoryHours * 3600));
+        for (let j = 0; j < ANTIC_BANK; j++) {
+          st.A[j] = (st.A[j] ?? 0) * Math.exp(-dtSec / Math.max(1, p.anticDecayCycles * (periods[j] ?? 1)));
+          st.M[j] = (st.M[j] ?? 0) * memK;
+        }
+        if (stress >= 0.5 && st.prevStress < 0.5) anticOnset(st, tSec, periods, p.anticGain);
+        st.prevStress = stress;
+        if (Number.isFinite(st.tLast) && c.slot > 0 && c.slot < ANTIC_WORDS) {
+          let s = 0;
+          for (let j = 0; j < ANTIC_BANK; j++) {
+            const th = (2 * Math.PI * (tSec - st.tLast)) / (periods[j] ?? 1);
+            s = Math.max(s, (st.A[j] ?? 0) * Math.exp(p.anticSharp * (Math.cos(th) - 1)));
+          }
+          this.anticSlow[c.slot] = Math.min(0.95, p.anticAmp * s);
+        }
+      }
+      for (const id of [...this.antic.keys()]) if (!seen.has(id)) this.antic.delete(id);
+    }
+    this.device.queue.writeBuffer(this.tableBuf, (this.foodBalOffset + MAX_FOOD) * 4, this.anticSlow);
+  }
+
+  /** Cold or dry stress under a colony (0..1): max(0.5 - temperature, humidityRef - humidity) / anticStress. */
+  private stressUnder(c: ColonyRecord): number {
+    const p = this.params[0]!;
+    const hum = this.humidityUnder(c);
+    const temp = this.coarseUnder(this.temperature, c);
+    return Math.min(1, Math.max(0, Math.max(0.5 - temp, p.humidityRef - hum) / Math.max(1e-6, p.anticStress)));
+  }
+
+  /** Anticipation memory of a colony (for the UI and tests): onsets seen and the strongest remembered period (sim s). */
+  anticipationOf(colonyId: number): { onsets: number; period: number; memory: number } | null {
+    const st = this.antic.get(colonyId);
+    if (!st) return null;
+    const p = this.params[0]!;
+    const periods = anticPeriods(p.anticMinMin, p.anticMaxMin);
+    let j = 0;
+    for (let i = 1; i < ANTIC_BANK; i++) if ((st.M[i] ?? 0) > (st.M[j] ?? 0)) j = i;
+    return { onsets: st.onsets, period: periods[j] ?? 0, memory: st.M[j] ?? 0 };
   }
 
   private lastSlotGrid: Uint8Array | null = null;
@@ -828,6 +1335,45 @@ export class PhysarumSim {
     this.fields.destroy(); this.ops.destroy(); this.agents.destroy(); this.thickness.destroy(); this.viewTex?.destroy(); for (const b of this.viewUniforms) b.destroy();
     for (const b of [this.layoutBuf, this.prmBuf, this.simState, this.tableBuf, this.foodBuf, this.cutBuf, this.cutRBuf, this.staging, this.labelDown.buffer, this.labelStaging]) b.destroy();
   }
+}
+
+/**
+ * Nutrient hunger: a food is corrective for intake (P, C) when it lies on the far side of the target ratio from the
+ * intake (protein fractions r and x either side of t), so eating it moves the intake toward the target.
+ */
+export function isCorrective(P: number, C: number, r: number, target: number, prior: number): boolean {
+  const t = target / (1 + target);
+  const tot = P + C + prior;
+  if (!(tot > 0)) return false;
+  const x = (P + prior * t) / tot;
+  return (r - t) * (t - x) > 0;
+}
+
+/** Oscillator bank periods in sim seconds, ANTIC_BANK of them log spaced from minMin to maxMin sim minutes. */
+export function anticPeriods(minMin: number, maxMin: number, n = ANTIC_BANK): Float64Array {
+  const lo = Math.max(1e-3, Math.min(minMin, maxMin)) * 60; const hi = Math.max(minMin, maxMin) * 60;
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) out[i] = lo * Math.pow(hi / lo, n > 1 ? i / (n - 1) : 0);
+  return out;
+}
+
+/** A stress onset at tSec: reinforce the oscillators that matched the interval since the last onset, reset phases, re-express memory. */
+export function anticOnset(st: { tLast: number; A: Float64Array; M: Float64Array; onsets: number }, tSec: number, periods: Float64Array, gain: number): void {
+  if (Number.isFinite(st.tLast) && tSec > st.tLast) {
+    const dt = tSec - st.tLast;
+    for (let j = 0; j < periods.length; j++) {
+      // Only oscillators that ran about one cycle since the last onset learn from this interval: their memory moves
+      // toward the match cos(2 pi dt / T)^2. Others are left alone (a long quiet spell does not erase the rhythm).
+      const cyc = dt / (periods[j] ?? 1);
+      if (Math.round(cyc) !== 1) continue;
+      const c = Math.max(0, Math.cos(2 * Math.PI * cyc));
+      const m = st.M[j] ?? 0;
+      st.M[j] = m + gain * (c * c - m);
+    }
+  }
+  st.tLast = tSec;
+  st.onsets++;
+  for (let j = 0; j < periods.length; j++) st.A[j] = Math.max(st.A[j] ?? 0, st.M[j] ?? 0);
 }
 
 /** A painter given in dish units of one lane, mapped to whole-field units (image painters are not supported). */

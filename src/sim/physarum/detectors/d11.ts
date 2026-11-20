@@ -7,14 +7,16 @@
 //   3. a later merge joined a colony carrying the left half's h with one
 //      carrying the right half's h, and the merged colony's h equals the
 //      mass-weighted blend of its parents' h (weights = the alive counts the
-//      tracker used at that labeling, captured by the scenario) within
-//      `d11Tolerance` (default 0.05, relative to the expected blend),
+//      tracker used at that labeling, captured by the scenario), pulled toward
+//      the most habituated parent by the merge's fusion bias (fuseH, TECH 2.3;
+//      M5), within `d11Tolerance` (default 0.05, relative to the expected blend),
 //   4. at or after that merge the labels show exactly 1 significant colony.
 // Cross-snapshot memory: meta.history, meta.merges and meta.setH accumulate
 // over the run, so this is a pure function evaluated in mode `final`.
 
 import type { DetectorInput, DetectorResult } from '../../../core/detectors';
 import { asPhysarumMeta, eventsOf, type MergeEntry, type PhysarumMeta } from './meta';
+import { fuseH } from '../colonies/tracker';
 
 export const D11_ID = 'physarum.d11';
 
@@ -30,12 +32,9 @@ export interface D11Measure {
   singleAt: number;
 }
 
-export function blendH(parents: readonly { h: number; alive: number }[]): number {
-  let w = 0;
-  let s = 0;
-  for (const p of parents) { w += p.alive; s += p.alive * p.h; }
-  if (w > 0) return s / w;
-  return parents.length ? parents.reduce((a, p) => a + p.h, 0) / parents.length : Number.NaN;
+export function blendH(parents: readonly { h: number; alive: number }[], bias = 0): number {
+  // fuseH: mass-weighted, pulled toward the most habituated parent by the fusion bias the merge used (fuseBias).
+  return fuseH(parents.map((p) => ({ h: p.h, w: p.alive })), bias);
 }
 
 export function measureD11(meta: PhysarumMeta, cutTick: number): D11Measure {
@@ -53,7 +52,7 @@ export function measureD11(meta: PhysarumMeta, cutTick: number): D11Measure {
     const sides = new Set(e.parents.filter((p) => p.alive > 0).map((p) => side(p.h)));
     if (sides.size < 2) continue;
     m.merge = e;
-    m.expectedH = blendH(e.parents);
+    m.expectedH = blendH(e.parents, e.bias ?? 0);
     m.measuredH = e.child.h;
     m.relError = Math.abs(m.measuredH - m.expectedH) / Math.max(1e-9, Math.abs(m.expectedH));
     break;

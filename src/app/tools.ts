@@ -4,10 +4,9 @@
 // Macro and Bench alike. Light the player paints is also drawn: it goes into the floor's level mask
 // (R = light on the agar), the same texture the Tokyo light mask uses.
 // M5 tray (PLAN M5 task 7): food tablets = sim.addFood with the tablet's P and C; bitter bridge =
-// a repel strip plus a rendered agar slab (render/level.ts BridgeStrips); fuse = a wet strip that
-// draws two plasmodia together (until the sim exposes fusePlasmodia); the environment controller and
-// the strain selector act through hooks the behavior work exposes (setPulseSchedule, setStrain), with
-// fallbacks noted at each hook.
+// a persistent quinine strip (sim.addBitterBridge) plus a rendered agar slab (render/level.ts BridgeStrips); fuse = an attractant strip that
+// draws two plasmodia together (sim.fusePlasmodia); the environment controller and the strain selector act
+// through hooks (sim.setPulseSchedule; setStrain still falls back as noted at its hook).
 import * as THREE from 'three/webgpu';
 import { AGAR_TOP, DISH_R } from '../render/floor.ts';
 import type { LookApi, LookShellApi } from '../render/look.ts';
@@ -46,16 +45,25 @@ export const BRIDGE_REPEL = 0.8;
  * falls back as noted, so the UI works before the behavior models land.
  */
 export interface SimToolHooks {
-  /** TODO(setPulseSchedule): periodic cold or dry pulses (level 8, D7). null stops them. No fallback: the card shows "waiting for the sim". */
+  /** Periodic cold or dry pulses (level 8, D7): PhysarumSim.setPulseSchedule (minutes converted to sim seconds). null stops them. */
   setPulseSchedule?(s: PulseSchedule | null): void;
-  /** TODO(fusePlasmodia): join the two plasmodia nearest a and b (level 7 transfer by fusion). Fallback: a wet strip between them. */
+  /** Join the two plasmodia at a and b (level 7 transfer by fusion): PhysarumSim.fusePlasmodia. */
   fusePlasmodia?(a: DishPoint, b: DishPoint): void;
-  /** TODO(addBitterBridge): a persistent bitter strip the mold can habituate to. Fallback: the decaying repel channel. */
+  /** A persistent quinine strip the mold can habituate to: PhysarumSim.addBitterBridge. */
   addBitterBridge?(a: DishPoint, b: DishPoint, halfWidth: number): void;
   /** TODO(setStrain): switch the strain (params and gel tint). Fallback: genome written into every lane's params. */
   setStrain?(id: string): void;
 }
-const hooksOf = (look: Look): SimToolHooks => look.sim as unknown as SimToolHooks;
+const hooksOf = (look: Look): SimToolHooks => {
+  const sim = look.sim;
+  const own = sim as unknown as SimToolHooks;
+  return {
+    setPulseSchedule: (s) => sim.setPulseSchedule(s ? { interval: s.intervalMin * 60, duration: s.durationMin * 60, kind: s.kind, count: s.count } : null),
+    fusePlasmodia: (a, b) => { sim.fusePlasmodia(a.x, a.y, b.x, b.y); },
+    addBitterBridge: (a, b, halfWidth) => { sim.addBitterBridge(a.x, a.y, b.x, b.y, halfWidth, 'quinine'); },
+    ...(typeof own.setStrain === 'function' ? { setStrain: own.setStrain.bind(sim) } : {}),
+  };
+};
 /** True when the sim exposes the pulse scheduler (the env card says so when it does not). */
 export const hasPulseHook = (look: Look | null): boolean => !!look && typeof hooksOf(look).setPulseSchedule === 'function';
 

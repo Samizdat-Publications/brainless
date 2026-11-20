@@ -3,6 +3,7 @@ export {
   ColonyTracker,
   ColonyState,
   defaultColonySeed,
+  fuseH,
   mostActiveState,
   type ColonyStateValue,
   type ColonyRecord,

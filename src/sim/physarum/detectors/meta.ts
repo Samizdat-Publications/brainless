@@ -48,6 +48,8 @@ export interface MergeColony {
  */
 export interface MergeEntry {
   t: number;
+  /** Fusion bias toward the most habituated parent in force at the merge (fuseH; absent or 0 = mass-weighted). */
+  bias?: number;
   /** Surviving colony after the merge. */
   child: MergeColony;
   /** The survivor before the merge plus every colony id that vanished at this labeling. */
@@ -106,7 +108,31 @@ export interface PhysarumMeta {
   /** Multi-lane runs and intake bookkeeping (M5). Optional in older metas. */
   lanes?: LanesMeta;
   intakeHistory?: IntakeEntry[];
+  /** Lane sessions ("days", D6): first contact with repellent and first bite per session. */
+  sessions?: SessionRow[];
+  /** Pulses applied (D7): start and end step and lanes. */
+  pulses?: { start: number; end: number; lanes: number[] }[];
+  /** Mean locomotion per lane between updates (cells per agent-step; measureSpeed on), D7. */
+  speedHistory?: SpeedEntry[];
+  /** Simulated seconds per step (to turn step counts into time). */
+  secondsPerStep?: number;
 }
+
+/** One lane session (a habituation "day"); steps are -1 until seen. */
+export interface SessionRow {
+  lane: number;
+  day: number;
+  start: number;
+  contact: number;
+  bite: number;
+  /** h of each inoculum at the session start. */
+  h0: number[];
+  /** Alive-weighted h of the lane's colonies at the last update of the session. */
+  h: number;
+}
+
+/** Mean speed per lane over the interval ending at step t. */
+export interface SpeedEntry { t: number; v: number[] }
 
 /** A colony counts toward `n` when it holds at least this fraction of all labeled cells. */
 export const SIGNIFICANT_FRACTION = 0.05;

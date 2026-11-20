@@ -10,7 +10,7 @@ export interface ParamDef {
   min: number;
   max: number;
   step?: number;
-  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env' | 'diet';
+  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env' | 'diet' | 'learning';
   gpu: boolean;
   /** CPU-side parameter read per lane (food logic), so lane groups may override it like a GPU parameter. */
   perLane?: boolean;
@@ -69,6 +69,26 @@ export const PARAM_DEFS = [
   { key: 'nbEmit', perLane: true, value: 1, min: 0, max: 4, step: 0.05, group: 'diet', gpu: false, note: 'food chemo emission times exp(nbEmit * b)' },
   { key: 'balKill', value: 0.05, min: 0, max: 0.5, step: 0.005, group: 'diet', gpu: true, note: 'death chance per growth check of an agent on a food disk with preference b < 0, times -b: the mold pulls biomass off foods that unbalance its diet (births elsewhere replace it, so mass moves rather than shrinks)' },
   { key: 'wBalance', value: 10, min: 0, max: 50, step: 0.5, group: 'diet', gpu: true, note: 'sensing weight of a food disk under the sensor, times its preference b (agents gather on foods that balance the diet and leave the others)' },
+  // Nutrient hunger (sim.ts updateHunger): a lane whose intake ratio is off target and that is not eating any food
+  // that would correct it grows hungry for that nutrient; corrective foods then read b + nbHunger * hunger (emission
+  // times exp(nbEmit * b) and the sensing bonus grow with it), so the mold re-grows a tube it lost. Eating a
+  // corrective food lets the hunger fade.
+  { key: 'nbHunger', perLane: true, value: 2, min: 0, max: 6, step: 0.1, group: 'diet', gpu: false, note: 'nutrient hunger gain: corrective foods (eating them moves intake toward the target) read b + nbHunger * hunger, hunger 0..1 (0 = off)' },
+  { key: 'hungerHours', perLane: true, value: 0.5, min: 0.01, max: 24, step: 0.01, group: 'diet', gpu: false, note: 'sim hours of eating no corrective food, at full deficit, for hunger to grow from 0 to 1' },
+  { key: 'hungerFade', perLane: true, value: 0.25, min: 0.01, max: 24, step: 0.01, group: 'diet', gpu: false, note: 'hunger time constant (sim hours) of decay while the lane eats a corrective food or sits at the target' },
+  { key: 'hungerDev', perLane: true, value: 0.02, min: 0.001, max: 0.3, step: 0.001, group: 'diet', gpu: false, note: 'deficit (target minus intake protein fraction, absolute) at which hunger grows at full rate (2:1 is 0.667; 2.3:1 is 0.697)' },
+  // Habituation (Boisseau, Vogel and Dussutour 2016): colony state h (1 naive, down to habMin) scales repellent
+  // aversion (wRepel * repel * h when sensing) and the slowdown on repellent agar (repelSlow, repelDiv). Exposure
+  // is the share of the colony's agent-steps spent on repellent; h falls while exposed and recovers slowly
+  // without exposure (sim.ts updateHabituation). Fusion biases the merged h toward the habituated parent (fuseBias).
+  { key: 'habRate', value: 0.4, min: 0, max: 20, step: 0.05, group: 'learning', gpu: false, note: 'habituation per sim hour at full exposure: dh = -habRate * exposure * (h - habMin) * dt' },
+  { key: 'habMin', value: 0.1, min: 0, max: 1, step: 0.01, group: 'learning', gpu: false, note: 'floor of h (a fully habituated colony still reads this much of the repellent)' },
+  { key: 'habRecover', value: 0.005, min: 0, max: 1, step: 0.001, group: 'learning', gpu: false, note: 'recovery per sim hour without exposure: dh = habRecover * (1 - h) * dt (Boisseau: aversion partly back after 2 days of rest)' },
+  { key: 'habContactRef', value: 0.0002, min: 0.00001, max: 1, step: 0.00001, group: 'learning', gpu: false, note: 'share of the colony agent-steps on repellent agar that counts as full exposure (exposure = min(1, share / habContactRef); 0.0002 is about 4 agents of 20000, so any contact counts)' },
+  { key: 'habContactMin', value: 0.1, min: 0, max: 10, step: 0.01, group: 'learning', gpu: true, note: 'repellent value from which an agent counts as touching it (exposure, first-contact timing)' },
+  { key: 'repelSlow', value: 2, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'time dilation on repellent agar: speed, front pressure and division are divided by 1 + repelSlow * repel * h and the front-ness clock runs that much slower, so a bitter bridge delays the crossing in proportion; deaths there are dilated too (the mold hesitates; habituation shortens it)' },
+  { key: 'repelDiv', value: 0, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'extra division slowdown on repellent agar: division chance divided by 1 + (repelSlow + repelDiv) * repel * h (0 = division dilated like the rest)' },
+  { key: 'fuseBias', value: 0.9, min: 0, max: 1, step: 0.01, group: 'learning', gpu: false, note: 'fusion: merged h = mix(mass-weighted h, lowest parent h, fuseBias) (Vogel and Dussutour 2016: a fused naive mold behaves like the habituated one)' },
   // growth
   { key: 'growthEvery', value: 4, min: 1, max: 32, step: 1, group: 'growth', gpu: true, note: 'steps between growth and death checks per agent' },
   { key: 'growthRadius', value: 3, min: 1, max: 8, step: 1, group: 'growth', gpu: false, note: 'density box filter radius (cells)' },
@@ -141,6 +161,23 @@ export const PARAM_DEFS = [
   // environment
   { key: 'secondsPerStep', value: 2, min: 0.1, max: 60, group: 'env', gpu: false, note: 'simulated seconds per step' },
   { key: 'temperatureSpeed', value: 0, min: 0, max: 2, step: 0.05, group: 'env', gpu: true, note: 'speed change per unit temperature away from 0.5' },
+  { key: 'drySpeed', value: 0, min: 0, max: 4, step: 0.05, group: 'env', gpu: true, note: 'speed times max(0.1, 1 - drySpeed * max(0, humidityRef - humidity)) (a dry pulse slows locomotion; 0 = off)' },
+  { key: 'humidityRef', value: 0.8, min: 0, max: 1, step: 0.01, group: 'env', gpu: true, note: 'humidity below which drySpeed slows locomotion, and the comfortable humidity anticipation measures stress against' },
+  { key: 'measureSpeed', value: 0, min: 0, max: 1, step: 1, group: 'env', gpu: true, note: 'harness: 1 = agents add their displacement and agent-steps to per-lane counters (locomotion speed for D7); costs a global atomic per agent step' },
+  // Anticipation (Saigusa et al. 2008): each colony keeps a bank of oscillators of periods anticMinMin to anticMaxMin
+  // (sim minutes, log spaced). A stress onset (cold or dry, read under the colony) resets every phase; the oscillators
+  // whose period matched the interval since the previous onset are reinforced (memory M), the rest fade; each onset
+  // re-expresses the memory as amplitude A, which then decays over anticDecayCycles of its own period. The colony
+  // slows by anticAmp * max_k A_k * exp(anticSharp * (cos(phase_k) - 1)), i.e. at the expected pulse times.
+  { key: 'anticipation', value: 1, min: 0, max: 1, step: 1, group: 'oscillator', gpu: false, note: 'anticipation toggle (Saigusa et al. 2008): 1 = colonies entrain to periodic cold or dry pulses and slow at the expected times' },
+  { key: 'anticAmp', value: 0.6, min: 0, max: 1, step: 0.01, group: 'oscillator', gpu: false, note: 'anticipatory slowdown at full amplitude (speed times 1 - anticAmp * A)' },
+  { key: 'anticGain', value: 0.6, min: 0, max: 1, step: 0.01, group: 'oscillator', gpu: false, note: 'memory update per onset: M moves this far toward the match (cos of the phase error, one cycle per interval only)' },
+  { key: 'anticDecayCycles', value: 1.5, min: 0.1, max: 20, step: 0.1, group: 'oscillator', gpu: false, note: 'expressed amplitude decays with a time constant of this many of its own periods (slowdowns fade after 1 to 3 cycles)' },
+  { key: 'anticMemoryHours', value: 48, min: 0.1, max: 1000, step: 0.1, group: 'oscillator', gpu: false, note: 'memory M time constant (sim hours): a single later pulse re-expresses what is left (one-shot recall)' },
+  { key: 'anticSharp', value: 4, min: 0.5, max: 50, step: 0.5, group: 'oscillator', gpu: false, note: 'sharpness of the slowdown around phase 0 (von Mises kappa; 4 gives about a sixth of a cycle at half depth)' },
+  { key: 'anticMinMin', value: 10, min: 1, max: 600, step: 1, group: 'oscillator', gpu: false, note: 'shortest oscillator period in the bank (sim minutes)' },
+  { key: 'anticMaxMin', value: 180, min: 2, max: 2000, step: 1, group: 'oscillator', gpu: false, note: 'longest oscillator period in the bank (sim minutes)' },
+  { key: 'anticStress', value: 0.2, min: 0.01, max: 1, step: 0.01, group: 'oscillator', gpu: false, note: 'stress = max((0.5 - temperature), (humidityRef - humidity)) / anticStress, clamped 0..1; an onset is a rise through 0.5' },
 ] as const satisfies readonly ParamDef[];
 
 export type ParamKey = (typeof PARAM_DEFS)[number]['key'];

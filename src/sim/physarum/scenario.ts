@@ -59,6 +59,7 @@ import type { PhysarumSim } from './sim.ts';
 import type { ColonyEvent, ColonyUpdateResult } from './colonies/index.ts';
 import {
   SIGNIFICANT_FRACTION, type ColonyRow, type FoodRow, type HistoryEntry, type IntakeEntry, type MergeColony, type MergeEntry, type PhysarumMeta,
+  type SessionRow, type SpeedEntry,
 } from './detectors/meta.ts';
 import { registerPhysarumDetectors } from './detectors/index.ts';
 import type { ConsolidateStats } from './consolidate.ts';
@@ -77,6 +78,9 @@ class PhysarumScenario implements ScenarioInstance {
   private readonly down: ReturnType<PhysarumSim['ops']['downsampler']>;
   private readonly history: HistoryEntry[] = [];
   private readonly intakeHistory: IntakeEntry[] = [];
+  private readonly speedHistory: SpeedEntry[] = [];
+  private readonly lastMove: Float64Array;
+  private readonly lastSteps: Float64Array;
   private readonly merges: MergeEntry[] = [];
   private prevIdGrid: Int32Array | null = null;
   private readonly thickMode: boolean;
@@ -103,6 +107,8 @@ class PhysarumScenario implements ScenarioInstance {
       this.probeData[id] = [];
     }
     this.thicknessEvery = num(p, 'thicknessEverySteps', this.run.consolidator?.opts.everySteps ?? 500);
+    this.lastMove = new Float64Array(this.sim.laneMove.length);
+    this.lastSteps = new Float64Array(this.sim.laneAgentSteps.length);
     this.hookTracker();
   }
 
@@ -218,7 +224,7 @@ class PhysarumScenario implements ScenarioInstance {
           const base = refreshed > 0 ? refreshed : p.cells;
           parents.push({ id: pid, h: p.h, alive: base * fraction });
         }
-        this.merges.push({ t: this.sim.stepIndex, child: { id: childRec.id, h: childRec.h, alive: childRec.alive }, parents });
+        this.merges.push({ t: this.sim.stepIndex, bias: this.sim.tracker.hFuseBias, child: { id: childRec.id, h: childRec.h, alive: childRec.alive }, parents });
         if (this.merges.length > MERGE_CAP) this.merges.splice(0, this.merges.length - MERGE_CAP);
       }
     }
@@ -270,6 +276,15 @@ class PhysarumScenario implements ScenarioInstance {
     const prev = this.intakeHistory[this.intakeHistory.length - 1];
     const changed = !prev || lanes.some(([P, C], i) => P !== prev.lanes[i]?.[0] || C !== prev.lanes[i]?.[1]);
     if (changed && lanes.some(([P, C]) => P + C > 0) && this.intakeHistory.length < HISTORY_CAP) this.intakeHistory.push({ t: sim.stepIndex, lanes });
+    // Locomotion per lane since the last entry (only when some lane measures it).
+    if (sim.params.some((q) => q.measureSpeed > 0.5) && this.speedHistory.length < HISTORY_CAP) {
+      const v = Array.from(sim.laneMove, (m, i) => {
+        const dm = m - (this.lastMove[i] ?? 0); const ds = (sim.laneAgentSteps[i] ?? 0) - (this.lastSteps[i] ?? 0);
+        return ds > 0 ? dm / ds : 0;
+      });
+      if (v.some((x) => x > 0)) this.speedHistory.push({ t: sim.stepIndex, v });
+      this.lastMove.set(sim.laneMove); this.lastSteps.set(sim.laneAgentSteps);
+    }
   }
 
   meta(): Record<string, unknown> {
@@ -294,6 +309,9 @@ class PhysarumScenario implements ScenarioInstance {
       step: sim.stepIndex, simSeconds: sim.simSeconds, aliveTotal: sim.aliveTotal, dishMm: this.run.dishMm,
       colonies, food, history: this.history, merges: this.merges, setH: this.run.setHLog, probes: this.probeData, consolidation,
       lanes, intakeHistory: this.intakeHistory,
+      sessions: sim.laneSessions.map((x): SessionRow => ({ ...x, h0: [...x.h0] })),
+      pulses: sim.pulseLog.map((x) => ({ ...x, lanes: [...x.lanes] })),
+      speedHistory: this.speedHistory, secondsPerStep: sim.params[0]?.secondsPerStep ?? 2,
     };
     return m as unknown as Record<string, unknown>;
   }

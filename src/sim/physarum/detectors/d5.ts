@@ -72,3 +72,18 @@ export function detectD5(input: DetectorInput): DetectorResult {
   const detail = `${groupName}: ${lanes.map(fmt).join(', ')}; target ${target} plus or minus ${tol}${others.length ? `; ${others.join('; ')}` : ''}`;
   return { passed, value: worst, detail };
 }
+
+/**
+ * The level 6 medal metrics (src/data/levels/types.ts): diet.pcRatio, the judged lanes' mean final P:C;
+ * diet.mixed, true when no food on offer in those lanes is within `tol` of the target ratio (the mold had to mix
+ * its own diet).
+ */
+export function metricsD5(lanes: readonly D5Lane[], foods: readonly { lane?: number; P0?: number; C0?: number }[], target = 2, tol = 0.25): Record<'diet.pcRatio' | 'diet.mixed', number | boolean> {
+  const rs = lanes.map((l) => l.ratio).filter((r) => Number.isFinite(r));
+  const judged = new Set(lanes.map((l) => l.lane));
+  const offered = foods.filter((f) => judged.has(f.lane ?? 0) && (f.C0 ?? 0) > 0).map((f) => (f.P0 ?? 0) / (f.C0 ?? 1));
+  return {
+    'diet.pcRatio': rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : Number.NaN,
+    'diet.mixed': offered.length > 0 && offered.every((r) => Math.abs(r - target) > tol),
+  };
+}

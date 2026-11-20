@@ -8,7 +8,7 @@
 // readbackDiv, readbackPool). Readback, probes and detector bookkeeping stay in scenario.ts.
 
 import type { FieldPainter } from '../../core/fields/ops.ts';
-import { PhysarumSim, type Inoculum } from './sim.ts';
+import { PhysarumSim, BITTER_VALUE, type Inoculum, type BitterKind, type LaneInoculum, type PulseSchedule } from './sim.ts';
 import { defaultParams, withOverrides, PARAM_DEFS, type ParamDef, type Params } from './params.ts';
 import type { SetHEntry } from './detectors/meta.ts';
 import { loadLayout, mazeCorridorInoculum, type Layout } from './layouts.ts';
@@ -34,11 +34,11 @@ export function numArray(v: unknown, len: number, what: string): number[] {
 
 export interface ScenarioEvent {
   tick: number;
-  action: 'cut' | 'paint' | 'addFood' | 'water' | 'setHumidity' | 'setH' | 'layoutFood';
+  action: 'cut' | 'paint' | 'addFood' | 'water' | 'setHumidity' | 'setH' | 'layoutFood' | 'resetLane' | 'bitterBridge' | 'pulses' | 'fuse';
   raw: Record<string, unknown>;
 }
 
-const ACTIONS = new Set(['cut', 'paint', 'addFood', 'water', 'setHumidity', 'setH', 'layoutFood']);
+const ACTIONS = new Set(['cut', 'paint', 'addFood', 'water', 'setHumidity', 'setH', 'layoutFood', 'resetLane', 'bitterBridge', 'pulses', 'fuse']);
 
 function parseEvents(v: unknown): ScenarioEvent[] {
   if (v === undefined) return [];
@@ -50,6 +50,41 @@ function parseEvents(v: unknown): ScenarioEvent[] {
     return { tick: e.tick as number, action: e.action as ScenarioEvent['action'], raw: e };
   });
   return out.sort((a, b) => a.tick - b.tick);
+}
+
+/** resetLane inocula: { x, y, radius, agents, h? } with h a number or "carry" (dish units of the lane). */
+function parseLaneInocula(v: unknown): LaneInoculum[] {
+  if (!Array.isArray(v) || v.length === 0) throw new Error(`${PHYSARUM_KIND}: resetLane.inoculum must be a non-empty list`);
+  return v.map((o: unknown): LaneInoculum => {
+    if (!isObj(o)) throw new Error(`${PHYSARUM_KIND}: resetLane.inoculum entries must be objects`);
+    const h = o.h === undefined || o.h === 'carry' ? 'carry' : num(o, 'h');
+    return { x: num(o, 'x'), y: num(o, 'y'), radius: num(o, 'radius'), agents: Math.round(num(o, 'agents')), h };
+  });
+}
+
+/** A bitter bridge: { x0, y0, x1, y1, halfWidth, kind? = "quinine" } in dish units of a lane. */
+function parseBridge(o: Record<string, unknown>): { x0: number; y0: number; x1: number; y1: number; hw: number; kind: BitterKind } {
+  const kind = (o.kind ?? 'quinine') as string;
+  if (!(kind in BITTER_VALUE)) throw new Error(`${PHYSARUM_KIND}: bridge kind must be one of ${Object.keys(BITTER_VALUE).join(', ')}`);
+  return { x0: num(o, 'x0'), y0: num(o, 'y0'), x1: num(o, 'x1'), y1: num(o, 'y1'), hw: num(o, 'halfWidth'), kind: kind as BitterKind };
+}
+
+function parsePulses(o: Record<string, unknown>): PulseSchedule {
+  const kind = (o.kind ?? 'both') as string;
+  if (kind !== 'cold' && kind !== 'dry' && kind !== 'both') throw new Error(`${PHYSARUM_KIND}: pulses.kind must be cold, dry or both`);
+  const lanes = o.lanes === undefined ? undefined : (o.lanes as unknown[]).map((l) => { if (!Number.isInteger(l)) throw new Error(`${PHYSARUM_KIND}: pulses.lanes must be integers`); return l as number; });
+  return {
+    interval: num(o, 'interval'), duration: num(o, 'duration'), kind, count: num(o, 'count', 0), start: num(o, 'start', 0),
+    ...(lanes ? { lanes } : {}),
+    ...(o.coldTemperature !== undefined ? { coldTemperature: num(o, 'coldTemperature') } : {}),
+    ...(o.dryHumidity !== undefined ? { dryHumidity: num(o, 'dryHumidity') } : {}),
+  };
+}
+
+function lanesOf(v: unknown, what: string): number[] {
+  if (v === undefined) return [0];
+  if (!Array.isArray(v) || !v.every((l) => Number.isInteger(l) && (l as number) >= 0)) throw new Error(`${PHYSARUM_KIND}: ${what} must list lanes`);
+  return v as number[];
 }
 
 function listOf(v: unknown, what: string): Record<string, unknown>[] {
@@ -132,10 +167,12 @@ export class PhysarumRun {
       this.laneGroups.push({ name: g.name, lanes: g.lanes });
       const food = [...listOf(template.food, 'laneTemplate.food'), ...listOf(g.raw.food, `laneGroups.${g.name}.food`)];
       const paint = [...listOf(template.paint, 'laneTemplate.paint'), ...listOf(g.raw.paint, `laneGroups.${g.name}.paint`)];
+      const bridges = [...listOf(template.bridges, 'laneTemplate.bridges'), ...listOf(g.raw.bridges, `laneGroups.${g.name}.bridges`)].map(parseBridge);
       for (const lane of g.lanes) {
         if (Object.keys(g.overrides).length > 0) this.sim.setLaneParams(lane, g.overrides);
         for (const f of food) this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1), lane);
         for (const pt of paint) this.sim.paintLane(lane, parsePainter(pt));
+        for (const b of bridges) this.sim.addBitterBridge(b.x0, b.y0, b.x1, b.y1, b.hw, b.kind, lane);
       }
     }
     // laneFood: [{ lanes: [...], food: [...] }], extra food per lane in dish units (setups that vary across a group).
@@ -228,6 +265,10 @@ export class PhysarumRun {
       case 'setHumidity': num(r, 'value'); break;
       case 'setH': numArray(r.line, 4, 'setH.line'); num(r, 'hLeft'); num(r, 'hRight'); break;
       case 'layoutFood': if (!this.layout) throw new Error(`${PHYSARUM_KIND}: layoutFood needs a layout`); break;
+      case 'resetLane': lanesOf(r.lanes, 'resetLane.lanes'); parseLaneInocula(r.inoculum); if (r.restHours !== undefined) num(r, 'restHours'); break;
+      case 'bitterBridge': lanesOf(r.lanes, 'bitterBridge.lanes'); parseBridge(r); break;
+      case 'pulses': if (r.stop !== true) parsePulses(r); break;
+      case 'fuse': numArray(r.a, 2, 'fuse.a'); numArray(r.b, 2, 'fuse.b'); break;
     }
   }
 
@@ -250,6 +291,23 @@ export class PhysarumRun {
       }
       case 'setHumidity': sim.paint({ channel: 'humidity', shape: { circle: [0.5, 0.5, 2] }, value: num(r, 'value'), mode: 'set' }); break;
       case 'setH': break;
+      case 'resetLane': {
+        const inocula = parseLaneInocula(r.inoculum);
+        for (const lane of lanesOf(r.lanes, 'resetLane.lanes')) sim.resetLane(lane, inocula, num(r, 'restHours', 0));
+        break;
+      }
+      case 'bitterBridge': {
+        const b = parseBridge(r);
+        for (const lane of lanesOf(r.lanes, 'bitterBridge.lanes')) sim.addBitterBridge(b.x0, b.y0, b.x1, b.y1, b.hw, b.kind, lane);
+        break;
+      }
+      case 'pulses': sim.setPulseSchedule(r.stop === true ? null : parsePulses(r)); break;
+      case 'fuse': {
+        const [ax, ay] = numArray(r.a, 2, 'fuse.a') as [number, number];
+        const [bx, by] = numArray(r.b, 2, 'fuse.b') as [number, number];
+        sim.fusePlasmodia(ax, ay, bx, by, num(r, 'hours', 2));
+        break;
+      }
     }
   }
 
@@ -266,7 +324,11 @@ export class PhysarumRun {
   /** Steps until the next GPU event (Infinity when none is left). Step no further than this before applyDueGpuEvents. */
   stepsToNextEvent(): number {
     const next = this.gpuEvents[0]?.tick;
-    return next === undefined ? Infinity : Math.max(0, next - this.sim.stepIndex);
+    const ev = next === undefined ? Infinity : Math.max(0, next - this.sim.stepIndex);
+    // Pulses switch at the start of a step batch: apply what is due now, then stop at the next switch too.
+    this.sim.syncPulses();
+    const pb = this.sim.stepsToPulseBoundary();
+    return Math.min(ev, pb > 0 ? pb : Infinity);
   }
 
   /** Applies setH events whose tick lies strictly before the current step (call after sim.update()). */
