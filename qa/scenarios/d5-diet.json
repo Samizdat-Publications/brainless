@@ -1,0 +1,112 @@
+{
+  "name": "d5-diet",
+  "kind": "physarum",
+  "description": "D5 Nutrient balance (Dussutour et al. 2010, two-choice experiment): 4 lanes (2 x 2), each a 90 mm dish with a central inoculum and two complementary foods a quarter dish away on either side. Lanes 0 and 1 balance (nutrientBalance 1) with the pairs 6:1 vs 1:2 and 9:1 vs 1:3 protein:carbohydrate; lanes 2 and 3 are the same pairs with balancing off (control: eating both alike gives about 1.4:1). The balanced lanes' cumulative P:C intake must converge to 2:1 within plus or minus 0.3 over the last quarter of the run. External memory is on (slimeMemory 1, the whole organism): without it a lane that loses its tube to one food overshoots (2.4 to 2.6 on 3 of 5 seeds in M5).",
+  "ticks": 12000,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "readbackEveryTicks": 500,
+  "timeoutMs": 600000,
+  "params": {
+    "fieldSize": 2048,
+    "capacity": 1000000,
+    "dishMm": 90,
+    "secondsPerStep": 2,
+    "strain": "default",
+    "humidity": 0.8,
+    "lanes": 2,
+    "labelEverySteps": 200,
+    "laneTemplate": {
+      "inoculum": {
+        "x": 0.5,
+        "y": 0.5,
+        "radius": 0.03,
+        "agents": 6000
+      }
+    },
+    "laneGroups": [
+      {
+        "name": "balanced",
+        "lanes": [
+          0,
+          1
+        ]
+      },
+      {
+        "name": "control",
+        "lanes": [
+          2,
+          3
+        ],
+        "overrides": {
+          "nutrientBalance": 0
+        }
+      }
+    ],
+    "food": [],
+    "laneFood": [
+      {
+        "lanes": [
+          0,
+          2
+        ],
+        "food": [
+          {
+            "x": 0.25,
+            "y": 0.5,
+            "radius": 0.02,
+            "P": 257.1,
+            "C": 42.9
+          },
+          {
+            "x": 0.75,
+            "y": 0.5,
+            "radius": 0.02,
+            "P": 100,
+            "C": 200
+          }
+        ]
+      },
+      {
+        "lanes": [
+          1,
+          3
+        ],
+        "food": [
+          {
+            "x": 0.25,
+            "y": 0.5,
+            "radius": 0.02,
+            "P": 270,
+            "C": 30
+          },
+          {
+            "x": 0.75,
+            "y": 0.5,
+            "radius": 0.02,
+            "P": 75,
+            "C": 225
+          }
+        ]
+      }
+    ],
+    "d5Group": "balanced",
+    "d5Target": 2,
+    "d5Tol": 0.3,
+    "d5Window": 0.25,
+    "overrides": {
+      "slimeMemory": 1
+    }
+  },
+  "detectors": [
+    {
+      "id": "physarum.d5",
+      "mode": "final"
+    }
+  ]
+}

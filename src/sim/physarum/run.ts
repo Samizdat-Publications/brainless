@@ -9,7 +9,7 @@
 
 import type { FieldPainter } from '../../core/fields/ops.ts';
 import { PhysarumSim, type Inoculum } from './sim.ts';
-import { defaultParams, withOverrides } from './params.ts';
+import { defaultParams, withOverrides, PARAM_DEFS, type ParamDef, type Params } from './params.ts';
 import type { SetHEntry } from './detectors/meta.ts';
 import { loadLayout, mazeCorridorInoculum, type Layout } from './layouts.ts';
 import { Consolidator, type ConsolidateOptions } from './consolidate.ts';
@@ -52,6 +52,12 @@ function parseEvents(v: unknown): ScenarioEvent[] {
   return out.sort((a, b) => a.tick - b.tick);
 }
 
+function listOf(v: unknown, what: string): Record<string, unknown>[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || !v.every(isObj)) throw new Error(`${PHYSARUM_KIND}: ${what} must be a list of objects`);
+  return v;
+}
+
 export function parsePainter(o: Record<string, unknown>): FieldPainter {
   const p = isObj(o.painter) ? o.painter : o;
   if (typeof p.channel !== 'string' || !isObj(p.shape) || !isNum(p.value) || typeof p.mode !== 'string') {
@@ -60,9 +66,15 @@ export function parsePainter(o: Record<string, unknown>): FieldPainter {
   return p as unknown as FieldPainter;
 }
 
-function parseInoculum(v: unknown): Inoculum[] {
+/** A named set of lanes that share a setup (laneGroups): trials of one condition run side by side. */
+export interface LaneGroup { name: string; lanes: number[] }
+
+/** Parameters a lane group may override: GPU parameters and CPU-side ones read per lane. */
+const LANE_KEYS = new Set<string>((PARAM_DEFS as readonly ParamDef[]).filter((d) => d.gpu || d.perLane).map((d) => d.key));
+
+function parseInoculum(v: unknown, required = true): Inoculum[] {
   const list = Array.isArray(v) ? v : v === undefined ? [] : [v];
-  if (list.length === 0) throw new Error(`${PHYSARUM_KIND}: inoculum is required`);
+  if (list.length === 0 && required) throw new Error(`${PHYSARUM_KIND}: inoculum is required`);
   return list.flatMap((o: unknown): Inoculum[] => {
     if (!isObj(o)) throw new Error(`${PHYSARUM_KIND}: inoculum entries must be objects`);
     if (o.layout === 'corridors') return mazeCorridorInoculum(o);
@@ -83,6 +95,8 @@ export class PhysarumRun {
   readonly consolidator: Consolidator | null;
   /** setH events applied so far (meta). */
   readonly setHLog: SetHEntry[] = [];
+  /** Lane groups (laneGroups param), empty for ordinary one-dish runs. */
+  readonly laneGroups: LaneGroup[] = [];
   private readonly gpuEvents: ScenarioEvent[];
   private readonly cpuEvents: ScenarioEvent[];
 
@@ -99,11 +113,40 @@ export class PhysarumRun {
     if (unknown.length) throw new Error(`${PHYSARUM_KIND}: unknown or non-numeric overrides: ${unknown.join(', ')}`);
     if (p.secondsPerStep !== undefined) params.secondsPerStep = num(p, 'secondsPerStep');
 
+    const lanes = num(p, 'lanes', 1);
+    if (!Number.isInteger(lanes) || lanes < 1 || lanes > 11) throw new Error(`${PHYSARUM_KIND}: lanes (per side) must be an integer 1 to 11`);
     this.sim = new PhysarumSim(device, {
-      size, capacity, seed, params, humidity: num(p, 'humidity', 0.8),
+      size, capacity, seed, params, humidity: num(p, 'humidity', 0.8), lanes,
       ...(p.labelThreshold !== undefined ? { labelThreshold: num(p, 'labelThreshold') } : {}),
     });
-    this.sim.seedInoculum(parseInoculum(p.inoculum));
+    const groups = this.parseLaneGroups(p, lanes * lanes);
+    const template = isObj(p.laneTemplate) ? p.laneTemplate : {};
+    if (p.laneTemplate !== undefined && !isObj(p.laneTemplate)) throw new Error(`${PHYSARUM_KIND}: laneTemplate must be an object`);
+    const inocula = parseInoculum(p.inoculum, groups.length === 0);
+    for (const g of groups) {
+      const tIno = parseInoculum(g.raw.inoculum ?? template.inoculum);
+      for (const lane of g.lanes) for (const ino of tIno) inocula.push({ ...ino, lane });
+    }
+    this.sim.seedInoculum(inocula);
+    for (const g of groups) {
+      this.laneGroups.push({ name: g.name, lanes: g.lanes });
+      const food = [...listOf(template.food, 'laneTemplate.food'), ...listOf(g.raw.food, `laneGroups.${g.name}.food`)];
+      const paint = [...listOf(template.paint, 'laneTemplate.paint'), ...listOf(g.raw.paint, `laneGroups.${g.name}.paint`)];
+      for (const lane of g.lanes) {
+        if (Object.keys(g.overrides).length > 0) this.sim.setLaneParams(lane, g.overrides);
+        for (const f of food) this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1), lane);
+        for (const pt of paint) this.sim.paintLane(lane, parsePainter(pt));
+      }
+    }
+    // laneFood: [{ lanes: [...], food: [...] }], extra food per lane in dish units (setups that vary across a group).
+    for (const [i, lf] of listOf(p.laneFood, 'laneFood').entries()) {
+      if (!Array.isArray(lf.lanes) || !lf.lanes.every((l) => Number.isInteger(l) && (l as number) >= 0 && (l as number) < lanes * lanes)) {
+        throw new Error(`${PHYSARUM_KIND}: laneFood[${i}].lanes must list lanes 0 to ${lanes * lanes - 1}`);
+      }
+      for (const lane of lf.lanes as number[]) {
+        for (const f of listOf(lf.food, `laneFood[${i}].food`)) this.addFood(num(f, 'x'), num(f, 'y'), num(f, 'radius'), num(f, 'P'), num(f, 'C'), num(f, 'weight', 1), lane);
+      }
+    }
     if (this.layout) {
       for (const pt of this.layout.painters) this.sim.paint(pt);
       for (const f of this.layout.food) this.addFood(f.x, f.y, f.radius, f.P, f.C, f.weight);
@@ -142,8 +185,35 @@ export class PhysarumRun {
     return { ...c, readbackDiv: this.readbackDiv, readbackMax: this.readbackMax, foodWeights: this.foodWeights };
   }
 
-  addFood(x: number, y: number, radius: number, P: number, C: number, weight = 1): number {
-    const id = this.sim.addFood(x, y, radius, P, C);
+  /**
+   * laneGroups: [{ name, lanes: [lane, ...], overrides?, inoculum?, food?, paint? }]. Each listed lane gets the
+   * laneTemplate's inoculum, food and paint plus the group's own (all in dish units of the lane, 0..1 across its
+   * tile) and the group's overrides (GPU parameters and the perLane CPU ones: other CPU-side dynamics are shared by every lane).
+   */
+  private parseLaneGroups(p: Readonly<Record<string, unknown>>, laneTotal: number): { name: string; lanes: number[]; overrides: Partial<Params>; raw: Record<string, unknown> }[] {
+    if (p.laneGroups === undefined) return [];
+    if (!Array.isArray(p.laneGroups)) throw new Error(`${PHYSARUM_KIND}: laneGroups must be an array`);
+    const used = new Set<number>();
+    return p.laneGroups.map((g: unknown, i) => {
+      if (!isObj(g) || typeof g.name !== 'string' || !Array.isArray(g.lanes)) throw new Error(`${PHYSARUM_KIND}: laneGroups[${i}] needs a name and a lanes list`);
+      const lanes = g.lanes.map((l: unknown) => {
+        if (!Number.isInteger(l) || (l as number) < 0 || (l as number) >= laneTotal || used.has(l as number)) {
+          throw new Error(`${PHYSARUM_KIND}: laneGroups[${i}] lane ${String(l)} is out of range or used twice`);
+        }
+        used.add(l as number);
+        return l as number;
+      });
+      const ov = isObj(g.overrides) ? g.overrides : {};
+      const { params: full, unknown } = withOverrides(defaultParams(), ov);
+      const bad = [...unknown, ...Object.keys(ov).filter((k) => !LANE_KEYS.has(k) && !unknown.includes(k))];
+      if (bad.length) throw new Error(`${PHYSARUM_KIND}: laneGroups[${i}] overrides must be known per-lane parameters (GPU or perLane): ${bad.join(', ')}`);
+      const overrides = Object.fromEntries(Object.keys(ov).map((k) => [k, full[k as keyof Params]])) as Partial<Params>;
+      return { name: g.name, lanes, overrides, raw: g };
+    });
+  }
+
+  addFood(x: number, y: number, radius: number, P: number, C: number, weight = 1, lane = 0): number {
+    const id = this.sim.addFood(x, y, radius, P, C, lane);
     this.foodWeights.push(weight);
     return id;
   }

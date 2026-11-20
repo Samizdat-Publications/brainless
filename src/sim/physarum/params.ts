@@ -10,8 +10,10 @@ export interface ParamDef {
   min: number;
   max: number;
   step?: number;
-  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env';
+  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env' | 'diet';
   gpu: boolean;
+  /** CPU-side parameter read per lane (food logic), so lane groups may override it like a GPU parameter. */
+  perLane?: boolean;
   note: string;
 }
 
@@ -29,7 +31,6 @@ export const PARAM_DEFS = [
   { key: 'wChemo', value: 3, min: 0, max: 50, group: 'sensing', gpu: true, note: 'weight of food attractant' },
   { key: 'wRepel', value: 6, min: 0, max: 50, group: 'sensing', gpu: true, note: 'weight of repellent (times colony h)' },
   { key: 'wLight', value: 8, min: 0, max: 50, group: 'sensing', gpu: true, note: 'weight of light (aversion)' },
-  { key: 'wSlime', value: 0, min: 0, max: 10, group: 'sensing', gpu: true, note: 'aversion to slime residue where unoccupied' },
   { key: 'wCrowd', value: 0, min: 0, max: 200, group: 'sensing', gpu: true, note: 'aversion to density above crowdTarget (soft exclusion that spreads the front)' },
   { key: 'crowdTarget', value: 1, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'density (agents per cell) above which crowding repels' },
   { key: 'wGuide', value: 60, min: 0, max: 200, group: 'sensing', gpu: true, note: 'weight of the guidance channel (vein strength), applied behind the front only (times 1 - front-ness)' },
@@ -44,9 +45,30 @@ export const PARAM_DEFS = [
   { key: 'chemoDiffuse', value: 1, min: 0, max: 1, group: 'chemo', gpu: false, note: 'attractant diffusion rate (quarter resolution)' },
   { key: 'chemoEvery', value: 2, min: 1, max: 16, step: 1, group: 'chemo', gpu: false, note: 'steps between chemo updates' },
   { key: 'repelDecay', value: 0.002, min: 0, max: 0.1, step: 0.0005, group: 'chemo', gpu: true, note: 'repellent decay per step' },
-  // slime
-  { key: 'slimeRate', value: 0.002, min: 0, max: 0.05, step: 0.0005, group: 'slime', gpu: true, note: 'slime residue added per occupied step' },
-  { key: 'slimeDecay', value: 0.00002, min: 0, max: 0.001, step: 0.00001, group: 'slime', gpu: true, note: 'slime residue decay per step' },
+  // slime: external memory (Reid et al. 2012, PNAS). Every occupied half-res cell gains slimeRate per step and
+  // keeps it after the mold retracts (very slow decay), so the slime channel marks "where it has been". With
+  // slimeMemory on, agents weigh it negatively when sensing: wSlime * (1 - exp(-slime / slimeK)) *
+  // (1 - slimeOcc * occupancy). Being a relative term in the Jones comparison, it steers only where fresh agar is
+  // on offer; where slime is the only route it cancels out, and agar pre-coated with saturated slime (Reid's
+  // coated condition) reads the same everywhere, so the mold behaves as if it had no memory.
+  { key: 'slimeMemory', value: 0, min: 0, max: 1, step: 1, group: 'slime', gpu: true, note: 'external memory toggle (Reid et al. 2012), per level: 1 = agents avoid agar carrying their own slime residue, 0 = residue is laid (and rendered) but ignored. Off by default: with it on the Tokyo network runs long (D3 TL 2.08 to 2.32 against the 2.05 band)' },
+  { key: 'wSlime', value: 3, min: 0, max: 20, group: 'sensing', gpu: true, note: 'aversion to slime residue on unoccupied agar (times slimeMemory and the saturating slime curve)' },
+  { key: 'slimeOcc', value: 0, min: 0, max: 1, step: 0.05, group: 'slime', gpu: true, note: 'how much occupancy hides the residue: the penalty is times 1 - slimeOcc * occupancy (1 = only agar the mold has left reads as explored, 0 = its own slimed ground too)' },
+  { key: 'slimeK', value: 0.5, min: 0.01, max: 4, step: 0.01, group: 'slime', gpu: true, note: 'slime sensing saturation: sensed residue is 1 - exp(-slime / slimeK) (a mat thicker than a few slimeK reads as fully explored)' },
+  { key: 'slimeRate', value: 0.002, min: 0, max: 0.05, step: 0.0005, group: 'slime', gpu: true, note: 'slime residue added per occupied step (half-res cell)' },
+  { key: 'slimeDecay', value: 0.000002, min: 0, max: 0.001, step: 0.000001, group: 'slime', gpu: true, note: 'slime residue decay per step (2e-6: half-life about 190 sim hours at 2 s per step, so residue outlasts any run)' },
+  // nutrient balancing (Dussutour et al. 2010, PNAS): see sim.ts foodBalance(). Each food gets a signed preference
+  // b = clamp(nbGain * (target - x) * (r - x), -1, 1), where x is the protein fraction of the eating colony's
+  // cumulative intake (with nbPrior units of intake at the target ratio as a prior) and r the food's protein
+  // fraction: positive when eating it moves intake toward the target. The food's chemo emission is multiplied by
+  // exp(nbEmit * b) and agents sensing a point on the food add wBalance * b.
+  { key: 'nutrientBalance', perLane: true, value: 1, min: 0, max: 1, step: 1, group: 'diet', gpu: false, note: 'nutrient balancing toggle (Dussutour et al. 2010): 1 = food attractiveness follows the colony intake P:C, 0 = every food alike' },
+  { key: 'targetPC', perLane: true, value: 2, min: 0.1, max: 10, step: 0.1, group: 'diet', gpu: false, note: 'target protein to carbohydrate intake ratio (Dussutour et al. 2010: 2 to 1)' },
+  { key: 'nbGain', perLane: true, value: 60, min: 0, max: 400, step: 1, group: 'diet', gpu: false, note: 'preference gain: b = clamp(nbGain * (target - x) * (r - x), -1, 1) with protein fractions x (intake) and r (food)' },
+  { key: 'nbPrior', perLane: true, value: 0.5, min: 0, max: 100, step: 0.1, group: 'diet', gpu: false, note: 'nutrient units of intake at the target ratio assumed before eating (keeps the first bites from swinging the preference)' },
+  { key: 'nbEmit', perLane: true, value: 1, min: 0, max: 4, step: 0.05, group: 'diet', gpu: false, note: 'food chemo emission times exp(nbEmit * b)' },
+  { key: 'balKill', value: 0.05, min: 0, max: 0.5, step: 0.005, group: 'diet', gpu: true, note: 'death chance per growth check of an agent on a food disk with preference b < 0, times -b: the mold pulls biomass off foods that unbalance its diet (births elsewhere replace it, so mass moves rather than shrinks)' },
+  { key: 'wBalance', value: 10, min: 0, max: 50, step: 0.5, group: 'diet', gpu: true, note: 'sensing weight of a food disk under the sensor, times its preference b (agents gather on foods that balance the diet and leave the others)' },
   // growth
   { key: 'growthEvery', value: 4, min: 1, max: 32, step: 1, group: 'growth', gpu: true, note: 'steps between growth and death checks per agent' },
   { key: 'growthRadius', value: 3, min: 1, max: 8, step: 1, group: 'growth', gpu: false, note: 'density box filter radius (cells)' },

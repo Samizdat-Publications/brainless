@@ -25,6 +25,12 @@
 //                    every everySteps steps in update(); needs overrides.guideSource 2 to steer agents
 //   probes           [probe id, ...] recorded at every thickness readback into meta.probes
 //   thicknessEverySteps  steps between thickness readbacks for probes (default: consolidate.everySteps or 500)
+//   lanes            dishes per side (default 1): lanes x lanes independent dishes in one field (core/lanes)
+//   laneTemplate     { inoculum, food, paint } placed in every lane of every lane group, in dish units of the lane
+//   laneGroups       [{ name, lanes: [lane, ...], overrides?, inoculum?, food?, paint? }]: trials of one condition;
+//                    overrides take GPU parameters and the perLane CPU ones (the diet parameters). D4 and D5 judge
+//                    groups by name. With laneGroups the top-level inoculum is optional.
+//   laneFood         [{ lanes: [lane, ...], food: [...] }]: extra food per lane (dish units)
 //
 // Events, applied when the sim has completed exactly `tick` steps:
 //   cut          { capsule: [x0, y0, x1, y1, r] }
@@ -45,13 +51,14 @@
 //
 // readback(): the density field downsampled by 4 (max), N/4 squared f32, or the visible thickness
 // (readback "thickness"), refreshed at the end of every step() call.
-// meta(): see detectors/meta.ts (colony table, food, run history, merge log).
+// meta(): see detectors/meta.ts (colony table, food with lane and first bite, run history, merge log, lanes and
+// the cumulative intake per lane).
 
 import { registerScenarioKind, type ScenarioContext, type ScenarioInstance } from '../../core/harness';
 import type { PhysarumSim } from './sim.ts';
 import type { ColonyEvent, ColonyUpdateResult } from './colonies/index.ts';
 import {
-  SIGNIFICANT_FRACTION, type ColonyRow, type HistoryEntry, type MergeColony, type MergeEntry, type PhysarumMeta,
+  SIGNIFICANT_FRACTION, type ColonyRow, type FoodRow, type HistoryEntry, type IntakeEntry, type MergeColony, type MergeEntry, type PhysarumMeta,
 } from './detectors/meta.ts';
 import { registerPhysarumDetectors } from './detectors/index.ts';
 import type { ConsolidateStats } from './consolidate.ts';
@@ -69,6 +76,7 @@ class PhysarumScenario implements ScenarioInstance {
   private readonly device: GPUDevice;
   private readonly down: ReturnType<PhysarumSim['ops']['downsampler']>;
   private readonly history: HistoryEntry[] = [];
+  private readonly intakeHistory: IntakeEntry[] = [];
   private readonly merges: MergeEntry[] = [];
   private prevIdGrid: Int32Array | null = null;
   private readonly thickMode: boolean;
@@ -257,6 +265,11 @@ class PhysarumScenario implements ScenarioInstance {
     if (last && last.t === e.t) { this.history[this.history.length - 1] = e; return; }
     if (this.history.length >= HISTORY_CAP) return;
     this.history.push(e);
+    // Intake per lane, recorded only when some lane ate since the last entry.
+    const lanes = sim.laneIntake.map((l): [number, number] => [l.P, l.C]);
+    const prev = this.intakeHistory[this.intakeHistory.length - 1];
+    const changed = !prev || lanes.some(([P, C], i) => P !== prev.lanes[i]?.[0] || C !== prev.lanes[i]?.[1]);
+    if (changed && lanes.some(([P, C]) => P + C > 0) && this.intakeHistory.length < HISTORY_CAP) this.intakeHistory.push({ t: sim.stepIndex, lanes });
   }
 
   meta(): Record<string, unknown> {
@@ -265,9 +278,11 @@ class PhysarumScenario implements ScenarioInstance {
     const colonies: ColonyRow[] = sim.tracker.colonies.map((c) => ({
       id: c.id, slot: c.slot, cells: c.cells, alive: c.alive, massBudget: c.massBudget, h: c.h, state: c.state, cx: c.cx / lw, cy: c.cy / lw,
     }));
-    const food = sim.food.map((f) => ({
+    const food: FoodRow[] = sim.food.map((f) => ({
       id: f.id, x: f.x / sim.size, y: f.y / sim.size, remaining: (f.P + f.C) / Math.max(1e-9, f.P0 + f.C0),
+      lane: f.lane, firstBite: f.firstBite, P0: f.P0, C0: f.C0, bal: f.bal,
     }));
+    const lanes = { side: sim.layout.side, groups: this.run.laneGroups, intake: sim.laneIntake.map((l) => ({ P: l.P, C: l.C })) };
     const cons = this.run.consolidator;
     const consolidation = cons ? {
       runs: cons.log.length, applied: cons.log.filter((s) => s.applied).length,
@@ -278,6 +293,7 @@ class PhysarumScenario implements ScenarioInstance {
     const m: PhysarumMeta & { dishMm: number; probes: Record<string, ProbeSample[]>; consolidation: typeof consolidation } = {
       step: sim.stepIndex, simSeconds: sim.simSeconds, aliveTotal: sim.aliveTotal, dishMm: this.run.dishMm,
       colonies, food, history: this.history, merges: this.merges, setH: this.run.setHLog, probes: this.probeData, consolidation,
+      lanes, intakeHistory: this.intakeHistory,
     };
     return m as unknown as Record<string, unknown>;
   }

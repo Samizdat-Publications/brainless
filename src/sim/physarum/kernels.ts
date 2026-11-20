@@ -13,6 +13,12 @@ export const MAX_FOOD = 256;
 export const TABLE_STRIDE = 16;
 /** Word offset of last step's occupancy copy inside the colony table buffer. */
 export const OCC_OFFSET_WORDS = 64 * TABLE_STRIDE;
+/**
+ * Barrier values from WALL_FILM up count as walls for agents. Values below 0.5 do not block diffusion
+ * (core diffuser threshold), so a barrier painted between WALL_FILM and 0.5 is a film lying on the agar:
+ * the mold cannot cross it but chemicals diffuse under it (Reid et al. 2012's acetate U-trap).
+ */
+export const WALL_FILM = 0.25;
 
 export const LAYOUT_WGSL = /* wgsl */ `
 struct Layout {
@@ -24,7 +30,7 @@ struct Layout {
   oDep: u32, oCount: u32, oColonyGrid: u32, oFoodGrid: u32,
   stamp: f32, thickScale: f32, trailScale: f32, trailToDensity: f32,
   oFlux: u32, oAccA: u32, oAccB: u32, oSolver: u32,
-  solverStamp: f32, oSolverKeep: u32, padN: u32, padO: u32,
+  solverStamp: f32, oSolverKeep: u32, oFoodBal: u32, padO: u32,
 };
 const S_STEP = ${S_STEP}u;
 const S_ALIVE = ${S_ALIVE}u;
@@ -80,16 +86,23 @@ fn sense(lane: u32, q: vec2f, h: f32, wT: f32, wG: f32) -> f32 {
   let wall = F[L.oBarrier + cell(q, 1u)];
   let dens = F[L.oDensity + cell(q, 1u)];
   let occ = min(1.0, dens);
+  // External memory (Reid et al. 2012): residue on agar the mold has left reads as explored. Saturating, so
+  // a thick mat (or agar pre-coated with slime) reads the same everywhere and carries no information.
+  let mem = P(lane, P_wSlime) * P(lane, P_slimeMemory) * (1.0 - exp(-slime / max(P(lane, P_slimeK), 1e-3)));
   var s = wT * trail + P(lane, P_wChemo) * log(1.0 + chemo / P(lane, P_chemoK)) - P(lane, P_wRepel) * repel * h
-        - P(lane, P_wLight) * light - P(lane, P_wSlime) * slime * (1.0 - occ) + wG * guide
+        - P(lane, P_wLight) * light - mem * (1.0 - P(lane, P_slimeOcc) * occ) + wG * guide
         - P(lane, P_wCrowd) * max(0.0, dens - P(lane, P_crowdTarget));
-  if (wall > 0.5) { s = -1e9; }
+  // Nutrient balancing (Dussutour et al. 2010): a food disk under the sensor adds wBalance times the food's
+  // preference b (-1..1, CPU side from the colony's intake; 0 when balancing is off).
+  let fq = atomicLoad(&U[L.oFoodGrid + cell(q, 8u)]);
+  if (fq > 0u && fq <= ${MAX_FOOD}u) { s = s + P(lane, P_wBalance) * colony[L.oFoodBal + fq - 1u]; }
+  if (wall >= ${WALL_FILM}) { s = -1e9; }
   return s;
 }
 
 fn insideDish(lane: u32, q: vec2f) -> bool {
   let c = laneCenter(lane, L.side, L.tile);
-  return length(q - c) < L.tile * L.dishFrac && F[L.oBarrier + cell(q, 1u)] < 0.5;
+  return length(q - c) < L.tile * L.dishFrac && F[L.oBarrier + cell(q, 1u)] < ${WALL_FILM};
 }
 
 // Returns the colony slot + 1 of a live agent after its step, or 0 if dead / empty.
@@ -231,6 +244,8 @@ fn agentStep(i: u32, step: u32) -> u32 {
     let gLim = 1.0 + P(lane, P_guideDensity) * G;
     let dmax = mix(P(lane, P_deathMaxDensity), P(lane, P_frontDeathMaxDensity), front) * gLim;
     if (dens > dmax && fid == 0u) { pdie = pdie + 0.5; }
+    // Nutrient balancing: biomass leaves a food whose preference is negative (it unbalances the diet).
+    if (fid > 0u && fid <= ${MAX_FOOD}u) { pdie = pdie + P(lane, P_balKill) * max(0.0, -colony[L.oFoodBal + fid - 1u]); }
     // Young agar behind the front with little guidance (G under 0.25) thins out: space opens between veins.
     pdie = pdie + P(lane, P_guideKill) * (1.0 - front) * young * max(0.0, 1.0 - 4.0 * G) * f32(fid == 0u);
     // Consolidation (guideSource 2): agents on tubes the solver found weak die back. The verdict channel

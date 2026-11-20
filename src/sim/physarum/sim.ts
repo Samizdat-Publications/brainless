@@ -4,7 +4,7 @@
 import { FieldSet, type FieldSpec } from '../../core/fields/fieldset.ts';
 import { FieldOps, type FieldPainter } from '../../core/fields/ops.ts';
 import { AgentBuffers, type AgentSeed } from '../../core/agents/agents.ts';
-import { makeLaneLayout, laneCount, laneDish, type LaneLayout } from '../../core/lanes/lanes.ts';
+import { makeLaneLayout, laneCount, laneDish, laneAt, dishToField, type LaneLayout } from '../../core/lanes/lanes.ts';
 import type { TimestampProfiler } from '../../core/gpu/timestamps.ts';
 import { defaultParams, packParams, PARAM_COUNT, type Params } from './params.ts';
 import {
@@ -47,6 +47,29 @@ export interface FoodObject {
   P0: number; C0: number;
   /** Cumulative bites seen at the last update. */
   bitesSeen: number;
+  /** Lane (dish) the food lies in. */
+  lane: number;
+  /** Step of the CPU update that first saw a bite (-1: never touched). */
+  firstBite: number;
+  /** Nutrient balancing preference b (-1..1, 0 = neutral; see foodBalance). */
+  bal: number;
+}
+
+/** Cumulative nutrient intake of one lane (every colony in it), with the step of the update that recorded it. */
+export interface LaneIntake { P: number; C: number }
+
+/**
+ * Nutrient balancing (Dussutour et al. 2010): the preference b of a food with protein fraction `r` for a colony
+ * whose cumulative intake is (P, C). The intake protein fraction x carries `prior` units at the target ratio, so
+ * the first bites do not swing it; b = clamp(gain * (t - x) * (r - x), -1, 1) is positive when eating the food
+ * moves x toward the target fraction t = target / (1 + target), negative when it moves x away, 0 at the target.
+ */
+export function foodBalance(P: number, C: number, r: number, target: number, gain: number, prior: number): number {
+  const t = target / (1 + target);
+  const tot = P + C + prior;
+  if (!(tot > 0)) return 0;
+  const x = (P + prior * t) / tot;
+  return Math.max(-1, Math.min(1, gain * (t - x) * (r - x)));
 }
 
 export interface PhysarumOptions {
@@ -64,6 +87,8 @@ export interface PhysarumOptions {
 export interface Inoculum { x: number; y: number; radius: number; agents: number; lane?: number }
 
 const LAYOUT_BYTES = 144;
+/** Food changes its preference b by at least this much before the food buffer is re-uploaded. */
+const BAL_EPS = 0.02;
 
 /** A thickness readback: the export's R channel (visible thickness, 0..1), block-reduced to w squared. */
 export interface ThicknessGrid { grid: Float32Array; w: number; step: number }
@@ -97,6 +122,8 @@ export class PhysarumSim {
   birthsFailed = 0;
   /** Humidity CPU mirror (coarse grid), uploaded when changed. */
   readonly humidity: Float32Array;
+  /** Cumulative nutrient intake per lane (all colonies of the lane), for detectors and the results screen. */
+  readonly laneIntake: LaneIntake[];
 
   private readonly device: GPUDevice;
   private readonly seed: number;
@@ -139,6 +166,7 @@ export class PhysarumSim {
     this.labelThreshold = opts.labelThreshold ?? 0.025;
     const base = { ...defaultParams(), ...(opts.params ?? {}) } as Params;
     this.params = Array.from({ length: laneCount(this.layout) }, () => ({ ...base }));
+    this.laneIntake = Array.from({ length: laneCount(this.layout) }, () => ({ P: 0, C: 0 }));
     this.fields = new FieldSet(device, this.size, PHYSARUM_FIELDS);
     this.ops = new FieldOps(device, this.fields);
     this.agents = new AgentBuffers(device, opts.capacity);
@@ -152,7 +180,8 @@ export class PhysarumSim {
     this.prmBuf = device.createBuffer({ label: 'phys.params', size: Math.max(16, this.params.length * PARAM_COUNT * 4), usage: U.STORAGE | U.COPY_DST });
     this.simState = device.createBuffer({ label: 'phys.state', size: S_WORDS * 4, usage: U.STORAGE | U.COPY_DST | U.COPY_SRC });
     // Colony table (64 x 16 f32) followed by last step's per-cell occupancy (u32, N^2) for the exclusion test.
-    this.tableBuf = device.createBuffer({ label: 'phys.colonies+occ', size: OCC_OFFSET_WORDS * 4 + this.size * this.size * 4, usage: U.STORAGE | U.COPY_DST });
+    // Then one f32 per food object: its nutrient balancing preference b (agents read it when sensing a food disk).
+    this.tableBuf = device.createBuffer({ label: 'phys.colonies+occ+bal', size: (this.foodBalOffset + MAX_FOOD) * 4, usage: U.STORAGE | U.COPY_DST });
     this.foodBuf = device.createBuffer({ label: 'phys.food', size: MAX_FOOD * 16, usage: U.STORAGE | U.COPY_DST });
     this.cutBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
     this.cutRBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
@@ -218,7 +247,7 @@ export class PhysarumSim {
     u[16] = o('humidity'); u[17] = o('temperature'); u[18] = o('colonized');
     u[20] = o('dep'); u[21] = o('count'); u[22] = o('colonyGrid'); u[23] = o('foodGrid');
     u[28] = o('flux'); u[29] = o('accA'); u[30] = o('accB'); u[31] = o('solver');
-    f[32] = this.solverStamp; u[33] = o('solverKeep');
+    f[32] = this.solverStamp; u[33] = o('solverKeep'); u[34] = this.foodBalOffset;
     const p0 = this.params[0]!;
     f[24] = stamp; f[25] = 1.5 / Math.max(1, p0.cellCap); f[26] = 0.05; f[27] = p0.trailDecay / Math.max(1e-6, p0.deposit * 0.6);
     this.device.queue.writeBuffer(this.layoutBuf, 0, b);
@@ -280,22 +309,40 @@ export class PhysarumSim {
     this.device.queue.writeBuffer(this.tableBuf, 0, t);
   }
   private pendingInitialBudget = 0;
+  /** Preferences b last uploaded, per food index. */
+  private readonly balSent = new Float32Array(MAX_FOOD);
 
   /** Adds an oat or other food (dish units of a lane). Returns its id. */
   addFood(x: number, y: number, radius: number, P: number, C: number, lane = 0): number {
     if (this.food.length >= MAX_FOOD) throw new Error('addFood: too many food objects');
     const t = this.layout.tile;
     const ox = (lane % this.layout.side) * t; const oy = Math.floor(lane / this.layout.side) * t;
-    const f: FoodObject = { id: this.nextFoodId++, x: ox + x * t, y: oy + y * t, r: radius * t, P, C, P0: P, C0: C, bitesSeen: 0 };
+    const f: FoodObject = { id: this.nextFoodId++, x: ox + x * t, y: oy + y * t, r: radius * t, P, C, P0: P, C0: C, bitesSeen: 0, lane, firstBite: -1, bal: 0 };
     this.food.push(f);
     this.foodDirty = true;
     return f.id;
   }
 
-  /** Paints a field (painter positions in dish units of lane 0, or whole-field units when lanes = 1). */
+  /** Word offset of the per-food balance preferences inside the colony table buffer. */
+  get foodBalOffset(): number { return OCC_OFFSET_WORDS + this.size * this.size; }
+
+  /** Paints a field (painter positions in whole-field units, 0..1 across the field; with one lane that is the dish). */
   paint(p: FieldPainter): void {
     if (p.channel === 'humidity') { this.paintHumidity(p); return; }
     this.ops.paint(p);
+  }
+
+  /** Paints a field with positions in dish units of one lane (0..1 across that lane's tile). */
+  paintLane(lane: number, p: FieldPainter): void {
+    this.paint(laneToField(this.layout, lane, p));
+  }
+
+  /** Overrides parameters of one lane (GPU ones and the perLane CPU ones; other CPU dynamics read lane 0). Uploads them. */
+  setLaneParams(lane: number, patch: Partial<Params>): void {
+    const p = this.params[lane];
+    if (!p) throw new Error(`setLaneParams: no lane ${lane}`);
+    Object.assign(p, patch);
+    this.writeParams();
   }
 
   private paintHumidity(p: FieldPainter): void {
@@ -344,9 +391,14 @@ export class PhysarumSim {
       const fw = this.fields.get('foodGrid').w;
       this.foodGrid.fill(0);
       const data = new Float32Array(MAX_FOOD * 4);
+      const bal = new Float32Array(MAX_FOOD);
       this.food.forEach((f, idx) => {
         const remain = (f.P + f.C) / Math.max(1e-9, f.P0 + f.C0);
-        data.set([f.x, f.y, f.r, remain > 0 ? Math.max(0.05, remain) : 0], idx * 4);
+        // Emission strength: remaining fraction times the nutrient balancing factor exp(nbEmit * b).
+        const nb = Math.exp((this.params[f.lane] ?? this.params[0]!).nbEmit * f.bal);
+        data.set([f.x, f.y, f.r, remain > 0 ? Math.max(0.05, remain) * nb : 0], idx * 4);
+        bal[idx] = f.bal;
+        this.balSent[idx] = f.bal;
         if (remain <= 0) return;
         const k = this.size / fw;
         const r = f.r / k;
@@ -358,6 +410,7 @@ export class PhysarumSim {
         }
       });
       this.device.queue.writeBuffer(this.foodBuf, 0, data);
+      this.device.queue.writeBuffer(this.tableBuf, this.foodBalOffset * 4, bal);
       this.fields.upload('foodGrid', this.foodGrid);
       this.foodDirty = false;
     }
@@ -590,10 +643,11 @@ export class PhysarumSim {
       }
       // Keep the inoculum budget until a labeling finds colonies (an update before the first step sees an empty density field).
       if (res.colonies.length > 0) this.pendingInitialBudget = 0;
-      const slots = new Uint32Array(res.slotGrid.length);
-      for (let i = 0; i < slots.length; i++) slots[i] = res.slotGrid[i] ?? 0;
+      const slotGrid = this.layout.side > 1 ? this.fillLaneSlots(res.slotGrid, w) : res.slotGrid;
+      const slots = new Uint32Array(slotGrid.length);
+      for (let i = 0; i < slots.length; i++) slots[i] = slotGrid[i] ?? 0;
       this.fields.upload('colonyGrid', slots);
-      this.lastSlotGrid = res.slotGrid;
+      this.lastSlotGrid = slotGrid;
       this.needsLabel = false;
       this.lastLabelStep = stepAtRead;
     }
@@ -608,6 +662,7 @@ export class PhysarumSim {
       const bites = words[S_FOOD + idx] ?? 0;
       const delta = bites - f.bitesSeen;
       f.bitesSeen = bites;
+      if (delta > 0 && f.firstBite < 0) f.firstBite = stepAtRead;
       if (delta <= 0 || f.P + f.C <= 0) return;
       const want = delta * p.eatRate;
       const total = f.P + f.C;
@@ -622,7 +677,10 @@ export class PhysarumSim {
       intakeBySlot[slot] = (intakeBySlot[slot] ?? 0) + take;
       const col = colonies.find((c) => c.slot === slot);
       if (col) { col.intakeP += take * fp; col.intakeC += take * (1 - fp); }
+      const li = this.laneIntake[f.lane];
+      if (li) { li.P += take * fp; li.C += take * (1 - fp); }
     });
+    if (this.updateFoodBalance()) this.foodDirty = true;
     if (anyFoodChange) this.foodDirty = true;
     else if (this.food.length > 0 && Math.floor(stepAtRead / 600) !== Math.floor((stepAtRead - dtSec / p.secondsPerStep) / 600)) this.foodDirty = true; // refresh emission strength now and then
 
@@ -694,6 +752,54 @@ export class PhysarumSim {
     return { labels, count: components.length, components };
   }
 
+  /**
+   * Multi-lane runs: unlabeled label cells (fresh growth since the last labeling) take the slot of their lane's
+   * largest colony instead of the field's largest, so a lane's front counts toward its own colony's alive count
+   * and budget, and food in that lane credits that colony. Single-lane runs keep the slot grid as labeled.
+   */
+  private fillLaneSlots(grid: Uint8Array, w: number): Uint8Array {
+    const nl = laneCount(this.layout);
+    const k = this.size / w;
+    const cells = new Map<number, number>(); // lane * 64 + slot -> cells
+    const laneOfCell = new Uint16Array(w * w);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+      const lane = laneAt(this.layout, (x + 0.5) * k, (y + 0.5) * k);
+      const i = y * w + x;
+      laneOfCell[i] = lane;
+      const sl = grid[i] ?? 0;
+      if (sl) cells.set(lane * 64 + sl, (cells.get(lane * 64 + sl) ?? 0) + 1);
+    }
+    const best = new Uint8Array(nl);
+    const bestN = new Float64Array(nl);
+    for (const [key, n] of cells) {
+      const lane = Math.floor(key / 64);
+      if (n > (bestN[lane] ?? 0)) { bestN[lane] = n; best[lane] = key % 64; }
+    }
+    const out = new Uint8Array(grid);
+    for (let i = 0; i < out.length; i++) if (!out[i]) out[i] = best[laneOfCell[i] ?? 0] ?? 0;
+    return out;
+  }
+
+  /**
+   * Nutrient balancing (Dussutour et al. 2010): sets each food's preference b from the cumulative intake of the
+   * organism in the food's lane (every colony of that dish). Labeling splits one connected plasmodium into pieces
+   * at thin tubes; with per-piece intake, a lobe sitting on a carbohydrate food and the main body on a protein
+   * food each rejected their own food and the dish starved, so the lane total stands for the organism. Returns
+   * true when any preference moved by BAL_EPS or more since the last upload.
+   */
+  private updateFoodBalance(): boolean {
+    let changed = false;
+    this.food.forEach((f, idx) => {
+      const p = this.params[f.lane] ?? this.params[0]!;
+      const li = this.laneIntake[f.lane];
+      let b = 0;
+      if (p.nutrientBalance > 0.5 && f.P0 + f.C0 > 0 && li) b = foodBalance(li.P, li.C, f.P0 / (f.P0 + f.C0), p.targetPC, p.nbGain, p.nbPrior);
+      f.bal = b;
+      if (Math.abs(b - (this.balSent[idx] ?? 0)) >= BAL_EPS) changed = true;
+    });
+    return changed;
+  }
+
   private lastSlotGrid: Uint8Array | null = null;
   private slotAtLabel(x: number, y: number): number {
     const g = this.lastSlotGrid;
@@ -722,4 +828,24 @@ export class PhysarumSim {
     this.fields.destroy(); this.ops.destroy(); this.agents.destroy(); this.thickness.destroy(); this.viewTex?.destroy(); for (const b of this.viewUniforms) b.destroy();
     for (const b of [this.layoutBuf, this.prmBuf, this.simState, this.tableBuf, this.foodBuf, this.cutBuf, this.cutRBuf, this.staging, this.labelDown.buffer, this.labelStaging]) b.destroy();
   }
+}
+
+/** A painter given in dish units of one lane, mapped to whole-field units (image painters are not supported). */
+export function laneToField(l: LaneLayout, lane: number, p: FieldPainter): FieldPainter {
+  if (l.side === 1 && lane === 0) return p;
+  const k = l.tile / l.size;
+  if (p.feather !== undefined) p = { ...p, feather: p.feather * k };
+  const pt = (x: number, y: number): [number, number] => dishToField(l, lane, x, y);
+  const sh = p.shape;
+  if ('circle' in sh) {
+    const [x, y] = pt(sh.circle[0], sh.circle[1]);
+    return { ...p, shape: { circle: [x, y, sh.circle[2] * k] } };
+  }
+  if ('capsule' in sh) {
+    const [x0, y0, x1, y1, r] = sh.capsule;
+    const [a, b] = pt(x0, y0); const [c, d] = pt(x1, y1);
+    return { ...p, shape: { capsule: [a, b, c, d, r * k] } };
+  }
+  if ('polygon' in sh) return { ...p, shape: { polygon: sh.polygon.map(([x, y]) => pt(x, y)) } };
+  throw new Error('laneToField: image painters cannot be placed in a lane');
 }

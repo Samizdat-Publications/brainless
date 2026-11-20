@@ -62,15 +62,50 @@ export interface SetHEntry {
   assigned: { id: number; h: number; side: 'left' | 'right' }[];
 }
 
+/** A food object as the scenario reports it. */
+export interface FoodRow {
+  id: number;
+  /** Center in field units (0..1 across the whole field). */
+  x: number;
+  y: number;
+  remaining: number;
+  /** Lane the food lies in (0 for one-dish runs). Optional in older metas. */
+  lane?: number;
+  /** Step of the CPU update that first saw a bite, -1 if never touched. */
+  firstBite?: number;
+  /** Nutrient content at placement. */
+  P0?: number;
+  C0?: number;
+  /** Nutrient balancing preference b at the last update (-1..1). */
+  bal?: number;
+}
+
+/** Lanes of a multi-dish run: its layout, the named lane groups and the cumulative intake per lane. */
+export interface LanesMeta {
+  side: number;
+  groups: { name: string; lanes: number[] }[];
+  intake: { P: number; C: number }[];
+}
+
+/** Cumulative intake per lane at one CPU update (sampled every update, capped). */
+export interface IntakeEntry {
+  t: number;
+  /** [P, C] per lane. */
+  lanes: [number, number][];
+}
+
 export interface PhysarumMeta {
   step: number;
   simSeconds: number;
   aliveTotal: number;
   colonies: ColonyRow[];
-  food: { id: number; x: number; y: number; remaining: number }[];
+  food: FoodRow[];
   history: HistoryEntry[];
   merges: MergeEntry[];
   setH: SetHEntry[];
+  /** Multi-lane runs and intake bookkeeping (M5). Optional in older metas. */
+  lanes?: LanesMeta;
+  intakeHistory?: IntakeEntry[];
 }
 
 /** A colony counts toward `n` when it holds at least this fraction of all labeled cells. */

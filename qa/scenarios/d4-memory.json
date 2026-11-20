@@ -1,0 +1,147 @@
+{
+  "name": "d4-memory",
+  "kind": "physarum",
+  "description": "D4 External memory (Reid et al. 2012): 20 U-trap trials as lanes of one GPU run (5 x 5 layout, lanes 20 to 24 empty). Each lane: an acetate-like U film (barrier 0.4: the mold cannot cross it, glucose diffuses under it) whose base lies between the inoculum and a glucose well, opening away from the goal (base 52 mm, arms 35 mm, dish 86 mm, as in the paper). Even lanes are fresh agar, odd lanes agar pre-coated with saturated slime (checkerboard, so lane position cannot favor a condition). A trial escapes when its colony eats at the well within the budget; fresh must escape at least twice as often as coated and in at least half its trials. Chemotaxis is raised (wChemo 20, chemoDecay 0.01) and front pressure lowered (0.7) so the glucose gradient draws the mold into the trap; metabolism is low and turnover kept on so the unfed plasmodium migrates as in the paper's 120 h trials.",
+  "ticks": 24000,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "readbackEveryTicks": 1000,
+  "timeoutMs": 600000,
+  "params": {
+    "fieldSize": 2048,
+    "capacity": 400000,
+    "dishMm": 86,
+    "secondsPerStep": 2,
+    "strain": "default",
+    "humidity": 0.8,
+    "lanes": 5,
+    "labelEverySteps": 200,
+    "overrides": {
+      "slimeMemory": 1,
+      "metabolicPerHour": 0.02,
+      "exploreHours": 200,
+      "chemoDecay": 0.01,
+      "minColonyAgents": 60,
+      "wChemo": 20,
+      "frontPush": 0.7
+    },
+    "laneTemplate": {
+      "inoculum": {
+        "x": 0.52,
+        "y": 0.5,
+        "radius": 0.016,
+        "agents": 250
+      },
+      "food": [
+        {
+          "x": 0.25,
+          "y": 0.5,
+          "radius": 0.027,
+          "P": 0,
+          "C": 10
+        }
+      ],
+      "paint": [
+        {
+          "channel": "barrier",
+          "shape": {
+            "capsule": [
+              0.4,
+              0.216,
+              0.4,
+              0.784,
+              0.006
+            ]
+          },
+          "value": 0.4,
+          "mode": "max"
+        },
+        {
+          "channel": "barrier",
+          "shape": {
+            "capsule": [
+              0.4,
+              0.216,
+              0.783,
+              0.216,
+              0.006
+            ]
+          },
+          "value": 0.4,
+          "mode": "max"
+        },
+        {
+          "channel": "barrier",
+          "shape": {
+            "capsule": [
+              0.4,
+              0.784,
+              0.783,
+              0.784,
+              0.006
+            ]
+          },
+          "value": 0.4,
+          "mode": "max"
+        }
+      ]
+    },
+    "laneGroups": [
+      {
+        "name": "fresh",
+        "lanes": [
+          0,
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ]
+      },
+      {
+        "name": "coated",
+        "lanes": [
+          1,
+          3,
+          5,
+          7,
+          9,
+          11,
+          13,
+          15,
+          17,
+          19
+        ],
+        "paint": [
+          {
+            "channel": "slime",
+            "shape": {
+              "circle": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            },
+            "value": 4,
+            "mode": "set"
+          }
+        ]
+      }
+    ]
+  },
+  "detectors": [
+    {
+      "id": "physarum.d4",
+      "mode": "final"
+    }
+  ]
+}

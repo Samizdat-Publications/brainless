@@ -249,6 +249,47 @@ Links counts edges between urban areas and junctions; FT is Tero's (single-link 
 ## Level 1, First Contact: card sources
 Numbers on the card (shuttle streaming about 2 minutes, peak flow about 1 mm/s, tube adaptation 10 to 20 minutes) are from Nakagaki and Guy 2008 (above). The sclerotium (the dry, starved dormant form that water revives) is standard Physarum biology, as modelled by D9; the card quotes no number for it.
 
+## Level 5, Memory Without a Brain: Reid et al. 2012
+
+**Citation:** Reid CR, Latty T, Dussutour A, Beekman M. "Slime mold uses an externalized spatial 'memory' to navigate in complex environments." *PNAS* 109(43):17490-17494, 2012. doi:10.1073/pnas.1215037109 (open access, PMC3491460).
+
+**Sources read:** the PMC full text (Results and Methods), through a web summary in M5; the PDF is not yet in `docs/papers/`. Numbers below were stated in the text; the figure values (mean times) were not read.
+
+### Setup (read from the paper)
+- An 8.6 cm Petri dish with a circle of agar, either blank or coated with extracellular slime (the slime-coated agar was cut from 30 cm dishes the mold had already covered).
+- A U-shaped trap of acetate in the dish center: base 5.2 cm, vertical arms 3.5 cm. Its dry surface stops the plasmodium, but glucose diffuses through the agar underneath it.
+- Goal: 50 uL of 2% (w/v) glucose in a 0.5 cm well behind the base of the trap, added just before the plasmodium. Start: a 1 mm square piece of plasmodial search front in the start zone inside the trap, so the gradient draws the mold into the base.
+- Time limit 120 h; 24 plasmodia per condition (48 in all).
+
+### Results (read from the paper)
+- Blank agar: **96%** reached the goal within 120 h (23 of 24). Slime-coated agar: **33%** (8 of 24).
+- Blank-agar plasmodia reached the goal faster (t(29) = -2.667, P = 0.012) and spent less time inside the trap (t(46) = -2.539, P = 0.016). Mean times are only in Figs. 4B and 4C (not read).
+- Interpretation: the mold avoids agar it has already covered with its own slime, so the residue acts as an external record of where it has searched; coating the agar beforehand masks that record.
+
+### What the game builds (M5, `qa/scenarios/d4-memory.json`, all approximate)
+- Mechanism: the `slime` channel gains `slimeRate` per step wherever the mold is and decays very slowly (`slimeDecay` 2e-6 per step, a half-life of about 190 sim hours at 2 s per step), so it marks everywhere the mold has been, including where it has retracted. Agents subtract `wSlime * (1 - exp(-slime / slimeK))` when sensing (toggle `slimeMemory`). The term is relative, so where every option is slimed it cancels (the "only route" case), and saturated pre-coated agar carries no information at all.
+- Trap: dish 86 mm, base 52 mm, arms 35 mm, glucose well 5 mm, as in the paper; the trap is barrier value 0.4 (a film: agents cannot cross, chemo diffuses under it). 20 trials run as lanes of one GPU run, fresh and coated in a checkerboard.
+- Time is compressed: the budget is 24000 steps (about 13 sim hours at 2 s per step), not 120 h. Chemotaxis is raised and front pressure lowered for this scenario so the gradient draws the mold into the base, as the paper's start zone does.
+- Result (M5, two 5-seed runs, 100 trials per condition): fresh 96 of 100 escaped, coated 11 of 100. Paper: 96% and 33%. External memory is off by default (it lengthened the Tokyo network past the D3 band) and on for this scenario. Without memory (`slimeMemory` 0) on fresh agar a sweep gave about 40%, close to the coated rate, which is the paper's point: coating removes the memory.
+
+## Level 6, The Balanced Diet: Dussutour et al. 2010
+
+**Citation:** Dussutour A, Latty T, Beekman M, Simpson SJ. "Amoeboid organism solves complex nutritional challenges." *PNAS* 107(10):4607-4611, 2010. doi:10.1073/pnas.0912198107 (open access, PMC2842061).
+
+**Sources read:** the PMC full text, through a web summary in M5; the PDF is not yet in `docs/papers/`. The selected intake ratios are only plotted (Figs. 3 and 4), so no numeric spread is recorded here.
+
+### Experiments and results (read from the paper)
+- No choice: 350 plasmodial fragments on 35 diets varying protein:carbohydrate (P:C) ratio and total concentration (17 ratios from 9:1 to 1:9 at 80 g/L; 9 ratios at 40 and at 160 g/L). Growth was best on **2:1 P:C** ("two times more protein than carbohydrate"). Growth fell sharply above 60 g/L carbohydrate, and none survived above 60 g/L glucose.
+- Two choices: 60 fragments, each between two complementary foods at 80 g/L: 2:1 vs 1:6, 3:1 vs 1:9, 4:1 vs 1:8, 6:1 vs 1:2, 8:1 vs 1:4, 9:1 vs 1:3 (n = 10 each). The molds spread over the two patches in proportions that gave the same diet as the best no-choice diet, and growth did not differ between pairs.
+- Eleven foods in a ring (9:1 to 1:9, 80 g/L), 30 molds: they avoided the carbohydrate-biased foods (1:4, 1:6, 1:9) and preferred 1:1 and 2:1, reaching the optimal growth rate.
+- **Target ratio used in the game: 2 P : 1 C** (`targetPC` 2).
+
+### What the game builds (M5, `qa/scenarios/d5-diet.json`, all approximate)
+- Mechanism (`nutrientBalance`, `sim.ts` `foodBalance`): the protein fraction x of the dish's cumulative intake (with a small prior at the target) gives each food of protein fraction r a preference b = clamp(`nbGain` (t - x)(r - x), -1, 1), t = 2/3. Positive b raises the food's chemo emission (times exp(b)) and the sensed value of its disk (`wBalance` b); negative b also lets agents on that food die back (`balKill`), so biomass moves to the other food. At the target every food is neutral, so foods with the target ratio (all M1 to M4 levels use 2:1) behave as before.
+- Intake is the dish's (the lane's) total, not each labeled piece's: labeling splits one connected plasmodium at thin tubes, and per-piece intake made a lobe on the carbohydrate food and the body on the protein food each reject their own food.
+- Scenario: two of the paper's pairs, 6:1 vs 1:2 and 9:1 vs 1:3, a quarter dish either side of the inoculum, with balancing on (judged) and off (control). Eating both alike would give about 1.4:1.
+- Result (M5): the balanced lanes end between 1.88 and 2.10 when the colony keeps a tube to both foods (controls range 0.8 to 2.6, so the passive outcome is far from 2:1). A lane that loses its tube to the food it needs stops eating and freezes off target (2.3 to 2.5 on 2 of 10 lanes), so D5 passed 3 of 5 seeds in the last run, short of the 4 of 5 rule.
+
 ---
 
 ## Data sources
@@ -272,4 +313,4 @@ Raw downloads are cached under `assets/build/data/` (gitignored); only the simpl
 
 ## Still wanted (optional)
 - Vogel and Dussutour 2016 (*Proc. R. Soc. B*), learning transferred by fusion (level 7).
-- The other campaign papers (Reid 2012, Dussutour 2010, Boisseau 2016, Saigusa 2008, Latty and Beekman 2011) before their milestones. Adamatzky's survey was read in M4; the per-country highway papers are still wanted.
+- PDFs of Reid 2012 and Dussutour 2010 for `docs/papers/` (read through PMC in M5), and the other campaign papers (Boisseau 2016, Saigusa 2008, Latty and Beekman 2011) before their milestones. Adamatzky's survey was read in M4; the per-country highway papers are still wanted.
