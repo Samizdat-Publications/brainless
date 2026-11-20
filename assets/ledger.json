@@ -1399,6 +1399,198 @@
       "output": "assets/audio/voice/L4-BRIEF.ogg, assets/audio/voice/L4-BRIEF.m4a (raw TTS: assets/build/gen/vo-L4-BRIEF.mp3)",
       "status": "draft",
       "milestone": "M5"
+    },
+    {
+      "id": "vo-L1-MATCHED",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "All five oats, one network. It is alive, it is fed, and it has already started tidying up after itself. Nicely done.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 46 EL cr actual from ElevenLabs history (dry-run estimate 116). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 46
+      },
+      "output": "assets/audio/voice/L1-MATCHED.ogg, assets/audio/voice/L1-MATCHED.m4a (raw TTS: assets/build/gen/vo-L1-MATCHED.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L1-BEAT",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Fast, and lean too. It found all five and kept only the tubes it needed. I have postdocs who could learn from this.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 46 EL cr actual from ElevenLabs history (dry-run estimate 115). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 46
+      },
+      "output": "assets/audio/voice/L1-BEAT.ogg, assets/audio/voice/L1-BEAT.m4a (raw TTS: assets/build/gen/vo-L1-BEAT.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L1-MISSED",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Not quite. Something is still off the network. It is not sulking, it just has not found the way yet. More water, more patience, and try again.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 57 EL cr actual from ElevenLabs history (dry-run estimate 142). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 57
+      },
+      "output": "assets/audio/voice/L1-MISSED.ogg, assets/audio/voice/L1-MISSED.m4a (raw TTS: assets/build/gen/vo-L1-MISSED.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L2-MATCHED",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "One tube, the short way round, and the dead ends emptied out. That is the result from the paper. You just replicated a Nature paper on a Tuesday.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 58 EL cr actual from ElevenLabs history (dry-run estimate 145). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 58
+      },
+      "output": "assets/audio/voice/L2-MATCHED.ogg, assets/audio/voice/L2-MATCHED.m4a (raw TTS: assets/build/gen/vo-L2-MATCHED.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L2-BEAT",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Cleaner than the photograph. A single tube, dead ends gone, and right on the paper's eight-hour schedule. Show-off. I mean that warmly.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 54 EL cr actual from ElevenLabs history (dry-run estimate 135). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 54
+      },
+      "output": "assets/audio/voice/L2-BEAT.ogg, assets/audio/voice/L2-BEAT.m4a (raw TTS: assets/build/gen/vo-L2-BEAT.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L2-MISSED",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "It took the long way, or it could not let go of a dead end. Real molds have off nights too: in the original work, two runs in nineteen never joined the foods at all. Give it another go.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 74 EL cr actual from ElevenLabs history (dry-run estimate 185). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 74
+      },
+      "output": "assets/audio/voice/L2-MISSED.ogg, assets/audio/voice/L2-MISSED.m4a (raw TTS: assets/build/gen/vo-L2-MISSED.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L3-MATCHED",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Cost, trip length, fault tolerance: all in the range the paper's molds hit. You built a commuter rail network out of breakfast cereal. I am genuinely moved.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 62 EL cr actual from ElevenLabs history (dry-run estimate 156). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 62
+      },
+      "output": "assets/audio/voice/L3-MATCHED.ogg, assets/audio/voice/L3-MATCHED.m4a (raw TTS: assets/build/gen/vo-L3-MATCHED.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L3-BEAT",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Cheaper, or faster, or tougher than the actual rail network, and it did not need a single committee meeting. Please do not tell the transit authority.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 60 EL cr actual from ElevenLabs history (dry-run estimate 150). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 60
+      },
+      "output": "assets/audio/voice/L3-BEAT.ogg, assets/audio/voice/L3-BEAT.m4a (raw TTS: assets/build/gen/vo-L3-BEAT.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L3-MISSED",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "A town got left behind, or a tube wandered into the bay. It happens. In the paper the networks varied a fair bit from plate to plate too. Reset the dish and try again.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 67 EL cr actual from ElevenLabs history (dry-run estimate 167). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 67
+      },
+      "output": "assets/audio/voice/L3-MISSED.ogg, assets/audio/voice/L3-MISSED.m4a (raw TTS: assets/build/gen/vo-L3-MISSED.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L4-MATCHED",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "A good deal of your network sits right on the real motorways. Not bad for an organism that has never seen a map, let alone a traffic report.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 56 EL cr actual from ElevenLabs history (dry-run estimate 140). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 56
+      },
+      "output": "assets/audio/voice/L4-MATCHED.ogg, assets/audio/voice/L4-MATCHED.m4a (raw TTS: assets/build/gen/vo-L4-MATCHED.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L4-BEAT",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Cheaper and better connected than the real roads on at least two counts. Somewhere a transport ministry is quietly updating its CV.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 52 EL cr actual from ElevenLabs history (dry-run estimate 131). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 52
+      },
+      "output": "assets/audio/voice/L4-BEAT.ogg, assets/audio/voice/L4-BEAT.m4a (raw TTS: assets/build/gen/vo-L4-BEAT.mp3)",
+      "status": "draft",
+      "milestone": "M5"
+    },
+    {
+      "id": "vo-L4-MISSED",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Either a city is cut off, or it went somewhere the light told it not to. The papers saw partial matches too, never perfect ones. Try another run, or another country.",
+      "notes": "voice 14JGS15B0Gf25jZFFxNO (PI); 66 EL cr actual from ElevenLabs history (dry-run estimate 165). Same FFmpeg post chain as the briefs (recorder EQ 200 Hz to 7 kHz, light saturation, procedural clicks, two-pass loudnorm to -16 LUFS; measured -15.9 to -16.4 LUFS, true peak -1.2 to -1.9 dBTP); Opus 64k in Ogg plus AAC 96k",
+      "date": "2026-11-20",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 66
+      },
+      "output": "assets/audio/voice/L4-MISSED.ogg, assets/audio/voice/L4-MISSED.m4a (raw TTS: assets/build/gen/vo-L4-MISSED.mp3)",
+      "status": "draft",
+      "milestone": "M5"
     }
   ]
 }

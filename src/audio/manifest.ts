@@ -36,7 +36,12 @@ const VOICE_IDS = [
 ] as const;
 
 /** Voice ids with recorded files in assets/audio/voice/ (.ogg and .m4a). The rest are missing. */
-export const RECORDED_VOICE_IDS: readonly (typeof VOICE_IDS)[number][] = ['L1-BRIEF', 'L2-BRIEF', 'L3-BRIEF', 'L4-BRIEF'];
+export const RECORDED_VOICE_IDS: readonly (typeof VOICE_IDS)[number][] = [
+  'L1-BRIEF', 'L1-MATCHED', 'L1-BEAT', 'L1-MISSED',
+  'L2-BRIEF', 'L2-MATCHED', 'L2-BEAT', 'L2-MISSED',
+  'L3-BRIEF', 'L3-MATCHED', 'L3-BEAT', 'L3-MISSED',
+  'L4-BRIEF', 'L4-MATCHED', 'L4-BEAT', 'L4-MISSED',
+];
 
 export const MANIFEST: readonly ManifestEntry[] = [
   music('menu-theme', 'Main theme: felt piano, soft pads, marimba, 72 bpm', true),
