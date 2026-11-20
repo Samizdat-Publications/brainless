@@ -3,3 +3,6 @@ node_modules/
 dist/
 .claude/data/
 docs/papers/*.pdf
+qa/results/
+qa/*.log
+assets/build/
