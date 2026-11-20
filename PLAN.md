@@ -155,7 +155,8 @@ Routing key (STUDIO_PIPELINE section 7): **Orch** = the orchestrating thread its
 7. Orch writes `docs/VO_SCRIPT.md` (levels 1 to 4 briefs and reactions), critic checks accuracy and charm; SM: ElevenLabs Voice Design (3 candidates, Orch picks), 16 TTS lines, FFmpeg recorder EQ and loudnorm; main theme via Eleven Music.
 8. OM: audio core (buses, VO player with ducking, SFX hooks).
 9. OM: levels 1 to 4 playable, each with an automated playthrough scenario.
-- Exit: levels 1 to 4 start to finish with medals; critic 4 or more on S9, S10. Tag `m4`.
+10. OM: **Beat the Mold** (D-018): pen tool to draw edges between food nodes on the Tokyo map, scoring the player's graph with the M3 metrics next to the mold's, results plate side by side, personal bests.
+- Exit: levels 1 to 4 start to finish with medals; Beat the Mold playable on Tokyo; critic 4 or more on S9, S10. Tag `m4`.
 
 ### M5 Campaign 5 to 9 (thread: Opus high for behaviors, $15)
 1. OH: external memory (slime residue on retraction, negative sensing weight), D4 in lanes (10 trials x 2 conditions).
@@ -167,7 +168,9 @@ Routing key (STUDIO_PIPELINE section 7): **Orch** = the orchestrating thread its
 7. OM: levels 5 to 9 content, tools (food tablets, salt, bitter bridge, environment controller, scalpel and fuse, strain selector), strains with field notes, notebook discovery pages.
 8. SM: remaining VO (5 briefs, 15 reactions).
 - Fable: anticipation tuning or habituation dynamics if D7/D6 fail after 2 attempts.
-- Exit: D4 to D8 and D10 pass; all 9 levels playable. Sign-off S8 plus a level-7 shot. Tag `m5`.
+9. OH: **dye tracer** (D-018): a half-resolution `dye` field advected along the solver's flow field and the shuttle-streaming phase; **live stress test**: cut, salt and light attacks with a live fault-tolerance readout from the analysis worker.
+10. OM: **toy box** objects (D-018): laser pointer with colored filters (light action-spectrum weight), copper coin, glass beads, sugar cube, ice cube, toy bricks, tilt and tap, each as painters plus small behaviors, all in Sandbox.
+- Exit: D4 to D8 and D10 pass; all 9 levels playable; dye tracer and toy box work in Sandbox. Sign-off S8 plus a level-7 shot. Tag `m5`.
 
 ### M6 Map Lab (thread: Opus medium, $0)
 1. SM + OM: full data pipeline in `tools/data/`: shipped global coarse dataset (GeoNames cities15000, Natural Earth 10m land, roads and rail, coarse DEM from public terrain tiles), lazy-loaded only in Map Lab; curated high-res regions (Tokyo area, UK, USA lower 48, Germany, Italy, Spain, Japan, Ohio, Pennsylvania, plus 2 or 3 surprises) with OSM motorway, trunk and main rail.
@@ -176,6 +179,7 @@ Routing key (STUDIO_PIPELINE section 7): **Orch** = the orchestrating thread its
 4. OM: daily challenge seeded by UTC date.
 5. OM: poster export (offscreen 4K or larger, plate layout).
 6. OM: STL export plus a manifold validation script; D12.
+7. OM: stencils and uploaded images as light or food masks (D-018), reusing the region projection; Beat the Mold on any Map Lab region.
 - Exit: D12 passes; STL validates manifold. Sign-off S11 plus a poster PNG. Tag `m6`.
 
 ### M7 The Blob (thread: Opus medium, $0)

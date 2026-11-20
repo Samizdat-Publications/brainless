@@ -1,5 +1,7 @@
 # BRAINLESS: thinking bigger than the nine experiments (proposal, 2026-11-19)
 
+**Status:** Stewart adopted picks 1 to 3 on 2026-11-19 (Beat the Mold, the toy box, dye tracer and stress testing); see DECISIONS D-018 and `handoff/DESIGN.md` section 6b. The rest stays on the later list.
+
 Stewart, after playing the Antigravity build: keep the scenarios that play themselves out, but think much bigger about what a petri dish and the ability to add or manipulate things in it can become. This is a menu, not a plan. Nothing here changes `handoff/DESIGN.md` until Stewart picks. Science claims marked (verify) get checked and written into `docs/SCIENCE_NOTES.md` before any of them ship.
 
 ## The big idea: the dish is a toy, the mold is a material

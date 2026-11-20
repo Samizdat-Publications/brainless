@@ -34,7 +34,8 @@ One experiment run takes 3 to 8 minutes of real time. Simulated time is shown on
 | **Experiments** | A campaign of 9 levels recreating published studies (section 5) | "Can you get the result the scientists got? Can you beat it?" |
 | **Map Lab** | Pick any region on Earth. Cities become oat flakes, terrain becomes light (the mold avoids light), and the mold builds a network. Overlay the real highways/rail and compare scores. | "Let it design Ohio's interstates." The daily challenge uses a seeded random region each day. |
 | **The Blob** | Your persistent pet dish. Feed it, name it, watch it explore. If neglected it dries into a sclerotium (dormant) and revives with water. On return: a "while you were away" time-lapse. | Emotional attachment plus a reason to come back |
-| **Sandbox** | Every tool unlocked, multiple dishes, any parameter | Free play and screenshot factory |
+| **Sandbox** | Every tool unlocked, multiple dishes, any parameter, plus the toy box (section 6b) | Free play and screenshot factory |
+| **Beat the Mold** | On any map (Tokyo first, then any Map Lab region) you draw your own network with a pen tool while the mold grows its own on the same cities. Both are scored on cost, transport efficiency and fault tolerance, side by side, with personal bests. | "Human versus brainless." Adopted 2026-11-19 (DECISIONS D-018). |
 
 ## 5. Experiments campaign (v1: 9 levels)
 
@@ -70,6 +71,18 @@ One experiment run takes 3 to 8 minutes of real time. Simulated time is shown on
 | Fuse | Merge two plasmodia (they share learned habituation) |
 | Maze / barrier editor | Place plastic walls |
 | Camera: time-lapse, photo mode, microscope | Capture and inspect |
+
+## 6b. The toy box and live experiments (adopted 2026-11-19, DECISIONS D-018)
+The dish is a toy and the mold is a material: every object changes a field the mold senses, so players can ask "what will it do if I...?" Science claims marked (verify) get checked into `docs/SCIENCE_NOTES.md` before they ship.
+
+| Toy | Effect |
+|---|---|
+| Laser pointer | A bright dot you sweep across the agar; the mold flinches and flows away. Colored filters: blue repels far more than red (verify the action spectrum). |
+| Stencils and images | Lay a stencil, printed map or uploaded photo under the dish: brightness becomes light (repels) or food density (attracts). Type your name and watch it trace the letters. |
+| Junk drawer objects | Copper coin (toxic halo), glass beads (obstacles), sugar cube (dissolving attractant gradient), ice cube (melts into a cold, wet patch), toy bricks (walls). Each is a field painter plus a little behavior. |
+| Tilt and tap | Tilt the dish and water pools to the low side (humidity gradient); tap the bench and the shuttle streaming stutters and resets (verify the response to mechanical stimulation). |
+| Dye tracer | Drop food coloring on a tube and watch it travel through the network and slosh back and forth with the shuttle streaming. Shows the transport that makes the network work (Alim et al. 2017, verify details). Needs the flow field from the consolidation solver (M3). |
+| Stress test | After a network forms, attack it: cut a tube, salt a junction, flood a region with light, and watch it reroute while a live fault-tolerance readout updates. Also on real maps: "close this bridge and see how the mold reroutes". |
 
 ## 7. The organism's repertoire (what the player should be able to see)
 
