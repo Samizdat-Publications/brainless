@@ -23,6 +23,11 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 
 ## Log
 
+### 2026-11-19: Tero 2010 paper received
+- Stewart supplied the Tero et al. 2010 *Science* main paper. Saved to `docs/papers/` (gitignored, personal-use copy).
+- Started `docs/SCIENCE_NOTES.md` with the Tokyo setup, metric definitions, reported values, the solver equations and parameters, and draft D3 bands. FT is derived as 1 minus the fraction of single-link failures that disconnect (consistent with the paper's numbers); exact formulas wait on the supplement.
+- Still wanted: the paper's Supporting Online Material and Nakagaki et al. 2000.
+
 ### 2026-11-19: Thread 1, planning (Opus 5.5)
 - Read the full handoff package; surveyed reusable tooling in Stewart's other projects; verified the WebGPU architecture against three.js r187 source and Chrome WebGPU notes.
 - Wrote `PLAN.md`, `DECISIONS.md`, `ASSET_LEDGER.md` and this file. Initialized git.
