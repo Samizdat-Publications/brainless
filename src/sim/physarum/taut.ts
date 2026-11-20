@@ -102,3 +102,96 @@ export function blockedGrid(w: number, barrier: ArrayLike<number> | null, light:
   }
   return out;
 }
+
+/**
+ * Distance (in cells) from every cell to the nearest blocked cell (two-pass chamfer, 1 and sqrt 2);
+ * blocked cells read 0, a grid with no blocked cell reads a large number everywhere.
+ */
+export function distanceField(blocked: Uint8Array, w: number): Float32Array {
+  const big = 1e6;
+  const d = new Float32Array(w * w);
+  for (let i = 0; i < w * w; i++) d[i] = blocked[i] ? 0 : big;
+  const s2 = Math.SQRT2;
+  for (let y = 0; y < w; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let v = d[i]!;
+      if (x > 0) v = Math.min(v, d[i - 1]! + 1);
+      if (y > 0) {
+        v = Math.min(v, d[i - w]! + 1);
+        if (x > 0) v = Math.min(v, d[i - w - 1]! + s2);
+        if (x < w - 1) v = Math.min(v, d[i - w + 1]! + s2);
+      }
+      d[i] = v;
+    }
+  }
+  for (let y = w - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      let v = d[i]!;
+      if (x < w - 1) v = Math.min(v, d[i + 1]! + 1);
+      if (y < w - 1) {
+        v = Math.min(v, d[i + w]! + 1);
+        if (x < w - 1) v = Math.min(v, d[i + w + 1]! + s2);
+        if (x > 0) v = Math.min(v, d[i + w - 1]! + s2);
+      }
+      d[i] = v;
+    }
+  }
+  return d;
+}
+
+export interface ClearOptions {
+  /** Distance field from distanceField (cells), w squared. */
+  dist: Float32Array;
+  w: number;
+  /** Wanted distance from blocked cells, in cells. */
+  clearance: number;
+  /** Largest move of one vertex per call, in cells (gradual, so the agents can follow). */
+  maxShift: number;
+}
+
+/** Bilinear sample of a w x w cell grid at dish coordinates (cell centres at (k + 0.5) / w). */
+function sampleGrid(g: Float32Array, w: number, x: number, y: number): number {
+  const fx = Math.min(w - 1, Math.max(0, x * w - 0.5)); const fy = Math.min(w - 1, Math.max(0, y * w - 0.5));
+  const x0 = Math.floor(fx); const y0 = Math.floor(fy);
+  const x1 = Math.min(w - 1, x0 + 1); const y1 = Math.min(w - 1, y0 + 1);
+  const tx = fx - x0; const ty = fy - y0;
+  const a = g[y0 * w + x0]! * (1 - tx) + g[y0 * w + x1]! * tx;
+  const b = g[y1 * w + x0]! * (1 - tx) + g[y1 * w + x1]! * tx;
+  return a * (1 - ty) + b * ty;
+}
+
+/**
+ * Moves the interior vertices of a polyline that lie closer than `clearance` cells to blocked cells
+ * (light, walls) up the distance gradient, by at most `maxShift` cells, then smooths the moved stretch
+ * once and pushes again. Endpoints (food, junctions) stay. A tube the extraction found hugging a lit
+ * shore is redrawn a little inland, where the agents guided onto it do not stray into the light.
+ */
+export function pushClear(path: readonly [number, number][], o: ClearOptions): [number, number][] {
+  const p = densify(path, 1 / o.w);
+  if (p.length < 3) return p;
+  const h = 1 / o.w;
+  const push = (q: [number, number][]): boolean => {
+    let moved = false;
+    for (let k = 1; k < q.length - 1; k++) {
+      const [x, y] = q[k]!;
+      const d = sampleGrid(o.dist, o.w, x, y);
+      if (d >= o.clearance) continue;
+      const gx = sampleGrid(o.dist, o.w, x + h, y) - sampleGrid(o.dist, o.w, x - h, y);
+      const gy = sampleGrid(o.dist, o.w, x, y + h) - sampleGrid(o.dist, o.w, x, y - h);
+      const gl = Math.hypot(gx, gy);
+      if (!(gl > 1e-6)) continue;
+      const s = Math.min(o.clearance - d, o.maxShift) * h;
+      q[k] = [x + (gx / gl) * s, y + (gy / gl) * s];
+      moved = true;
+    }
+    return moved;
+  };
+  if (!push(p)) return p;
+  const sm: [number, number][] = p.map((v, k) => (k === 0 || k === p.length - 1
+    ? v
+    : [0.25 * p[k - 1]![0] + 0.5 * v[0] + 0.25 * p[k + 1]![0], 0.25 * p[k - 1]![1] + 0.5 * v[1] + 0.25 * p[k + 1]![1]]));
+  push(sm);
+  return sm;
+}

@@ -26,7 +26,7 @@ import { TeroSolver } from '../../analysis/solver/tero';
 import { rasterizeConductivity } from '../../analysis/solver/feedback';
 import { scoreNetwork } from '../../analysis/metrics';
 import type { PhysarumSim, ThicknessGrid } from './sim';
-import { blockedGrid, densify as densifyPath, pullTaut } from './taut';
+import { blockedGrid, densify as densifyPath, distanceField, pullTaut, pushClear } from './taut';
 
 export interface ConsolidateOptions {
   /** Steps between consolidations. Default 300 (10 sim minutes at 2 s per step). */
@@ -98,6 +98,14 @@ export interface ConsolidateOptions {
    * Default 0.
    */
   liveFloor?: number;
+  /**
+   * Guidance floor for food bridges: live tubes whose removal would cut at least one reached food off the
+   * rest of the live solver network (a spoke to an outlying town, a trunk into a peninsula). In Tero's
+   * model such a tube carries the whole current whenever a food beyond it is a source or sink, so it is
+   * never pruned; the agents must keep it visible too. Its guidance raster value is at least this and its
+   * solverKeep value is 1 (never thinned by solverKill). Default 0 (off).
+   */
+  bridgeFloor?: number;
   /** Initial conductivity = initialFloor + thicknessWeight * visible edge thickness. Default 0.2. */
   initialFloor?: number;
   /** Default 1. 0 starts every tube equal, so only the geometry decides (maze). */
@@ -118,6 +126,22 @@ export interface ConsolidateOptions {
   tautClearance?: number;
   /** Light at or above this blocks tube tension. Default 0.5. */
   lightBlock?: number;
+  /**
+   * Shore clearance, in readback cells: before rasterizing, solver tube vertices closer than this to
+   * light (at or above lightBlock) or walls move up the distance gradient, at most shoreShift cells per
+   * consolidation, so a tube the extraction found hugging a lit shore is guided a little inland and its
+   * agents do not stray into the light. Endpoints stay. Default 0 (off).
+   */
+  shoreClear?: number;
+  /** Largest move per vertex per consolidation for shoreClear, in readback cells. Default 1. */
+  shoreShift?: number;
+  /**
+   * Tubes across light: an extracted tube whose path runs more than this many readback cells in one
+   * stretch over lit agar (light at or above lightBlock, eroded by one cell so a tube along a shore
+   * does not count) is left out of the solve, as Tero's model runs on the land only; its tissue gets
+   * no guidance and the foreground floor, so solverKill thins it. Default 0 (off).
+   */
+  litRunMax?: number;
   /** Solver seed offset (the scenario seed is added). Default 0. */
   seed?: number;
 }
@@ -140,6 +164,8 @@ export interface ConsolidateStats {
   solverTl: number;
   solverMd: number;
   solverFt: number;
+  /** Food bridges given the bridgeFloor this consolidation (0 when bridgeFloor is off). */
+  bridges: number;
   ms: number;
 }
 
@@ -210,6 +236,82 @@ export function rasterizeFlat(graph: Graph, d: ArrayLike<number>, size: number, 
   return out;
 }
 
+/** 1 on cells with light >= lightBlock whose 8 neighbours are lit too (open water, not the shore). */
+export function erodedLit(light: ArrayLike<number>, w: number, lightBlock: number): Uint8Array {
+  const out = new Uint8Array(w * w);
+  for (let y = 1; y < w - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      let all = 1;
+      for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1; dx++) if ((light[(y + dy) * w + x + dx] ?? 0) < lightBlock) { all = 0; break; }
+      out[y * w + x] = all;
+    }
+  }
+  return out;
+}
+
+/** Longest stretch of a polyline over `lit` cells, in cells (sampled every half cell). */
+export function litRun(path: readonly [number, number][], lit: Uint8Array, w: number): number {
+  let best = 0; let run = 0;
+  for (const [x0, y0] of densifyPath(path, 0.5 / w)) {
+    const x = Math.min(w - 1, Math.max(0, Math.floor(x0 * w)));
+    const y = Math.min(w - 1, Math.max(0, Math.floor(y0 * w)));
+    if (lit[y * w + x]) { run++; if (run > best) best = run; } else run = 0;
+  }
+  return best * 0.5;
+}
+
+/**
+ * Food bridges of a graph: edges with `live[i]` whose removal from the live subgraph splits off a part
+ * holding at least one of `terminals` while the other part still holds one (Tarjan's bridge finding,
+ * iterative, parallel edges handled by edge id). Returns 1 per bridge edge.
+ */
+export function foodBridges(g: Graph, live: readonly boolean[], terminals: readonly number[]): Uint8Array {
+  const n = g.nodes.length;
+  const out = new Uint8Array(g.edges.length);
+  const adj: [number, number][][] = g.nodes.map(() => []);
+  g.edges.forEach((e, i) => { if (live[i] && e.a !== e.b) { adj[e.a]!.push([e.b, i]); adj[e.b]!.push([e.a, i]); } });
+  const isT = new Uint8Array(n);
+  for (const t of terminals) isT[t] = 1;
+  const disc = new Int32Array(n).fill(-1);
+  const low = new Int32Array(n);
+  const sub = new Int32Array(n); // terminals in the DFS subtree
+  let time = 0;
+  for (const root of terminals) {
+    if (disc[root]! >= 0) continue;
+    // Iterative DFS: stack of [node, edge id used to enter it, next adjacency index].
+    const stack: [number, number, number][] = [[root, -1, 0]];
+    disc[root] = low[root] = time++; sub[root] = isT[root]!;
+    const order: [number, number, number][] = []; // [child, parent, edge] tree edges, in discovery order
+    while (stack.length) {
+      const top = stack[stack.length - 1]!;
+      const [v, pe] = top;
+      if (top[2] < adj[v]!.length) {
+        const [u, ei] = adj[v]![top[2]++]!;
+        if (ei === pe) continue;
+        if (disc[u]! < 0) {
+          disc[u] = low[u] = time++; sub[u] = isT[u]!;
+          order.push([u, v, ei]);
+          stack.push([u, ei, 0]);
+        } else {
+          low[v] = Math.min(low[v]!, disc[u]!);
+        }
+      } else {
+        stack.pop();
+        if (stack.length) {
+          const p = stack[stack.length - 1]![0];
+          low[p] = Math.min(low[p]!, low[v]!);
+          sub[p]! += sub[v]!;
+        }
+      }
+    }
+    const total = sub[root]!;
+    for (const [u, p, ei] of order) {
+      if (low[u]! > disc[p]! && sub[u]! > 0 && total - sub[u]! > 0) out[ei] = 1;
+    }
+  }
+  return out;
+}
+
 export class Consolidator {
   readonly opts: Required<Omit<ConsolidateOptions, 'extract' | 'foodWeights' | 'gamma' | 'i0'>> & Pick<ConsolidateOptions, 'extract' | 'foodWeights' | 'gamma' | 'i0'>;
   /** Every consolidation so far (capped). */
@@ -245,11 +347,15 @@ export class Consolidator {
       exponent: opts.exponent ?? 0.5,
       initialFloor: opts.initialFloor ?? 0.2,
       liveFloor: opts.liveFloor ?? 0,
+      bridgeFloor: opts.bridgeFloor ?? 0,
       thicknessWeight: opts.thicknessWeight ?? 1,
       foregroundFloor: opts.foregroundFloor ?? 0.001,
       tautMaxDev: opts.tautMaxDev ?? 0,
       tautClearance: opts.tautClearance ?? 2,
       lightBlock: opts.lightBlock ?? 0.5,
+      shoreClear: opts.shoreClear ?? 0,
+      shoreShift: opts.shoreShift ?? 1,
+      litRunMax: opts.litRunMax ?? 0,
       seed: opts.seed ?? 0,
       ...(opts.extract ? { extract: opts.extract } : {}),
       ...(opts.foodWeights ? { foodWeights: opts.foodWeights } : {}),
@@ -278,10 +384,16 @@ export class Consolidator {
     this.lastStep = th.step;
     const foods = simFoods(sim, o.foodSnapRadius);
     const visible = extractNetwork(th.grid, th.w, th.w, foods, o.extract ?? {});
-    const reached = reachedFoods(visible);
+    const lightGrid = o.shoreClear > 0 || o.litRunMax > 0 ? await sim.readChannelMax('light', th.w) : null;
+    let solveGraph = visible;
+    if (o.litRunMax > 0 && lightGrid) {
+      const lit = erodedLit(lightGrid, th.w, o.lightBlock);
+      solveGraph = { nodes: visible.nodes, edges: visible.edges.filter((e) => litRun(e.path && e.path.length >= 2 ? e.path : [[visible.nodes[e.a]!.x, visible.nodes[e.a]!.y], [visible.nodes[e.b]!.x, visible.nodes[e.b]!.y]], lit, th.w) <= o.litRunMax) };
+    }
+    const reached = reachedFoods(solveGraph);
     const stats: ConsolidateStats = {
       step: th.step, applied: false, nodes: visible.nodes.length, edges: visible.edges.length, terminals: 0, reached: reached.length, alive: 0, ms: 0,
-      iterations: 0, totalIterations: this.itsTotal, solverTl: Number.NaN, solverMd: Number.NaN, solverFt: Number.NaN,
+      iterations: 0, totalIterations: this.itsTotal, solverTl: Number.NaN, solverMd: Number.NaN, solverFt: Number.NaN, bridges: 0,
     };
     // startFoodFraction gates only the first application; after that any two reached foods will do.
     const enough = reached.length >= 2 && (this.started || th.step >= o.startDeadline || reached.length >= o.startFoodFraction * foods.length);
@@ -289,7 +401,10 @@ export class Consolidator {
       const blocked = o.tautMaxDev > 0
         ? blockedGrid(th.w, await sim.readChannelMax('barrier', th.w), await sim.readChannelMax('light', th.w), o.lightBlock, o.tautClearance)
         : null;
-      const field = this.solve(visible, reached, sim.size / 2, stats, blocked ? { blocked, w: th.w } : null, th.w);
+      const shore = o.shoreClear > 0
+        ? { dist: distanceField(blockedGrid(th.w, await sim.readChannelMax('barrier', th.w), lightGrid, o.lightBlock, 0), th.w), w: th.w }
+        : null;
+      const field = this.solve(solveGraph, reached, sim.size / 2, stats, blocked ? { blocked, w: th.w } : null, th.w, shore);
       if (field) {
         this.floorForeground(field.keep, sim.size / 2, th);
         sim.uploadSolverField(field.guide, th.step, field.keep);
@@ -383,7 +498,7 @@ export class Consolidator {
   /** Forgets the warm-start memory (the next consolidation starts the solver afresh). */
   reset(): void { this.memory = null; this.lastStep = -Infinity; this.itsTotal = 0; this.started = false; }
 
-  solve(visible: Graph, reached: number[], halfSize: number, stats?: ConsolidateStats, taut: { blocked: Uint8Array; w: number } | null = null, memW = 0): { guide: Float32Array; keep: Float32Array } | null {
+  solve(visible: Graph, reached: number[], halfSize: number, stats?: ConsolidateStats, taut: { blocked: Uint8Array; w: number } | null = null, memW = 0, shore: { dist: Float32Array; w: number } | null = null): { guide: Float32Array; keep: Float32Array } | null {
     const o = this.opts;
     // Clean edges (the solver rejects self loops and zero lengths).
     const edges = visible.edges.filter((e) => e.a !== e.b && e.length > 0);
@@ -443,14 +558,36 @@ export class Consolidator {
         edges: g.edges.map((e, i) => (solver.d[i]! > 0 && e.path && e.path.length >= 3 ? { ...e, path: pullTaut(e.path, opt) } : e)),
       };
     }
+    if (shore && o.shoreClear > 0) {
+      const opt = { dist: shore.dist, w: shore.w, clearance: o.shoreClear, maxShift: o.shoreShift };
+      const src = out;
+      out = {
+        nodes: src.nodes,
+        edges: src.edges.map((e, i) => (solver.d[i]! > 0 && e.path && e.path.length >= 2 ? { ...e, path: pushClear(e.path, opt) } : e)),
+      };
+    }
+    let mx = 0;
+    for (let i = 0; i < edges.length; i++) mx = Math.max(mx, solver.d[i]!);
     let dr: ArrayLike<number> = solver.d;
+    let dk: ArrayLike<number> = solver.d;
     if (o.liveFloor > 0) {
-      let mx = 0;
-      for (let i = 0; i < edges.length; i++) mx = Math.max(mx, solver.d[i]!);
       const lo = mx * Math.pow(o.liveFloor, 1 / o.exponent);
       dr = Float64Array.from(solver.d, (v) => (v > 1e-3 * mx ? Math.max(v, lo) : v));
     }
+    if (o.bridgeFloor > 0 && mx > 0) {
+      const bridges = foodBridges(g, Array.from(solver.d, (v) => v > 1e-3 * mx), terminals);
+      const lo = mx * Math.pow(o.bridgeFloor, 1 / o.exponent);
+      const drb = Float64Array.from(dr);
+      const dkb = Float64Array.from(solver.d);
+      let nb = 0;
+      for (let i = 0; i < edges.length; i++) {
+        if (!bridges[i]) continue;
+        drb[i] = Math.max(drb[i]!, lo); dkb[i] = mx; nb++;
+      }
+      dr = drb; dk = dkb;
+      if (stats) stats.bridges = nb;
+    }
     const guide = rasterizeConductivity(out, dr, { size: halfSize, radius: o.rasterRadius, exponent: o.exponent });
-    return { guide, keep: rasterizeFlat(out, solver.d, halfSize, o.rasterRadius, o.exponent) };
+    return { guide, keep: rasterizeFlat(out, dk, halfSize, o.rasterRadius, o.exponent) };
   }
 }

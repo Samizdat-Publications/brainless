@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Graph } from '../../analysis/graph';
-import { Consolidator, rasterizeFlat, reachedFoods } from './consolidate';
-import { blockedGrid, densify, pullTaut } from './taut';
+import { Consolidator, erodedLit, foodBridges, litRun, rasterizeFlat, reachedFoods } from './consolidate';
+import { blockedGrid, densify, distanceField, pullTaut, pushClear } from './taut';
 import { mazeInoculumPoints, mazeBarrierMask } from './maze-geom';
 
 const ring = (): Graph => ({
@@ -40,6 +40,42 @@ describe('consolidation', () => {
     expect(at(res!.keep, 0.1, 0.9)).toBe(0);
   });
 
+  it('foodBridges marks only live tubes whose loss cuts a food off', () => {
+    // ring() plus a spoke 1-5 to food 2: the loop edges are not bridges, the dead end 2-4 holds no food
+    const g = ring();
+    g.edges.push({ a: 1, b: 5, length: 0.41, path: [[0.8, 0.5], [0.9, 0.9]] });
+    const all = g.edges.map(() => true);
+    expect(Array.from(foodBridges(g, all, [0, 1, 5]))).toEqual([0, 0, 0, 0, 0, 1]);
+    // with the long route dead, the short route's two edges become bridges too
+    const live = [true, true, false, false, true, true];
+    expect(Array.from(foodBridges(g, live, [0, 1, 5]))).toEqual([1, 1, 0, 0, 0, 1]);
+  });
+
+  it('bridgeFloor lifts a weak spoke to a food in guidance and keep', () => {
+    const g = ring();
+    g.edges.push({ a: 1, b: 5, length: 0.41, path: [[0.8, 0.5], [0.9, 0.9]] });
+    const at = (f: Float32Array, x: number, y: number) => f[Math.floor(y * 64) * 64 + Math.floor(x * 64)]!;
+    const opts = { mode: 'tokyo' as const, iterations: 600, initialFloor: 1, thicknessWeight: 0, warmStart: false, exponent: 0.3 };
+    const off = new Consolidator(opts).solve(g, [0, 1, 2], 64)!;
+    const on = new Consolidator({ ...opts, bridgeFloor: 0.9 }).solve(g, [0, 1, 2], 64)!;
+    expect(at(on.guide, 0.85, 0.7)).toBeGreaterThanOrEqual(0.89);
+    expect(at(on.guide, 0.85, 0.7)).toBeGreaterThanOrEqual(at(off.guide, 0.85, 0.7));
+    expect(at(on.keep, 0.85, 0.7)).toBeCloseTo(1, 5);
+  });
+
+  it('litRun measures the longest stretch over open (eroded) light', () => {
+    const w = 32;
+    const light = new Float32Array(w * w);
+    for (let y = 0; y < w; y++) for (let x = 10; x < 22; x++) light[y * w + x] = 1; // a strait 12 cells wide
+    const lit = erodedLit(light, w, 0.5);
+    expect(lit[5 * w + 10]).toBe(0); // the shore cell is not open water
+    expect(lit[5 * w + 11]).toBe(1);
+    const across: [number, number][] = [[2 / w, 5.5 / w], [30 / w, 5.5 / w]];
+    expect(litRun(across, lit, w)).toBeCloseTo(10, 0);
+    const along: [number, number][] = [[9.5 / w, 2 / w], [9.5 / w, 30 / w]];
+    expect(litRun(along, lit, w)).toBe(0);
+  });
+
   it('needs two reached terminals', () => {
     const c = new Consolidator({ mode: 'maze' });
     expect(c.solve(ring(), [0], 64)).toBeNull();
@@ -74,6 +110,22 @@ describe('tube tension (taut.ts)', () => {
     expect(out[0]).toEqual([0.1, 0.5]);
     expect(out[out.length - 1]).toEqual([0.9, 0.5]);
     expect(out.length).toBe(2);
+  });
+
+  it('pushClear moves a tube off a lit shore, keeping its endpoints', () => {
+    const w = 32;
+    const blocked = new Uint8Array(w * w);
+    for (let y = 0; y < w; y++) for (let x = 20; x < w; x++) blocked[y * w + x] = 1; // lit to the east
+    const dist = distanceField(blocked, w);
+    expect(dist[5 * w + 19]).toBe(1);
+    expect(dist[5 * w + 20]).toBe(0);
+    const path: [number, number][] = [[19.5 / w, 2 / w], [19.5 / w, 16 / w], [19.5 / w, 30 / w]];
+    const out = pushClear(path, { dist, w, clearance: 3, maxShift: 1 });
+    expect(out[0]).toEqual(path[0]);
+    expect(out[out.length - 1]).toEqual(path[2]);
+    const mid = out[Math.floor(out.length / 2)]!;
+    expect(mid[0] * w).toBeLessThan(19.5 - 0.9);
+    expect(mid[0] * w).toBeGreaterThan(19.5 - 2.1);
   });
 
   it('respects walls and the deviation cap', () => {

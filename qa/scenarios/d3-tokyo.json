@@ -48,7 +48,7 @@
       "i0": 0.2,
       "everySteps": 40,
       "iterations": 3000,
-      "warmIterations": 10,
+      "warmIterations": 20,
       "startFoodFraction": 1,
       "initialFloor": 1,
       "thicknessWeight": 0,
@@ -61,7 +61,10 @@
       "startStep": 2200,
       "foodSnapRadius": 0.015,
       "startDeadline": 3000,
-      "liveFloor": 0.4
+      "liveFloor": 0.4,
+      "bridgeFloor": 1,
+      "shoreClear": 2,
+      "litRunMax": 2
     }
   },
   "detectors": [
