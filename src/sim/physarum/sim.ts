@@ -67,6 +67,10 @@ export class PhysarumSim {
   readonly params: Params[];
   readonly food: FoodObject[] = [];
   readonly tracker = new ColonyTracker();
+  /** Steps over which a newly colonized cell fades from front (1) to settled (0) in the export. */
+  frontWindowSteps = 600;
+  private readonly exportWords = new Uint32Array(1);
+  private readonly exportF32 = new Float32Array(1);
   /** Steps encoded so far (matches the GPU step counter). */
   stepIndex = 0;
   /** Simulated seconds elapsed. */
@@ -377,6 +381,11 @@ export class PhysarumSim {
 
   /** Encodes the thickness export (once per rendered frame). */
   encodeExport(enc: GPUCommandEncoder, prof?: TimestampProfiler): void {
+    // nowStep (word 19) and the front window in steps (word 24) for the front-ness channel.
+    this.exportWords[0] = this.stepIndex;
+    this.device.queue.writeBuffer(this.layoutBuf, 19 * 4, this.exportWords, 0, 1);
+    this.exportF32[0] = this.frontWindowSteps;
+    this.device.queue.writeBuffer(this.layoutBuf, 24 * 4, this.exportF32, 0, 1);
     const p = enc.beginComputePass({ label: 'phys-export', timestampWrites: prof?.writes('export') });
     p.setPipeline(this.pipes.exp); p.setBindGroup(0, this.bgs.exp);
     p.dispatchWorkgroups(Math.ceil(this.size / 16), Math.ceil(this.size / 16));

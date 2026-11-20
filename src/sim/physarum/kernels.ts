@@ -20,7 +20,7 @@ struct Layout {
   tile: f32, dishFrac: f32, depositFx: f32, seed: u32,
   oTrail: u32, oDensity: u32, oChemo: u32, oRepel: u32,
   oLight: u32, oSlime: u32, oGuide: u32, oBarrier: u32,
-  oHumid: u32, oTemp: u32, oColonized: u32, pad0: u32,
+  oHumid: u32, oTemp: u32, oColonized: u32, nowStep: u32,
   oDep: u32, oCount: u32, oColonyGrid: u32, oFoodGrid: u32,
   stamp: f32, thickScale: f32, trailScale: f32, trailToDensity: f32,
 };
@@ -128,7 +128,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
   let age = select(0.0, f32(step + 1u) - col0, col0 > 0.0);
   let front = 1.0 - clamp(age / max(P(lane, P_frontAge), 1.0), 0.0, 1.0);
   let SO = P(lane, P_SO) * mix(1.0, P(lane, P_frontSO), front);
-  let wT = P(lane, P_wTrail);
+  let wT = P(lane, P_wTrail) * mix(1.0, P(lane, P_frontTrail), front);
   let fl = sense(lane, p + SO * dir(a + SA), h, wT);
   let fc = sense(lane, p + SO * dir(a), h, wT);
   let fr = sense(lane, p + SO * dir(a - SA), h, wT);
@@ -140,12 +140,41 @@ fn agentStep(i: u32, step: u32) -> u32 {
   } else if (fr > fl) {
     a = a - RA;
   }
-  a = a + (rnd() - 0.5) * 2.0 * P(lane, P_turnNoise);
+  a = a + (rnd() - 0.5) * 2.0 * (P(lane, P_turnNoise) + P(lane, P_frontNoise) * front);
+  // Front pressure (fan-shaped front): on front cells the heading turns, by at most frontPush rad per
+  // step, down the local density gradient toward empty agar. The gradient comes from an 8-point ring of
+  // radius frontPushR and is scaled by its asymmetry (0 inside a uniform sheet, about 0.6 at a straight
+  // margin, near 1 at a tip), so the margin spreads outward and sideways as one continuous sheet (a
+  // stable, porous-medium-like front) instead of running out along its own trail as fingers. An agent
+  // whose own density is below frontPushDens has run ahead of the sheet onto empty agar and is not
+  // pushed further. Behind the front the plain Jones rules (and crowding death) turn the sheet into a mesh.
+  let push = P(lane, P_frontPush) * front * clamp(F[L.oDensity + here] / max(P(lane, P_frontPushDens), 1e-3), 0.0, 1.0);
+  if (cstate == 0u && push > 0.0) {
+    let R = P(lane, P_frontPushR);
+    var g = vec2f(0.0);
+    var tot = 0.0;
+    for (var k = 0u; k < 8u; k++) {
+      let dk = dir(f32(k) * 0.78539816);
+      let dv = F[L.oDensity + cell(p + R * dk, 1u)];
+      g = g + dv * dk;
+      tot = tot + dv;
+    }
+    let gl = length(g);
+    if (gl > 1e-4) {
+      let lim = push * gl / (tot + 1e-3);
+      var dd = atan2(-g.y, -g.x) - a;
+      dd = dd - 6.2831853 * round(dd / 6.2831853);
+      a = a + clamp(dd, -lim, lim);
+    }
+  }
 
   // Speed: oscillator wave, temperature, drying.
   let localPhase = phase - 6.2831853 * length(p - pace) / max(P(lane, P_oscWavelength), 1.0);
   let temp = F[L.oTemp + cell(p, 16u)];
   var spd = P(lane, P_SS) * (1.0 + P(lane, P_oscAmp) * sin(localPhase)) * max(0.1, 1.0 + P(lane, P_temperatureSpeed) * (temp - 0.5));
+  // The margin advances by growth more than by running: front agents move slower, so mass piles
+  // up into a dense leading sheet instead of streaming out as thin runners.
+  spd = spd * mix(1.0, P(lane, P_frontSpeed), front);
   if (cstate == 1u) {
     spd = spd * 0.3;
     if (rnd() < 0.3) { let d = pace - p; a = atan2(d.y, d.x); }
@@ -189,7 +218,8 @@ fn agentStep(i: u32, step: u32) -> u32 {
     let light = F[L.oLight + cell(np, 2u)];
     var pdie = P(lane, P_lightDeath) * light;
     if (dens < P(lane, P_deathMinDensity)) { pdie = pdie + 0.5; }
-    if (dens > P(lane, P_deathMaxDensity)) { pdie = pdie + 0.5; }
+    // Crowding death (Jones 2010 shrinkage) perforates packed sheet into a mesh; a lobe on food stays thick.
+    if (dens > P(lane, P_deathMaxDensity) && fid == 0u) { pdie = pdie + 0.5; }
     let fed = exp(-colony[cb + 8u] / max(1.0, P(lane, P_exploreHours) * 3600.0));
     if (alivePrev > budget && alivePrev > 0.0) {
       // Starvation deaths favor weakly connected agents: the mean density on a ring of radius
@@ -316,7 +346,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
-// Render-facing export: R = thickness from density (floored by trail), G = trail, B = colonized age marker, A = slime.
+// Render-facing export: R = thickness from density (floored by trail), G = trail, B = front-ness (time since colonized), A = slime.
 export const EXPORT_WGSL = /* wgsl */ `
 ${LAYOUT_WGSL}
 @group(0) @binding(0) var<uniform> L: Layout;
@@ -331,8 +361,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let d = max(F[L.oDensity + i], F[L.oTrail + i] * L.trailToDensity);
   let t = F[L.oTrail + i];
   let s = F[L.oSlime + (gid.y / 2u) * (L.N / 2u) + gid.x / 2u];
+  // Front-ness: 1 on freshly colonized agar, falling to 0 over frontWindow steps (nowStep is written per export).
   let col = F[L.oColonized + i];
-  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), 1.0 - exp(-t * L.trailScale), select(0.0, 1.0, col > 0.0), min(1.0, s)));
+  let age = f32(L.nowStep) - col;
+  let front = select(0.0, 1.0 - clamp(age / max(L.stamp, 1.0), 0.0, 1.0), col > 0.0);
+  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), 1.0 - exp(-t * L.trailScale), front, min(1.0, s)));
 }
 `;
 
