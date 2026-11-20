@@ -3,8 +3,8 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Milestone:** M3 Networks and science done (tag `m3`); M4 Campaign 1 to 4 next
-- **Cash spend to date:** about $1.90 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
+- **Milestone:** M4 Campaign 1 to 4 done (tag `m4`); M5 Campaign 5 to 9 in progress
+- **Cash spend to date:** about $2.40 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
 - **Prepaid credits used:** Meshy 0, ElevenLabs 0
 - **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3
 
@@ -22,6 +22,28 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | 2026-11-20 | M2 | S2 critic stuck at 3.75: the fan read as gold foam (isotropic perforated sheet), after two Opus passes (render-side film and lace; sim front pressure and crowding death) | Recipe for a fan of radiating veins converging into trunks within GPU, flicker and detector constraints | Prototyped flow accumulation over colonized arrival times into the guidance channel plus agent coupling; D1, D9, D11 5 of 5 in its scratch copy. Patch and images in `docs/evidence/m2/`; ported by an Opus builder |
 
 ## Log
+
+### 2026-11-20: CHECKPOINT M4: Campaign 1 to 4
+```
+CHECKPOINT M4: Campaign 1 to 4
+Done:
+- App shell (Preact plus signals): mode router, loading screen with real progress, main menu as an open lab notebook over the live bench (S9), Settings with six persisted volume sliders, Credits with every licence, Sandbox with every tool.
+- Notebook UI kit (paper, index cards, tape, stamps, ink buttons; Literata and IBM Plex Mono self-hosted), in-run HUD: lab clock with the ACHIEVED speed, view switcher, overlay pills, guidance card, tool tray (tweezers, pipette, light projector, salt, scalpel) wired to the sim painters.
+- Experiments levels 1 to 4 playable start to finish (brief with the ink science card and a microcassette transcript card, setup, run with live detectors on the visible network, results journal plate, medals, unlocks, progress saved): First Contact (revive the sclerotium, 5 oats), The Maze (place the two food blocks), Tokyo (36 towns, live TL, MD, FT against the paper's rail), Highways (UK, USA, Germany, Italy, Spain; new highways detector: F1 overlap with the real motorways plus the three metrics; Natural Earth roads because Overpass was full).
+- Results plate (SVG, SF8 and Antigravity layout) with a unit-tested label overlap check (S10). Beat the Mold on Tokyo: draw your own network with a pen, scored against the mold and the paper's rail, personal bests.
+- Content: level JSON with fresh plain-English paper cards and citations (verifier spot-checked against SCIENCE_NOTES), VO script for 20 lines (critic 5 of 5 on accuracy, charm, speakability, length), 4 ink science-card illustrations.
+- Audio core: buses with voice ducking, sample manager with soft fallback, variant one-shots, crossfaded beds, VO tape player; procedural UI feedback until real SFX exist.
+- qa:play (automated, through the real menus): First Contact gold or silver, Maze gold, Tokyo silver or bronze, Highways UK bronze, no console errors. play-beat passes. Note: levels 3 and 4 are earned by the mold alone at full speed (the player only sets up), so these medals are not skilled play.
+- Critic (mean of 3 runs): S9 about 4.4 (one run 3.9 on the two "later build" badges), S10 about 4.6.
+- Independent review (Sonnet verifier): levels, overlap check, Beat the Mold, card accuracy, gates PASS; S9 PARTIAL on the later-build badges.
+- Checks: tsc, eslint, vitest 310/310, lint:text, qa:sim, flicker pan 1.05.
+Shots: qa/shots/m4/S9-main-menu.png, qa/shots/m4/S10-tokyo-results.png (gitignored full size; JPGs in docs/evidence/m4)
+Next: M5 Campaign 5 to 9: (1) external memory D4 and nutrient balancing D5 (started); (2) habituation and fusion D6, anticipation D7; (3) speed vs accuracy D8, sporulation D10, then levels 5 to 9, toy box and dye tracer.
+Questions for Stewart: ElevenLabs key: the repo .env key is empty and reading the Noclip .env was blocked tonight, so the PI voice (design plus 20 lines) and the main theme are not generated. Paste the key into the repo .env (or allow the copy) and they can be made in one pass.
+Spend: about $2.40 Gemini cash to date (M4 about $0.45: 12 card drafts, critic and VO checks); Meshy 0, ElevenLabs 0 credits.
+Fable calls: 0 in M4.
+Known gaps: no voice, music or real SFX (key); S9 shows "later build" badges for Map Lab and The Blob; S5 maze art still reads as placeholder to the critic; live runs are not bit-identical to the harness, so Tokyo medals vary run to run.
+```
 
 ### 2026-11-20: CHECKPOINT M3: Networks and science
 ```
