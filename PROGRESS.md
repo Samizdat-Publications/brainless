@@ -23,6 +23,29 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 
 ## Log
 
+### 2026-11-20: CHECKPOINT M1: Living core
+```
+CHECKPOINT M1: Living core
+Done:
+- Core (frozen as simcore 1.0.0, src/core/CORE_API.md): fields packed into f32/u32 arenas (16 storage buffers per shader on this GPU), diffusion with barriers and deposits, box filter, downsampled readbacks, painters (circle, capsule, polygon, image), agent SoA buffers with a GPU free list for births and deaths, lanes (multi-dish layout), harness update() and meta() hooks.
+- Organism (src/sim/physarum): Jones sensing (trail, log-scaled chemo, repel, light, slime, guidance), soft Jones-style exclusion (cellCap), front behavior (finer sensing and division at the advancing edge), growth and death on the density field, mass budget from eating with connectivity-biased starvation (thin tubes and dead ends die first), oscillator, sclerotium state machine with water revival, scalpel, colony labeling with split and merge (pure TS, 18 tests).
+- Detectors, 5 seeds each, default parameters: D1 network formed 4/5 (connects 4 oats by tubes at 500 to 700 steps; reviewer rerun 5/5), D9 sclerotium cycle 5/5, D11 split and fuse 5/5.
+- Debug page (debug.html, dev only): Tweakpane panel generated from the parameter table, field views, mouse tools (food, light, salt, water, scalpel), GPU timings.
+- Perf: agent pass 0.075 ms at 49k alive, 0.50 ms at 539k alive (1M capacity).
+- Independent review (Sonnet verifier): all six criteria PASS, no blockers.
+- Checks: tsc, eslint, vitest 152/152, lint:text ok.
+Shots: docs/evidence/m1/m1-tune-2-network.png, docs/evidence/m1/m1-tune-4-retract.png
+Next: M2 The Look: (1) Gemini style frames SF1 to SF8 with critic grading and a pick per scene; (2) ART_BIBLE.md; (3) thickness pipeline (EMA, blur, mips of coverage, front-ness from the colonized field) and the gel shader. Use a fresh session.
+Questions for Stewart: none.
+Spend: $0 cash; Meshy 0, ElevenLabs 0 credits.
+Fable calls: 0.
+Follow-ups for later milestones: D1 should also require persistence (final sample) and a thinness cap (M3, with network extraction); the leading edge reads as radial pseudopods more than one broad fan sheet (M2 look pass); sim-time calibration to real growth speed (M3, secondsPerStep); retraction mostly shows as pruning, not mass loss; D11 blend check is partly self-confirming (covered by tracker unit tests).
+```
+
+### 2026-11-20: Design picks and quota
+- Stewart adopted Beat the Mold, the toy box, and the dye tracer with stress testing (D-018), placed in M4, M5 and M6.
+- Stewart set a cap: stay under 60% of the weekly Claude quota.
+
 ### 2026-11-19: M3 papers received
 - Stewart supplied the Tero 2010 supplement, Nakagaki 2000 (maze), Nakagaki and Guy 2008 (review), Becker et al. 2018 and Hsu and Schaposnik 2021. All in `docs/papers/` (gitignored).
 - SCIENCE_NOTES now has: FT definition confirmed by the supplement; the supplement's gamma and I_0 sweeps as solver regression targets; rail-matching default gamma 1.15, I_0 0.20; full maze setup, route lengths and the 19-trial result table; maze uses linear f (m = 1), Tokyo uses the sigmoid; forward-Euler step is proven sound.
