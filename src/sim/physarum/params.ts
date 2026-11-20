@@ -10,7 +10,7 @@ export interface ParamDef {
   min: number;
   max: number;
   step?: number;
-  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'mass' | 'oscillator' | 'sclerotium' | 'env';
+  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env';
   gpu: boolean;
   note: string;
 }
@@ -32,7 +32,7 @@ export const PARAM_DEFS = [
   { key: 'wSlime', value: 0, min: 0, max: 10, group: 'sensing', gpu: true, note: 'aversion to slime residue where unoccupied' },
   { key: 'wCrowd', value: 0, min: 0, max: 200, group: 'sensing', gpu: true, note: 'aversion to density above crowdTarget (soft exclusion that spreads the front)' },
   { key: 'crowdTarget', value: 1, min: 0, max: 50, step: 0.1, group: 'sensing', gpu: true, note: 'density (agents per cell) above which crowding repels' },
-  { key: 'wGuide', value: 0, min: 0, max: 10, group: 'sensing', gpu: true, note: 'weight of solver guidance (M3)' },
+  { key: 'wGuide', value: 60, min: 0, max: 200, group: 'sensing', gpu: true, note: 'weight of the guidance channel (vein strength), applied behind the front only (times 1 - front-ness)' },
   // trail
   { key: 'deposit', value: 5, min: 0.1, max: 50, group: 'trail', gpu: true, note: 'trail deposited per agent step' },
   { key: 'trailDecay', value: 0.1, min: 0, max: 0.5, step: 0.005, group: 'trail', gpu: false, note: 'trail fraction lost per step' },
@@ -51,7 +51,8 @@ export const PARAM_DEFS = [
   { key: 'growthEvery', value: 4, min: 1, max: 32, step: 1, group: 'growth', gpu: true, note: 'steps between growth and death checks per agent' },
   { key: 'growthRadius', value: 3, min: 1, max: 8, step: 1, group: 'growth', gpu: false, note: 'density box filter radius (cells)' },
   { key: 'divProb', value: 0.2, min: 0, max: 0.5, step: 0.005, group: 'growth', gpu: true, note: 'division chance per check when there is room and budget' },
-  { key: 'divMaxDensity', value: 0.5, min: 0.1, max: 50, group: 'growth', gpu: true, note: 'divide only where local density is below this (agents per cell)' },
+  { key: 'divMaxDensity', value: 0.25, min: 0.05, max: 50, group: 'growth', gpu: true, note: 'divide only where local density is below this (agents per cell), behind the front; raised on veins by guideDensity' },
+  { key: 'frontDivMaxDensity', value: 0.5, min: 0.05, max: 50, group: 'growth', gpu: true, note: 'divMaxDensity on fresh front cells (blended by front-ness), so the margin stays a dense sheet' },
   { key: 'divBehind', value: 0.1, min: 0, max: 1, step: 0.01, group: 'growth', gpu: true, note: 'division chance multiplier behind the front (1 = everywhere alike)' },
   { key: 'divDist', value: 2, min: 0.5, max: 20, step: 0.5, group: 'growth', gpu: true, note: 'newborn placed this far from the parent, in its forward half (cells)' },
   { key: 'frontAge', value: 300, min: 1, max: 5000, step: 1, group: 'growth', gpu: true, note: 'steps a cell counts as front after first colonized' },
@@ -66,10 +67,31 @@ export const PARAM_DEFS = [
   { key: 'frontSpeed', value: 0.5, min: 0.05, max: 2, step: 0.05, group: 'growth', gpu: true, note: 'speed multiplier at the front (below 1 the margin advances by growth and stays dense)' },
   { key: 'frontSpare', value: 0.5, min: 0, max: 1, step: 0.05, group: 'growth', gpu: true, note: 'how much starvation deaths spare the front (1 = never at the front)' },
   { key: 'deathMinDensity', value: 0.01, min: 0, max: 2, step: 0.005, group: 'growth', gpu: true, note: 'isolated agents below this density die' },
-  { key: 'deathMaxDensity', value: 0.8, min: 0.1, max: 50, step: 0.05, group: 'growth', gpu: true, note: 'crowding death above this local density (agents per cell): perforates packed sheet into a mesh; not on food' },
+  { key: 'deathMaxDensity', value: 0.4, min: 0.1, max: 50, step: 0.05, group: 'growth', gpu: true, note: 'crowding death above this local density (agents per cell) behind the front: perforates packed sheet into a mesh; not on food; raised on veins by guideDensity' },
+  { key: 'frontDeathMaxDensity', value: 0.8, min: 0.1, max: 50, step: 0.05, group: 'growth', gpu: true, note: 'deathMaxDensity on fresh front cells (blended by front-ness)' },
   { key: 'densityRef', value: 0.3, min: 0.5, max: 100, group: 'growth', gpu: true, note: 'starvation deaths favor agents whose surround density is below this (agents per cell)' },
   { key: 'surroundR', value: 10, min: 1, max: 40, step: 0.5, group: 'growth', gpu: true, note: 'radius of the 8-point ring that measures how well connected an agent is (cells)' },
   { key: 'lightDeath', value: 0.05, min: 0, max: 1, step: 0.005, group: 'growth', gpu: true, note: 'death chance per check per unit light' },
+  // vein guidance (docs/M1_DESIGN.md Changes, vein guide): the guidance channel holds vein strength G (0..1).
+  // guideSource picks who writes it; M3 adds the Tero solver as another source (or blends it in).
+  { key: 'guideSource', value: 1, min: 0, max: 1, step: 1, group: 'guide', gpu: true, note: 'who writes the guidance channel: 0 = nobody (painted or left empty), 1 = flow accumulation over the arrival-time tree (M3 adds the solver)' },
+  { key: 'guideRef', value: 4, min: 0.1, max: 10000, group: 'guide', gpu: true, note: 'flow (upstream occupied half-res cells) that maps to G = 1 / guideSpan; G = log2(1 + flow / guideRef) / guideSpan' },
+  { key: 'guideSpan', value: 8, min: 0.5, max: 30, step: 0.5, group: 'guide', gpu: true, note: 'octaves of flow between a twig and a full trunk (G = 1)' },
+  { key: 'guideEase', value: 0.1, min: 0, max: 1, step: 0.01, group: 'guide', gpu: true, note: 'per-step blend of G toward its new value (smooths the vein field in time)' },
+  { key: 'guidePref', value: 8, min: 0, max: 100, step: 0.5, group: 'guide', gpu: true, note: 'flow prefers parents that already carry flow: parent weight times 1 + guidePref * G (merges twigs into trunks; 0 if veins pop)' },
+  { key: 'guideHubSteps', value: 8, min: 0, max: 1000, step: 1, group: 'guide', gpu: true, note: 'cells colonized before this step with no older neighbour are the hub (the inoculum, the roots of the flow tree); later cells without an older neighbour carry no flow' },
+  { key: 'guideHub', value: 0.5, min: 0, max: 1, step: 0.05, group: 'guide', gpu: true, note: 'vein strength the hub reads at least (0.5: spared from thinning and starvation, below the trunk thickness floor)' },
+  { key: 'veinAge', value: 900, min: 1, max: 20000, step: 1, group: 'guide', gpu: true, note: 'steps after colonization during which unguided agar thins out (guideKill fades with age over this window)' },
+  { key: 'guideKill', value: 0.08, min: 0, max: 1, step: 0.005, group: 'guide', gpu: true, note: 'extra death chance per check behind the front on young agar with little guidance (G under 0.25), off food: clears space between veins' },
+  { key: 'guideCap', value: 2, min: 0, max: 8, step: 0.5, group: 'guide', gpu: true, note: 'extra agents a cell accepts per unit G (soft exclusion cap is cellCap + round(guideCap * G)): trunks carry more' },
+  { key: 'guideDensity', value: 1.5, min: 0, max: 10, step: 0.1, group: 'guide', gpu: true, note: 'crowding-death and division density limits are multiplied by 1 + guideDensity * G' },
+  { key: 'guideSpare', value: 0.9, min: 0, max: 1, step: 0.05, group: 'guide', gpu: true, note: 'starvation deaths are reduced by guideSpare * smoothstep(0, 0.5, G): veins survive retraction' },
+  { key: 'guideDiv', value: 0.3, min: 0, max: 5, step: 0.05, group: 'guide', gpu: true, note: 'division floor on veins: division chance is at least divProb * guideDiv * G' },
+  { key: 'guideThick', value: 3, min: 0, max: 10, step: 0.1, group: 'guide', gpu: true, note: 'export: thickness times 1 + guideThick * G (trunks render thick, twigs thin)' },
+  { key: 'thickGain', value: 0.35, min: 0.05, max: 4, step: 0.05, group: 'guide', gpu: true, note: 'export: overall thickness gain applied with guideThick' },
+  { key: 'veinFloor', value: 1.2, min: 0, max: 4, step: 0.05, group: 'guide', gpu: true, note: 'export: thickness floor on trunks (tube width grows with flow), times smoothstep(veinFloorLo, 1, G)' },
+  { key: 'veinFloorLo', value: 0.6, min: 0, max: 0.99, step: 0.01, group: 'guide', gpu: true, note: 'export: vein strength where the trunk thickness floor starts' },
+  { key: 'veinFloorGate', value: 0.05, min: 0.001, max: 1, step: 0.005, group: 'guide', gpu: true, note: 'export: the trunk floor needs this much occupancy (density or trail) at the cell, so retracted veins do not linger' },
   // mass budget
   { key: 'eatRate', value: 5e-05, min: 0, max: 0.05, step: 0.0005, group: 'mass', gpu: false, note: 'nutrient units taken per agent step on food' },
   { key: 'massPerNutrient', value: 200, min: 10, max: 20000, group: 'mass', gpu: false, note: 'agents of budget per nutrient unit' },

@@ -29,6 +29,10 @@ export const PHYSARUM_FIELDS: readonly FieldSpec[] = [
   { name: 'count', div: 1, kind: 'u32' },
   { name: 'colonyGrid', div: 8, kind: 'u32' },
   { name: 'foodGrid', div: 8, kind: 'u32' },
+  // Vein guide (guideSource 1): per-cell flow, and the flow accumulators ping-ponged on step parity.
+  { name: 'flux', div: 2 },
+  { name: 'accA', div: 2, kind: 'u32' },
+  { name: 'accB', div: 2, kind: 'u32' },
 ];
 
 export interface FoodObject {
@@ -167,14 +171,14 @@ export class PhysarumSim {
         { buffer: this.layoutBuf }, { buffer: this.prmBuf }, { buffer: a.pos }, { buffer: a.heading }, { buffer: a.state },
         { buffer: a.counters }, { buffer: a.freeList }, { buffer: a.births }, F, Ua, { buffer: this.simState }, { buffer: this.tableBuf },
       ]),
-      aux: ent(this.pipes.aux, [{ buffer: this.layoutBuf }, { buffer: this.prmBuf }, F, Ua]),
+      aux: ent(this.pipes.aux, [{ buffer: this.layoutBuf }, { buffer: this.prmBuf }, F, Ua, { buffer: this.simState }]),
       emit: ent(this.pipes.emit, [{ buffer: this.layoutBuf }, { buffer: this.prmBuf }, F, Ua, { buffer: this.foodBuf }]),
       tick: ent(this.pipes.tick, [{ buffer: this.simState }]),
       cut: ent(this.pipes.cut, [
         { buffer: this.layoutBuf }, { buffer: this.cutBuf }, { buffer: this.cutRBuf }, { buffer: a.pos }, { buffer: a.state },
         { buffer: a.counters }, { buffer: a.freeList },
       ]),
-      exp: ent(this.pipes.exp, [{ buffer: this.layoutBuf }, F, this.thickness.createView()]),
+      exp: ent(this.pipes.exp, [{ buffer: this.layoutBuf }, F, this.thickness.createView(), { buffer: this.prmBuf }]),
     };
     const barrier = this.fields.get('barrier');
     const p0 = this.params[0]!;
@@ -201,6 +205,7 @@ export class PhysarumSim {
     u[12] = o('light'); u[13] = o('slime'); u[14] = o('guidance'); u[15] = o('barrier');
     u[16] = o('humidity'); u[17] = o('temperature'); u[18] = o('colonized');
     u[20] = o('dep'); u[21] = o('count'); u[22] = o('colonyGrid'); u[23] = o('foodGrid');
+    u[28] = o('flux'); u[29] = o('accA'); u[30] = o('accB');
     const p0 = this.params[0]!;
     f[24] = stamp; f[25] = 1.5 / Math.max(1, p0.cellCap); f[26] = 0.05; f[27] = p0.trailDecay / Math.max(1e-6, p0.deposit * 0.6);
     this.device.queue.writeBuffer(this.layoutBuf, 0, b);
@@ -314,7 +319,7 @@ export class PhysarumSim {
     p.dispatchWorkgroups(Math.ceil(this.agents.capacity / 256));
     p.end();
     this.device.queue.submit([enc.finish()]);
-    for (const ch of ['trail', 'density']) this.ops.paint({ channel: ch, shape: { capsule: [x0, y0, x1, y1, r] }, value: 0, mode: 'set' });
+    for (const ch of ['trail', 'density', 'guidance']) this.ops.paint({ channel: ch, shape: { capsule: [x0, y0, x1, y1, r] }, value: 0, mode: 'set' });
     this.needsLabel = true;
   }
 
@@ -367,7 +372,7 @@ export class PhysarumSim {
       this.trailDiffuser.encode(enc);
       this.fields.clear(enc, 'dep');
       this.densityFilter.encode(enc);
-      const px = enc.beginComputePass({ label: 'phys-aux' });
+      const px = enc.beginComputePass({ label: 'phys-aux', timestampWrites: last ? prof?.writes('aux') : undefined });
       px.setPipeline(this.pipes.aux); px.setBindGroup(0, this.bgs.aux); px.dispatchWorkgroups(Math.ceil(half / 16), Math.ceil(half / 16));
       if (this.stepIndex % chemoEvery === 0) {
         px.setPipeline(this.pipes.emit); px.setBindGroup(0, this.bgs.emit); px.dispatchWorkgroups(Math.ceil(quarter / 16), Math.ceil(quarter / 16));

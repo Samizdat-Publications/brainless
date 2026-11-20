@@ -20,6 +20,7 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 ## Fable call log
 | Date | Milestone | Problem | Brief summary | Outcome |
 |---|---|---|---|---|
+| 2026-11-20 | M2 | S2 critic stuck at 3.75: the fan read as gold foam (isotropic perforated sheet), after two Opus passes (render-side film and lace; sim front pressure and crowding death) | Recipe for a fan of radiating veins converging into trunks within GPU, flicker and detector constraints | Prototyped flow accumulation over colonized arrival times into the guidance channel plus agent coupling; D1, D9, D11 5 of 5 in its scratch copy. Patch and images in `docs/evidence/m2/`; ported by an Opus builder |
 
 ## Log
 

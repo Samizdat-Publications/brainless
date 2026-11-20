@@ -1,6 +1,6 @@
 // Render-side thickness pipeline (PLAN 2.4 anti-shimmer recipe), on the sim's GPU device.
 //
-// Input: the sim's raw export texture (R thickness 0..1, G trail 0..1, B front-ness, A slime).
+// Input: the sim's raw export texture (R thickness 0..1, G vein strength 0..1, B front-ness, A slime).
 // 1. Blur the raw export (5x5 binomial) and fold it into a temporal EMA kept in
 //    a storage buffer, with a time constant in REAL seconds (about 100 ms), so the look does not
 //    depend on how many sim steps ran this frame and agents moving cell to cell do not "boil".
@@ -12,7 +12,10 @@
 // The gel texture is plain GPUTexture; three wraps it with ExternalTexture (render/bridge.ts).
 
 const EMA_WGSL = /* wgsl */ `
-struct U { N: u32, reset: u32, alpha: f32, covLo: f32, covHi: f32, heightGamma: f32, frontGain: f32, pad: f32 };
+struct U {
+  N: u32, reset: u32, alpha: f32, covLo: f32, covHi: f32, heightGamma: f32, frontGain: f32, heightBase: f32,
+  heightVein: f32, veinWiden: f32, p1: f32, p2: f32,
+};
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var src: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read_write> state: array<vec4f>;
@@ -41,11 +44,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var s = select(mix(state[i], raw, u.alpha), raw, u.reset != 0u);
   state[i] = s;
   // Coverage: a soft threshold on thickness; below covLo it is agar, above covHi solid gel.
-  let cov = smoothstep(u.covLo, u.covHi, s.r);
+  // On veins the threshold drops by veinWiden * G^2 (squared so twigs barely change), so trunks read wider.
+  let gv = clamp(s.g, 0.0, 1.0);
+  let wk = 1.0 - u.veinWiden * gv * gv;
+  let cov = smoothstep(u.covLo * wk, u.covHi * wk, s.r);
   // Optical height: thicker tubes stand taller and absorb more (gamma under 1 lifts thin veins).
-  // Height also follows the trail (traffic): busy routes stand taller and read as main veins,
-  // the fine mesh stays thin, so the network shows a hierarchy rather than a uniform lattice.
-  let h = pow(clamp(s.r * (0.55 + 0.6 * s.g * s.g), 0.0, 1.0), u.heightGamma);
+  // Height also follows vein strength (G, the sim's flow-accumulation guidance): trunks stand tall
+  // and read as main veins, the fine mesh stays low, so the network shows a hierarchy.
+  let h = pow(clamp(s.r * (u.heightBase + u.heightVein * s.g), 0.0, 1.0), u.heightGamma);
   let front = clamp(s.b * u.frontGain, 0.0, 1.0);
   textureStore(dst, p, vec4f(cov, h, front, clamp(s.a, 0.0, 1.0)));
 }
@@ -71,9 +77,14 @@ export interface GelFieldParams {
   covHi: number;
   heightGamma: number;
   frontGain: number;
+  /** Height = thickness * (heightBase + heightVein * vein strength), then the gamma. */
+  heightBase: number;
+  heightVein: number;
+  /** Coverage thresholds scale by 1 - veinWiden * vein strength squared: trunks read wider, twigs stay thin. */
+  veinWiden: number;
 }
 
-export const DEFAULT_GEL_FIELD: GelFieldParams = { tau: 0.1, covLo: 0.03, covHi: 0.22, heightGamma: 0.7, frontGain: 1.0 };
+export const DEFAULT_GEL_FIELD: GelFieldParams = { tau: 0.1, covLo: 0.1, covHi: 0.35, heightGamma: 0.7, frontGain: 1.0, heightBase: 0.45, heightVein: 0.8, veinWiden: 0.5 };
 
 export class GelField {
   readonly texture: GPUTexture;
@@ -97,7 +108,7 @@ export class GelField {
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     this.state = device.createBuffer({ label: 'gel-ema', size: this.size * this.size * 16, usage: GPUBufferUsage.STORAGE });
-    this.ubuf = device.createBuffer({ label: 'gel-u', size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.ubuf = device.createBuffer({ label: 'gel-u', size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const mk = (code: string, label: string) => device.createComputePipeline({ label, layout: 'auto', compute: { module: device.createShaderModule({ label, code }), entryPoint: 'main' } });
     this.emaPipe = mk(EMA_WGSL, 'gel-ema');
     this.mipPipe = mk(MIP_WGSL, 'gel-mip');
@@ -128,8 +139,9 @@ export class GelField {
   encode(enc: GPUCommandEncoder, dtReal: number, timestampWrites?: GPUComputePassTimestampWrites): void {
     const p = this.params;
     const alpha = 1 - Math.exp(-Math.max(0, dtReal) / Math.max(1e-4, p.tau));
-    const b = new ArrayBuffer(32); const u = new Uint32Array(b); const f = new Float32Array(b);
+    const b = new ArrayBuffer(48); const u = new Uint32Array(b); const f = new Float32Array(b);
     u[0] = this.size; u[1] = this.reset ? 1 : 0; f[2] = alpha; f[3] = p.covLo; f[4] = p.covHi; f[5] = p.heightGamma; f[6] = p.frontGain;
+    f[7] = p.heightBase; f[8] = p.heightVein; f[9] = p.veinWiden;
     this.device.queue.writeBuffer(this.ubuf, 0, b);
     this.reset = false;
     const pass = enc.beginComputePass({ label: 'gel-field', timestampWrites });

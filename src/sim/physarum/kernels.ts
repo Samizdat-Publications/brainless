@@ -23,6 +23,7 @@ struct Layout {
   oHumid: u32, oTemp: u32, oColonized: u32, nowStep: u32,
   oDep: u32, oCount: u32, oColonyGrid: u32, oFoodGrid: u32,
   stamp: f32, thickScale: f32, trailScale: f32, trailToDensity: f32,
+  oFlux: u32, oAccA: u32, oAccB: u32, padL: u32,
 };
 const S_STEP = ${S_STEP}u;
 const S_ALIVE = ${S_ALIVE}u;
@@ -66,7 +67,7 @@ fn cell(p: vec2f, div: u32) -> u32 {
 fn P(lane: u32, k: u32) -> f32 { return prm[lane * PARAM_COUNT + k]; }
 fn dir(a: f32) -> vec2f { return vec2f(cos(a), sin(a)); }
 
-fn sense(lane: u32, q: vec2f, h: f32, wT: f32) -> f32 {
+fn sense(lane: u32, q: vec2f, h: f32, wT: f32, wG: f32) -> f32 {
   let trail = F[L.oTrail + cell(q, 1u)];
   // Chemo is sensed logarithmically (Weber-like): long-range gradients still steer, but
   // close to an oat it no longer swamps the trail, so agents do not all pile onto food.
@@ -79,7 +80,7 @@ fn sense(lane: u32, q: vec2f, h: f32, wT: f32) -> f32 {
   let dens = F[L.oDensity + cell(q, 1u)];
   let occ = min(1.0, dens);
   var s = wT * trail + P(lane, P_wChemo) * log(1.0 + chemo / P(lane, P_chemoK)) - P(lane, P_wRepel) * repel * h
-        - P(lane, P_wLight) * light - P(lane, P_wSlime) * slime * (1.0 - occ) + P(lane, P_wGuide) * guide
+        - P(lane, P_wLight) * light - P(lane, P_wSlime) * slime * (1.0 - occ) + wG * guide
         - P(lane, P_wCrowd) * max(0.0, dens - P(lane, P_crowdTarget));
   if (wall > 0.5) { s = -1e9; }
   return s;
@@ -129,9 +130,13 @@ fn agentStep(i: u32, step: u32) -> u32 {
   let front = 1.0 - clamp(age / max(P(lane, P_frontAge), 1.0), 0.0, 1.0);
   let SO = P(lane, P_SO) * mix(1.0, P(lane, P_frontSO), front);
   let wT = P(lane, P_wTrail) * mix(1.0, P(lane, P_frontTrail), front);
-  let fl = sense(lane, p + SO * dir(a + SA), h, wT);
-  let fc = sense(lane, p + SO * dir(a), h, wT);
-  let fr = sense(lane, p + SO * dir(a - SA), h, wT);
+  // Vein guidance steers only behind the front: the margin keeps exploring as a sheet.
+  let wG = P(lane, P_wGuide) * (1.0 - front);
+  // young: 1 on freshly colonized agar, 0 after veinAge steps (the window in which the mesh thins to veins).
+  let young = 1.0 - clamp(age / max(P(lane, P_veinAge), 1.0), 0.0, 1.0);
+  let fl = sense(lane, p + SO * dir(a + SA), h, wT, wG);
+  let fc = sense(lane, p + SO * dir(a), h, wT, wG);
+  let fr = sense(lane, p + SO * dir(a - SA), h, wT, wG);
   if (fc > fl && fc > fr) {
   } else if (fc < fl && fc < fr) {
     a = a + select(-RA, RA, rnd() < 0.5);
@@ -190,7 +195,9 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // Soft exclusion (Jones 2010): a move into another cell succeeds only while that
   // cell holds fewer than cellCap agents this step; otherwise stay and pick a new heading.
   var c = cell(np, 1u);
-  let cap = P(lane, P_cellCap);
+  // Vein strength at the destination: trunks accept more agents per cell.
+  let G = F[L.oGuide + cell(np, 2u)];
+  let cap = P(lane, P_cellCap) + floor(P(lane, P_guideCap) * G + 0.5);
   if (moved && c != here && cap > 0.0) {
     let old = atomicAdd(&U[L.oCount + c], 1u);
     let prevOcc = bitcast<u32>(colony[${OCC_OFFSET_WORDS}u + c]);
@@ -219,7 +226,12 @@ fn agentStep(i: u32, step: u32) -> u32 {
     var pdie = P(lane, P_lightDeath) * light;
     if (dens < P(lane, P_deathMinDensity)) { pdie = pdie + 0.5; }
     // Crowding death (Jones 2010 shrinkage) perforates packed sheet into a mesh; a lobe on food stays thick.
-    if (dens > P(lane, P_deathMaxDensity) && fid == 0u) { pdie = pdie + 0.5; }
+    // The limit is higher on the front (dense sheet) and on veins (1 + guideDensity * G).
+    let gLim = 1.0 + P(lane, P_guideDensity) * G;
+    let dmax = mix(P(lane, P_deathMaxDensity), P(lane, P_frontDeathMaxDensity), front) * gLim;
+    if (dens > dmax && fid == 0u) { pdie = pdie + 0.5; }
+    // Young agar behind the front with little guidance (G under 0.25) thins out: space opens between veins.
+    pdie = pdie + P(lane, P_guideKill) * (1.0 - front) * young * max(0.0, 1.0 - 4.0 * G) * f32(fid == 0u);
     let fed = exp(-colony[cb + 8u] / max(1.0, P(lane, P_exploreHours) * 3600.0));
     if (alivePrev > budget && alivePrev > 0.0) {
       // Starvation deaths favor weakly connected agents: the mean density on a ring of radius
@@ -233,7 +245,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
       sur = sur * 0.125;
       let excess = (alivePrev - budget) / alivePrev;
       pdie = pdie + P(lane, P_starveRate) * excess * f32(ge) * clamp(P(lane, P_densityRef) / max(sur, 0.01), 0.25, 4.0)
-           * (1.0 - P(lane, P_frontSpare) * front * fed);
+           * (1.0 - P(lane, P_frontSpare) * front * fed) * (1.0 - P(lane, P_guideSpare) * smoothstep(0.0, 0.5, G));
     }
     if (rnd() < pdie) {
       state[i] = st & ~1u;
@@ -243,8 +255,10 @@ fn agentStep(i: u32, step: u32) -> u32 {
     let room = clamp((budget - alivePrev) / max(budget, 1.0) * 4.0, 0.0, 1.0);
     // At or over budget the front still divides at the turnover rate; the excess then dies
     // behind it (thin, old parts first): mass moves from the back to the front.
-    let pdiv = P(lane, P_divProb) * max(room * mix(P(lane, P_divBehind), 1.0, front), P(lane, P_turnover) * fed * front);
-    if ((cstate == 0u || cstate == 3u) && dens < P(lane, P_divMaxDensity) && rnd() < pdiv) {
+    // Veins keep a division floor (guideDiv * G) so trunks refill as they carry mass.
+    let pdiv = P(lane, P_divProb) * max(max(room * mix(P(lane, P_divBehind), 1.0, front), P(lane, P_turnover) * fed * front), P(lane, P_guideDiv) * G);
+    let divLimit = mix(P(lane, P_divMaxDensity), P(lane, P_frontDivMaxDensity), front) * gLim;
+    if ((cstate == 0u || cstate == 3u) && dens < divLimit && rnd() < pdiv) {
       let ja = a + (rnd() - 0.5) * 1.2;
       let bp = np + P(lane, P_divDist) * dir(a + (rnd() - 0.5) * 3.1415927);
       if (insideDish(lane, bp)) { agentRequestBirth(bp.x, bp.y, ja, st & ~1u, L.maxBirths); }
@@ -270,13 +284,93 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_ind
 }
 `;
 
-// Half resolution upkeep: slime residue from occupancy, repellent decay.
+// Half resolution upkeep: slime residue from occupancy, repellent decay, and the guidance channel.
+//
+// guideSource (param) picks who writes guidance, the vein strength G in 0..1 that agents and the export read:
+//   0: nobody (the channel keeps whatever was painted into it)
+//   1: flow accumulation over the arrival-time tree (guideFromFlow below)
+// M3 adds the Tero solver as a further source here (replace, or blend its conductivity into G).
 export const AUX_WGSL = /* wgsl */ `
 ${LAYOUT_WGSL}
 @group(0) @binding(0) var<uniform> L: Layout;
 @group(0) @binding(1) var<storage, read> prm: array<f32>;
 @group(0) @binding(2) var<storage, read_write> F: array<f32>;
 @group(0) @binding(3) var<storage, read_write> U: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read_write> S: array<atomic<u32>>;
+const FLOW_FX = 8.0; // fixed-point scale of the flow accumulators (accA, accB)
+
+// Arrival time of a half-res cell: the earliest colonized step of its 2 x 2 cells (0 = never colonized).
+fn arrive(x: i32, y: i32) -> f32 {
+  let w = i32(L.N / 2u);
+  if (x < 0 || y < 0 || x >= w || y >= w) { return 0.0; }
+  let b = u32(y * 2) * L.N + u32(x * 2);
+  var t = 1e30;
+  let a0 = F[L.oColonized + b]; let a1 = F[L.oColonized + b + 1u];
+  let a2 = F[L.oColonized + b + L.N]; let a3 = F[L.oColonized + b + L.N + 1u];
+  if (a0 > 0.0) { t = min(t, a0); }
+  if (a1 > 0.0) { t = min(t, a1); }
+  if (a2 > 0.0) { t = min(t, a2); }
+  if (a3 > 0.0) { t = min(t, a3); }
+  return select(t, 0.0, t > 1e29);
+}
+
+// Flow accumulation (a drainage network on the arrival-time field). Every colonized half-res cell
+// holds A = its own occupancy (0 or 1) plus the flow its children sent last step, and sends A to one
+// parent: a neighbour colonized earlier, picked by a static per-cell hash with weight
+// (T - Tn) / distance * (1 + guidePref * G_n), so flow runs back toward the inoculum and prefers
+// parents that already carry flow (twigs merge into trunks). Flow travels one cell per step through
+// accA / accB, ping-ponged on step parity. G is log2 of the flow, spread over the 3 x 3 neighbourhood
+// (falloff 1, 0.7, 0.45) and eased in time.
+fn guideFromFlow(x: i32, y: i32, i: u32, occ: u32) {
+  let w = L.N / 2u;
+  let par = atomicLoad(&S[S_STEP]) & 1u;
+  let oIn = select(L.oAccA, L.oAccB, par == 1u);
+  let oOut = select(L.oAccB, L.oAccA, par == 1u);
+  let inflow = f32(atomicExchange(&U[oIn + i], 0u)) / FLOW_FX;
+  let t0 = arrive(x, y);
+  var A = 0.0;
+  if (t0 > 0.0) {
+    A = min(1.0, f32(occ)) + inflow;
+    var ws: array<f32, 8>;
+    var wsum = 0.0;
+    for (var k = 0; k < 8; k++) {
+      let kk = select(k, k + 1, k >= 4); // 3 x 3 index, skipping the centre
+      let dx = kk % 3 - 1; let dy = kk / 3 - 1;
+      let tn = arrive(x + dx, y + dy);
+      var wk = 0.0;
+      if (tn > 0.0 && tn < t0) {
+        let gn = F[L.oGuide + u32(y + dy) * w + u32(x + dx)];
+        wk = (t0 - tn) / sqrt(f32(dx * dx + dy * dy)) * (1.0 + prm[P_guidePref] * gn);
+      }
+      ws[k] = wk; wsum = wsum + wk;
+    }
+    if (wsum > 0.0) {
+      let pickAt = f32(pcg(i * 2654435761u + L.seed)) / 4294967295.0 * wsum;
+      var acc = 0.0; var pick = 7;
+      for (var k = 0; k < 8; k++) { acc = acc + ws[k]; if (pickAt <= acc && ws[k] > 0.0) { pick = k; break; } }
+      let kk = select(pick, pick + 1, pick >= 4);
+      let px = x + kk % 3 - 1; let py = y + kk / 3 - 1;
+      atomicAdd(&U[oOut + u32(py) * w + u32(px)], u32(min(A, 4.0e8) * FLOW_FX + 0.5));
+    } else if (t0 < prm[P_guideHubSteps]) {
+      // The hub: the inoculum (colonized at the start, no older neighbour) is a root. It reads at least
+      // guideHub (protected from thinning and starvation), and roots that collect trunks read higher.
+      A = max(A, prm[P_guideRef] * (exp2(prm[P_guideHub] * prm[P_guideSpan]) - 1.0));
+    }
+  }
+  F[L.oFlux + i] = A;
+  var m = 0.0;
+  for (var dy = -1; dy <= 1; dy++) {
+    for (var dx = -1; dx <= 1; dx++) {
+      let nx = clamp(x + dx, 0, i32(w) - 1); let ny = clamp(y + dy, 0, i32(w) - 1);
+      let fa = F[L.oFlux + u32(ny) * w + u32(nx)];
+      let g = clamp(log2(1.0 + fa / prm[P_guideRef]) / prm[P_guideSpan], 0.0, 1.0);
+      let fall = select(select(0.45, 0.7, dx == 0 || dy == 0), 1.0, dx == 0 && dy == 0);
+      m = max(m, g * fall);
+    }
+  }
+  F[L.oGuide + i] = mix(F[L.oGuide + i], m, prm[P_guideEase]);
+}
+
 @compute @workgroup_size(16, 16)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   let w = L.N / 2u;
@@ -288,6 +382,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let s = F[L.oSlime + i];
   F[L.oSlime + i] = min(4.0, (s + prm[lane * PARAM_COUNT + P_slimeRate] * min(1.0, f32(occ))) * (1.0 - prm[lane * PARAM_COUNT + P_slimeDecay]));
   F[L.oRepel + i] = F[L.oRepel + i] * (1.0 - prm[lane * PARAM_COUNT + P_repelDecay]);
+  // guideSource 1: flow accumulation. M3 adds the solver here as another source.
+  let guideSource = u32(prm[lane * PARAM_COUNT + P_guideSource] + 0.5);
+  if (guideSource == 1u) { guideFromFlow(i32(gid.x), i32(gid.y), i, occ); }
 }
 `;
 
@@ -346,26 +443,47 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
-// Render-facing export: R = thickness from density (floored by trail), G = trail, B = front-ness (time since colonized), A = slime.
+// Render-facing export: R = thickness from density (floored by trail, widened on veins), G = vein strength
+// (the guidance channel), B = front-ness (time since colonized), A = slime.
 export const EXPORT_WGSL = /* wgsl */ `
 ${LAYOUT_WGSL}
 @group(0) @binding(0) var<uniform> L: Layout;
 @group(0) @binding(1) var<storage, read> F: array<f32>;
 @group(0) @binding(2) var outTex: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(3) var<storage, read> prm: array<f32>;
+fn guideAt(q: vec2f, hw: u32) -> f32 {
+  // q in full-res cells; half-res cell centres sit at 2k + 1.
+  let h = q * 0.5 - 0.5;
+  let f = fract(h);
+  let m = i32(hw) - 1;
+  let x0 = clamp(i32(floor(h.x)), 0, m); let y0 = clamp(i32(floor(h.y)), 0, m);
+  let x1 = min(x0 + 1, m); let y1 = min(y0 + 1, m);
+  let g00 = F[L.oGuide + u32(y0) * hw + u32(x0)]; let g10 = F[L.oGuide + u32(y0) * hw + u32(x1)];
+  let g01 = F[L.oGuide + u32(y1) * hw + u32(x0)]; let g11 = F[L.oGuide + u32(y1) * hw + u32(x1)];
+  return mix(mix(g00, g10, f.x), mix(g01, g11, f.x), f.y);
+}
 @compute @workgroup_size(16, 16)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (gid.x >= L.N || gid.y >= L.N) { return; }
   let i = gid.y * L.N + gid.x;
+  let hw = L.N / 2u;
+  let hi = (gid.y / 2u) * hw + gid.x / 2u;
+  // Vein strength G (render params from lane 0), sampled bilinearly from the half-res guidance channel.
+  let G = clamp(guideAt(vec2f(gid.xy) + 0.5, hw), 0.0, 1.0);
   // Thickness from occupancy, floored by the (diffused, so continuous) trail of moving agents:
   // a sparsely occupied tube reads as a thin continuous tube instead of a row of dots.
-  let d = max(F[L.oDensity + i], F[L.oTrail + i] * L.trailToDensity);
-  let t = F[L.oTrail + i];
-  let s = F[L.oSlime + (gid.y / 2u) * (L.N / 2u) + gid.x / 2u];
+  let occ = max(F[L.oDensity + i], F[L.oTrail + i] * L.trailToDensity);
+  var d = occ * (1.0 + prm[P_guideThick] * G) * prm[P_thickGain];
+  // Tube width grows with flow (trunks): a floor from G, only where the organism is present (trail or
+  // density), so a vein that retracted does not linger as a ghost.
+  let floorV = prm[P_veinFloor] * smoothstep(prm[P_veinFloorLo], 1.0, G) * smoothstep(0.0, prm[P_veinFloorGate], occ);
+  d = max(d, floorV);
+  let s = F[L.oSlime + hi];
   // Front-ness: 1 on freshly colonized agar, falling to 0 over frontWindow steps (nowStep is written per export).
   let col = F[L.oColonized + i];
   let age = f32(L.nowStep) - col;
   let front = select(0.0, 1.0 - clamp(age / max(L.stamp, 1.0), 0.0, 1.0), col > 0.0);
-  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), 1.0 - exp(-t * L.trailScale), front, min(1.0, s)));
+  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), G, front, min(1.0, s)));
 }
 `;
 
