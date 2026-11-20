@@ -1,0 +1,77 @@
+{
+  "page": "bench",
+  "mode": "raw",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false,
+    "isSoftware": false
+  },
+  "timestamps": true,
+  "query": {
+    "agents": 1000000,
+    "size": 2048,
+    "start": "clustered",
+    "warm": 3000,
+    "frames": 600,
+    "spf": 1,
+    "test": "perf",
+    "soakSeconds": 600,
+    "width": 2560,
+    "height": 1440
+  },
+  "warmMs": 1565,
+  "occupancy": {
+    "occupiedFrac": 0.0005853176116943359,
+    "sharedAgentFrac": 0.998643,
+    "maxPerCell": 81772
+  },
+  "ms": {
+    "agents": {
+      "n": 600,
+      "mean": 0.149,
+      "p50": 0.11,
+      "p95": 0.19,
+      "p99": 0.454
+    },
+    "diffuse": {
+      "n": 600,
+      "mean": 0.208,
+      "p50": 0.179,
+      "p95": 0.225,
+      "p99": 0.492
+    },
+    "export+mips": {
+      "n": 600,
+      "mean": 0.166,
+      "p50": 0.144,
+      "p95": 0.177,
+      "p99": 0.418
+    },
+    "gel": {
+      "n": 600,
+      "mean": 0.058,
+      "p50": 0.056,
+      "p95": 0.063,
+      "p99": 0.064
+    },
+    "gpuTotal": {
+      "n": 600,
+      "mean": 0.581,
+      "p50": 0.488,
+      "p95": 0.662,
+      "p99": 1.504
+    },
+    "rafInterval": {
+      "n": 599,
+      "mean": 4.812,
+      "p50": 4.3,
+      "p95": 6.1,
+      "p99": 19.1
+    }
+  },
+  "errors": [],
+  "consoleErrors": []
+}

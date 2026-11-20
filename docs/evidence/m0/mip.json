@@ -1,0 +1,68 @@
+{
+  "page": "scene",
+  "mode": "three",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false,
+    "isSoftware": false
+  },
+  "query": {
+    "agents": 1000000,
+    "size": 2048,
+    "start": "even",
+    "warm": 3000,
+    "frames": 600,
+    "spf": 1,
+    "test": "mip",
+    "soakSeconds": 600,
+    "width": 2560,
+    "height": 1440
+  },
+  "result": {
+    "test": "mip",
+    "results": [
+      {
+        "level": 0,
+        "want": 16,
+        "got": 16,
+        "ok": true
+      },
+      {
+        "level": 1,
+        "want": 32,
+        "got": 32,
+        "ok": true
+      },
+      {
+        "level": 2,
+        "want": 48,
+        "got": 48,
+        "ok": true
+      },
+      {
+        "level": 3,
+        "want": 64,
+        "got": 64,
+        "ok": true
+      },
+      {
+        "level": 5,
+        "want": 96,
+        "got": 96,
+        "ok": true
+      },
+      {
+        "level": 7,
+        "want": 128,
+        "got": 128,
+        "ok": true
+      }
+    ],
+    "passed": true
+  },
+  "errors": [],
+  "consoleErrors": []
+}

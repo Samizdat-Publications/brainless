@@ -28,6 +28,7 @@ ${PARAMS_WGSL}
 @group(0) @binding(2) var<storage, read_write> ang: array<f32>;
 @group(0) @binding(3) var<storage, read> trail: array<f32>;
 @group(0) @binding(4) var<storage, read_write> dep: array<atomic<u32>>;
+@group(0) @binding(5) var<storage, read> stepCounter: array<u32>; // advanced once per step by the diffuse pass
 
 fn pcg(v: u32) -> u32 {
   let s = v * 747796405u + 2891336453u;
@@ -35,7 +36,7 @@ fn pcg(v: u32) -> u32 {
   return (w >> 22u) ^ w;
 }
 fn rnd(i: u32, salt: u32) -> f32 {
-  return f32(pcg(i ^ pcg(P.frame * 1664525u + salt + P.seed))) / 4294967295.0;
+  return f32(pcg(i ^ pcg(stepCounter[0] * 1664525u + salt + P.seed))) / 4294967295.0;
 }
 fn sense(p: vec2f) -> f32 {
   let ix = clamp(i32(p.x), 0, i32(P.w) - 1);
@@ -82,6 +83,7 @@ ${PARAMS_WGSL}
 @group(0) @binding(1) var<storage, read> src: array<f32>;
 @group(0) @binding(2) var<storage, read_write> dst: array<f32>;
 @group(0) @binding(3) var<storage, read_write> dep: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read_write> stepCounter: array<u32>;
 
 var<workgroup> tile: array<f32, 324>; // 18 x 18
 
@@ -107,6 +109,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) li: u
         + tile[b - 1u]  + tile[b]       + tile[b + 1u]
         + tile[b + 17u] + tile[b + 18u] + tile[b + 19u];
   dst[y * P.w + x] = (s / 9.0) * (1.0 - P.decay);
+  if (x == 0u && y == 0u) { stepCounter[0] = stepCounter[0] + 1u; }
 }
 `;
 

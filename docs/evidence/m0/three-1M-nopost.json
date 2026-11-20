@@ -1,0 +1,99 @@
+{
+  "page": "scene",
+  "mode": "three",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false,
+    "isSoftware": false
+  },
+  "query": {
+    "agents": 1000000,
+    "size": 2048,
+    "start": "even",
+    "warm": 3000,
+    "frames": 600,
+    "spf": 1,
+    "test": "perf-nopost",
+    "soakSeconds": 600,
+    "width": 2560,
+    "height": 1440
+  },
+  "result": {
+    "test": "perf-nopost",
+    "warmMs": 1652,
+    "ms": {
+      "cpuRender": {
+        "n": 600,
+        "mean": 0.806,
+        "p50": 0.6,
+        "p95": 1.1,
+        "p99": 2.1
+      },
+      "agents": {
+        "n": 600,
+        "mean": 0.127,
+        "p50": 0.104,
+        "p95": 0.177,
+        "p99": 0.476
+      },
+      "diffuse": {
+        "n": 600,
+        "mean": 0.193,
+        "p50": 0.153,
+        "p95": 0.218,
+        "p99": 1.407
+      },
+      "export+mips": {
+        "n": 600,
+        "mean": 0.157,
+        "p50": 0.124,
+        "p95": 0.176,
+        "p99": 0.969
+      },
+      "simTotal": {
+        "n": 600,
+        "mean": 0.476,
+        "p50": 0.39,
+        "p95": 0.622,
+        "p99": 2.143
+      },
+      "frameSpanGpu": {
+        "n": 600,
+        "mean": 1.875,
+        "p50": 1.184,
+        "p95": 2.718,
+        "p99": 3.719
+      },
+      "gpuWait": {
+        "n": 600,
+        "mean": 4.489,
+        "p50": 4.1,
+        "p95": 5.4,
+        "p99": 6.4
+      },
+      "rafInterval": {
+        "n": 599,
+        "mean": 19.569,
+        "p50": 19,
+        "p95": 20.3,
+        "p99": 21.1
+      },
+      "renderGpu": {
+        "n": 600,
+        "mean": 0.101,
+        "p50": 0.097,
+        "p95": 0.127,
+        "p99": 0.147
+      }
+    },
+    "canvas": [
+      2560,
+      1440
+    ]
+  },
+  "errors": [],
+  "consoleErrors": []
+}

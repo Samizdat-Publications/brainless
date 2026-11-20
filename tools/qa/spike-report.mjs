@@ -21,13 +21,13 @@ for (const n of ['raw-1M-even', 'raw-1M-clustered', 'raw-2M-even', 'raw-2M-clust
 out.push('');
 out.push('## three.js path (same sim on the shared device, glass dish, gel plane via ExternalTexture, DOF + bloom + AgX), 2560x1440');
 out.push('');
-out.push('| Run | sim GPU p50 / p95 ms | render+post GPU p50 / p95 ms | frame GPU est p50 / p95 ms | CPU in render() p50 / p95 ms | frame interval p50 / p95 ms |');
+out.push('| Run | sim GPU p50 / p95 ms | render+post GPU (three own timestamps) p50 / p95 ms | whole-frame GPU span p50 / p95 ms | CPU in render() p50 / p95 ms | frame interval p50 / p95 ms |');
 out.push('|---|---|---|---|---|---|');
-for (const n of ['three-1M-perf', 'three-1M-nopost', 'three-2M-perf', 'three-1M-free', 'three-1M-nopost-free']) {
+for (const n of ['three-1M-perf', 'three-1M-nopost', 'three-2M-perf', 'three-1M-free', 'three-1M-nopost-free', 'three-1M-free-vsync']) {
   const r = load(n);
   if (!r || r.error) { out.push(`| ${n} | error: ${r?.error ?? 'missing'} ||||| `); continue; }
   const m = r.result.ms;
-  out.push(`| ${n} | ${f(m.simTotal)} / ${f(m.simTotal, 'p95')} | ${f(m.renderGpu)} / ${f(m.renderGpu, 'p95')} | ${f(m.frameGpuEst)} / ${f(m.frameGpuEst, 'p95')} | ${f(m.cpuRender)} / ${f(m.cpuRender, 'p95')} | ${f(m.rafInterval)} / ${f(m.rafInterval, 'p95')} |`);
+  out.push(`| ${n} | ${f(m.simTotal)} / ${f(m.simTotal, 'p95')} | ${f(m.renderGpu)} / ${f(m.renderGpu, 'p95')} | ${f(m.frameSpanGpu)} / ${f(m.frameSpanGpu, 'p95')} | ${f(m.cpuRender)} / ${f(m.cpuRender, 'p95')} | ${f(m.rafInterval)} / ${f(m.rafInterval, 'p95')} |`);
 }
 out.push('');
 const raw = load('raw-1M-even'); const thr = load('three-1M-perf');

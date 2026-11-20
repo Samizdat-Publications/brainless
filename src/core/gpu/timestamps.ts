@@ -7,6 +7,8 @@
 export interface TimestampSample {
   /** Milliseconds per slot name for one resolved frame. */
   ms: Record<string, number>;
+  /** Milliseconds from the earliest to the latest timestamp written this frame (covers any untimed work between slots). */
+  spanMs: number;
 }
 
 export class TimestampProfiler {
@@ -76,12 +78,20 @@ export class TimestampProfiler {
         slot.buf.unmap();
         slot.busy = false;
         const ms: Record<string, number> = {};
+        let lo = 0n; let hi = 0n;
+        for (let i = 0; i < slot.names.length * 2; i++) {
+          const v = t[i] ?? 0n;
+          if (v === 0n) continue;
+          if (lo === 0n || v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
         slot.names.forEach((name, i) => {
           const a = t[i * 2] ?? 0n;
           const b = t[i * 2 + 1] ?? 0n;
           ms[name] = b > a ? Number(b - a) / 1e6 : 0;
         });
-        for (const l of this.listeners) l({ ms });
+        const spanMs = hi > lo ? Number(hi - lo) / 1e6 : 0;
+        for (const l of this.listeners) l({ ms, spanMs });
       }).catch(() => { slot.busy = false; });
     };
   }

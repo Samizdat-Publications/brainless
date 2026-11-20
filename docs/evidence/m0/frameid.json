@@ -1,0 +1,34 @@
+{
+  "page": "scene",
+  "mode": "three",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false,
+    "isSoftware": false
+  },
+  "query": {
+    "agents": 1000000,
+    "size": 2048,
+    "start": "even",
+    "warm": 3000,
+    "frames": 600,
+    "spf": 1,
+    "test": "frameid",
+    "soakSeconds": 600,
+    "width": 2560,
+    "height": 1440
+  },
+  "result": {
+    "test": "frameid",
+    "frames": 120,
+    "mismatches": 0,
+    "oneFrameLag": 0,
+    "passed": true,
+    "sample": []
+  },
+  "errors": [],
+  "consoleErrors": []
+}

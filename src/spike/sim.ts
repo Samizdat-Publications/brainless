@@ -39,6 +39,7 @@ export class SpikeSim {
   private readonly exportBG: [GPUBindGroup, GPUBindGroup];
   private readonly mipBGs: GPUBindGroup[] = [];
   private readonly fillBuf: GPUBuffer;
+  private readonly stepCounter: GPUBuffer;
   private cur = 0; // index of the trail buffer holding the current state
   private readonly seed: number;
 
@@ -60,6 +61,7 @@ export class SpikeSim {
     ];
     this.dep = device.createBuffer({ size: cells * 4, usage: S | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
     this.fillBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.stepCounter = device.createBuffer({ size: 16, usage: S | GPUBufferUsage.COPY_DST });
 
     this.thickness = device.createTexture({
       label: 'thickness',
@@ -86,7 +88,7 @@ export class SpikeSim {
       entries: [
         { binding: 0, resource: ub }, { binding: 1, resource: { buffer: this.pos } },
         { binding: 2, resource: { buffer: this.ang } }, { binding: 3, resource: { buffer: k === 0 ? t0 : t1 } },
-        { binding: 4, resource: { buffer: this.dep } },
+        { binding: 4, resource: { buffer: this.dep } }, { binding: 5, resource: { buffer: this.stepCounter } },
       ],
     })) as [GPUBindGroup, GPUBindGroup];
     this.diffuseBG = [0, 1].map((k) => device.createBindGroup({
@@ -94,6 +96,7 @@ export class SpikeSim {
       entries: [
         { binding: 0, resource: ub }, { binding: 1, resource: { buffer: k === 0 ? t0 : t1 } },
         { binding: 2, resource: { buffer: k === 0 ? t1 : t0 } }, { binding: 3, resource: { buffer: this.dep } },
+        { binding: 4, resource: { buffer: this.stepCounter } },
       ],
     })) as [GPUBindGroup, GPUBindGroup];
     const mip0 = this.thickness.createView({ baseMipLevel: 0, mipLevelCount: 1 });
@@ -147,8 +150,8 @@ export class SpikeSim {
   }
 
   /**
-   * Encodes `steps` sim steps. Uniform params are written once per call, so the
-   * RNG frame counter advances per call, not per step (fine for the spike).
+   * Encodes `steps` sim steps. The RNG uses a GPU-side step counter that the
+   * diffuse pass advances once per step, so randomness is fresh every step.
    */
   encodeSteps(enc: GPUCommandEncoder, steps: number, prof?: TimestampProfiler): void {
     this.frame++;
@@ -239,7 +242,7 @@ export class SpikeSim {
   }
 
   destroy(): void {
-    for (const b of [this.paramBuf, this.pos, this.ang, this.trail[0], this.trail[1], this.dep, this.fillBuf]) b.destroy();
+    for (const b of [this.paramBuf, this.pos, this.ang, this.trail[0], this.trail[1], this.dep, this.fillBuf, this.stepCounter]) b.destroy();
     this.thickness.destroy();
   }
 }

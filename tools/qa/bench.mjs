@@ -28,6 +28,7 @@ const RUNS = [
   { name: 'three-1M-alpha0-noglass', page: 'scene', q: 'test=perf&agents=1000000&alpha=0&glass=0' },
   { name: 'three-1M-free', page: 'scene', q: 'test=perf&agents=1000000&pace=0&ts=0' },
   { name: 'three-1M-nopost-free', page: 'scene', q: 'test=perf-nopost&agents=1000000&pace=0&ts=0' },
+  { name: 'three-1M-free-vsync', page: 'scene', q: 'test=perf&agents=1000000&pace=0&ts=0' },
   { name: 'frameid', page: 'scene', q: 'test=frameid' },
   { name: 'mip', page: 'scene', q: 'test=mip' },
 ];

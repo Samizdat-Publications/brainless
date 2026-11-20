@@ -1,0 +1,48 @@
+{
+  "scenario": "dummy",
+  "seed": 4,
+  "ticks": 3000,
+  "ticksRun": 3000,
+  "speed": "max",
+  "passed": true,
+  "detectors": [
+    {
+      "id": "dummy-counter-equals-tick",
+      "mode": "all",
+      "passed": true,
+      "value": 1048576,
+      "detail": "all 12 snapshots passed; last: all 1048576 elements = 3004 (seed 4 + tick 3000)",
+      "samples": 12,
+      "tick": 3000
+    }
+  ],
+  "timings": {
+    "loadScenarioMs": 7.399999976158142,
+    "gpuInitMs": 239.5999999642372,
+    "setupMs": 22.5,
+    "runMs": 338.2000000476837,
+    "ticksPerSecond": 8870.490832575464,
+    "chunks": 23,
+    "avgChunkMs": 14.591304346271183,
+    "maxChunkMs": 47,
+    "peakChunkTicks": 360,
+    "drainMs": 14.400000035762787,
+    "readbacksRequested": 12,
+    "readbacksCompleted": 12,
+    "readbacksSkipped": 0,
+    "totalMs": 623.1999999880791
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false,
+    "isSoftware": false
+  },
+  "errors": [],
+  "startedAt": "2026-11-20T03:50:10.411Z",
+  "pageErrors": [],
+  "wallMs": 1353,
+  "url": "http://127.0.0.1:5201/?harness=dummy&seed=4&speed=max"
+}

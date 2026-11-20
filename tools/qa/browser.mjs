@@ -5,6 +5,7 @@
 // - Real GPU flags. High-tier runs must land on the NVIDIA adapter; a software
 //   adapter (SwiftShader, WARP) is always a hard failure.
 // - BRAINLESS_HEADED=1 shows the window; BRAINLESS_BROWSER=msedge uses Edge.
+// - BRAINLESS_VSYNC=1 keeps vsync and the frame-rate limit (real-display frame pacing; use with HEADED).
 import { chromium } from 'playwright';
 
 const GPU_ARGS = [
@@ -19,6 +20,11 @@ const GPU_ARGS = [
   '--disable-gpu-vsync',
 ];
 
+function gpuArgs() {
+  if (process.env.BRAINLESS_VSYNC !== '1') return GPU_ARGS;
+  return GPU_ARGS.filter((a) => a !== '--disable-frame-rate-limit' && a !== '--disable-gpu-vsync');
+}
+
 function channel() {
   return process.env.BRAINLESS_BROWSER === 'msedge' ? 'msedge' : 'chrome';
 }
@@ -29,7 +35,7 @@ function headless() {
 
 /** Installed Chrome on the high-performance adapter (the RTX 5070 Ti Laptop GPU on this PC). */
 export function launchChrome() {
-  return chromium.launch({ channel: channel(), headless: headless(), args: [...GPU_ARGS, '--force_high_performance_gpu'] });
+  return chromium.launch({ channel: channel(), headless: headless(), args: [...gpuArgs(), '--force_high_performance_gpu'] });
 }
 
 /**
@@ -38,7 +44,7 @@ export function launchChrome() {
  * with --use-angle=d3d11 yields the Intel adapter (verified in Golden Record and Excavator Sim).
  */
 export function launchChromeLowPower() {
-  return chromium.launch({ channel: channel(), headless: headless(), args: [...GPU_ARGS, '--force_low_power_gpu', '--use-angle=d3d11'] });
+  return chromium.launch({ channel: channel(), headless: headless(), args: [...gpuArgs(), '--force_low_power_gpu', '--use-angle=d3d11'] });
 }
 
 /**

@@ -188,6 +188,7 @@ async function testMip(gpu: GpuContext): Promise<unknown> {
 
 async function testPerf(gpu: GpuContext, q: ReturnType<typeof readQuery>, withPost: boolean): Promise<unknown> {
   const sim = new SpikeSim(gpu.device, { size: q.size, agents: q.agents, start: q.start });
+  applyParamOverrides(sim);
   const world = await buildWorld(gpu, sim, q.width, q.height, withPost);
   const warmMs = await warmUp(gpu, sim, q.warm);
   const prof = profilerFor(gpu);
@@ -195,8 +196,9 @@ async function testPerf(gpu: GpuContext, q: ReturnType<typeof readQuery>, withPo
   let simSum = 0;
   prof.onSample((s) => {
     simSum = 0;
-    for (const [k, v] of Object.entries(s.ms)) { samples.add(k, v); simSum += v; }
+    for (const [k, v] of Object.entries(s.ms)) { if (k === 'frameEnd') continue; samples.add(k, v); simSum += v; }
     samples.add('simTotal', simSum);
+    if (s.spanMs > 0) samples.add('frameSpanGpu', s.spanMs);
   });
   let last = performance.now();
   let renderPending = false;
@@ -209,12 +211,18 @@ async function testPerf(gpu: GpuContext, q: ReturnType<typeof readQuery>, withPo
     const enc = gpu.device.createCommandEncoder();
     sim.encodeSteps(enc, q.spf, prof);
     sim.encodeExport(enc, prof);
-    const after = prof.resolve(enc);
     gpu.device.queue.submit([enc.finish()]);
-    after?.();
     const c0 = performance.now();
     world.pipeline.render();
     samples.add('cpuRender', performance.now() - c0);
+    // Whole-frame cross-check: an empty compute pass submitted after three's work stamps the end of
+    // the frame on the same queue, so span = sim start to render end, including passes three does not time.
+    const enc2 = gpu.device.createCommandEncoder();
+    const marker = enc2.beginComputePass({ timestampWrites: prof.writes('frameEnd') });
+    marker.end();
+    const after = prof.resolve(enc2);
+    gpu.device.queue.submit([enc2.finish()]);
+    after?.();
     const w0 = performance.now();
     if (new URLSearchParams(location.search).get("pace") !== "0") await gpu.device.queue.onSubmittedWorkDone(); // pace on the GPU (headless rAF is unthrottled)
     samples.add("gpuWait", performance.now() - w0);
@@ -224,7 +232,6 @@ async function testPerf(gpu: GpuContext, q: ReturnType<typeof readQuery>, withPo
         renderPending = false;
         if (typeof ms === 'number' && ms > 0) {
           samples.add('renderGpu', ms);
-          samples.add('frameGpuEst', ms + simSum);
         }
       });
     }
@@ -314,3 +321,12 @@ main().catch((e: unknown) => {
   console.error(e);
   publish({ page: 'scene', error: String(e), stack: e instanceof Error ? e.stack : undefined });
 });
+
+/** URL overrides for sim params (?sa=0.39&ra=0.78&so=9&ss=1&deposit=5&decay=0.1&exportScale=0.08), angles in radians. */
+function applyParamOverrides(sim: SpikeSim): void {
+  const q = new URLSearchParams(location.search);
+  for (const k of Object.keys(sim.params) as (keyof SpikeSim['params'])[]) {
+    const v = q.get(k);
+    if (v !== null && Number.isFinite(Number(v))) sim.params[k] = Number(v);
+  }
+}
