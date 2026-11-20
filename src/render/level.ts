@@ -142,9 +142,9 @@ export function buildLevel(level: LevelId): LevelProps {
   // plastic), about 1.7 mm tall. Clear-to-milky film: no transmission, cheap physical material.
   const film = new THREE.MeshPhysicalMaterial({
     color: 0xc9d3d3, roughness: 0.25, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1,
-    transparent: true, opacity: 0.32, depthWrite: true, side: THREE.FrontSide,
+    transparent: true, opacity: 0.16, depthWrite: true, side: THREE.FrontSide,
   });
-  const strips = MAZE.walls.map((w) => capsuleShape(w.capsule[0], w.capsule[1], w.capsule[2], w.capsule[3], w.capsule[4] * 0.7));
+  const strips = MAZE.walls.map((w) => capsuleShape(w.capsule[0], w.capsule[1], w.capsule[2], w.capsule[3], w.capsule[4] * 0.35));
   const walls = standOnAgar(strips, 0.018, film);
   walls.renderOrder = 2;
   walls.name = 'maze-walls';
