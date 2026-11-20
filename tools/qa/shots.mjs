@@ -18,7 +18,7 @@ mkdirSync('qa/results', { recursive: true });
 const SHOTS = [
   { id: 'S1', name: 'bench', query: 'preset=growth&seed=3', actions: [{ run: 1600 }, { view: 'bench', snap: true }, { frames: 40 }] },
   { id: 'S2', name: 'macro-front', query: 'preset=growth&seed=3', actions: [{ run: 900 }, { zoom: 3.4, px: -0.17, py: 0.075, snap: true }, { frames: 40 }] },
-  { id: 'S3', name: 'lightbox-network', query: 'preset=cities&seed=2', actions: [{ run: 2600 }, { lb: true, snap: true }, { zoom: 1.5, px: 0.0, py: 0.02, snap: true }, { frames: 40 }] },
+  { id: 'S3', name: 'lightbox-network', query: 'preset=cities&seed=2', actions: [{ run: 2600 }, { lb: true, snap: true }, { zoom: 1.3, px: 0.0, py: 0.02, snap: true }, { frames: 40 }] },
 ];
 
 const results = { date: new Date().toISOString(), size: [W, H], shots: [], flicker: null, perf: null };

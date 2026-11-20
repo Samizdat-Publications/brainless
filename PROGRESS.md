@@ -3,11 +3,10 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Milestone:** M0 Setup and spike (not started)
-- **Next thread:** Opus 5.5 high, M0 to M3 (prompt in `START_HERE.md` section 4)
-- **Cash spend to date:** $0 (ceilings: M2 $40, M4 $30, M5 $15, M8 $25; targets about half)
+- **Milestone:** M2 The Look done (tag `m2`); M3 Networks and science next
+- **Cash spend to date:** about $1.90 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
 - **Prepaid credits used:** Meshy 0, ElevenLabs 0
-- **Fable calls this milestone:** 0 of 3
+- **Fable calls:** M2 1 of 3; M3 0 of 3
 
 ## Standing approvals from Stewart (2026-11-19)
 - The build thread may read `C:\Users\stewa\ClaudeProjects\Noclip\.env` once and copy only the Gemini, Meshy, ElevenLabs and Sketchfab keys into this repo's `.env` (gitignored, never printed).
@@ -23,6 +22,30 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | 2026-11-20 | M2 | S2 critic stuck at 3.75: the fan read as gold foam (isotropic perforated sheet), after two Opus passes (render-side film and lace; sim front pressure and crowding death) | Recipe for a fan of radiating veins converging into trunks within GPU, flicker and detector constraints | Prototyped flow accumulation over colonized arrival times into the guidance channel plus agent coupling; D1, D9, D11 5 of 5 in its scratch copy. Patch and images in `docs/evidence/m2/`; ported by an Opus builder |
 
 ## Log
+
+### 2026-11-20: CHECKPOINT M2: The Look
+```
+CHECKPOINT M2: The Look
+Done:
+- Style frames SF1 to SF8: 48 Gemini drafts, critic graded, 8 picks with rationale (assets/art/style-frames, ART_BIBLE.md section 9).
+- ART_BIBLE.md: palette (dark clear agar so the gel pops), lighting, materials, post, camera, typography, forbidden list, style preamble.
+- Thickness pipeline (src/render/gelfield.ts): 5x5 binomial blur, real-time EMA (100 ms), coverage and optical height after the nonlinearity, full mip chain; front-ness from the colonized field.
+- Gel and agar in one TSL shader (src/render/floor.ts): bicubic height normals at the pixel's mip, Beer-Lambert (lemon thin, amber thick), clearcoat, analytic wet lamp glint, shuttle-streaming pulse, slime film, light-box stained glass.
+- Fan front (M1 follow-up fixed): front pressure toward empty agar plus crowding death, then a vein-guide field (flow accumulation over arrival times into the guidance channel, prototyped by Fable) so the margin is a fan of radiating veins converging into trunks. D1, D9, D11 still 5 of 5.
+- Dish glass, additive lid with procedural condensation (defocused in Macro), light box, oat flakes (12-variant Gemini atlas with relief and eaten state), salt, tablets, bench (window shader with rain and bokeh, props GLB from CC-BY Sketchfab models and Blender), Macro and Light box views with spring camera and eased toggle, Bench view, post (DOF, bloom, AgX, LUT grade, CA, vignette, grain, dither, 4x MSAA).
+- qa:shots (S1 to S3 at 2560x1440), numeric flicker metric (src/render/flicker.ts), qa:perf.
+- Critic (Gemini Flash, mean of 3 runs): S1 4.0, S2 4.0, S3 4.0.
+- Flicker pan test (1-pixel pans, frozen dish): ours/ref 1.05 at zoom 3 and 1.10 at zoom 1.2 against a 4x supersampled reference (gate 1.5). Zoom excess 0.14 L* (bilinear ceiling 0.25). Static: frozen 0, running 0.21 L* (no EMA 0.87).
+- Perf at 2560x1440 (whole-frame GPU span, sim 4 steps per frame): Macro p50 8.5 ms, p95 10.6 ms; Bench p95 6.0 ms. 60 fps holds.
+- Render decisions from measurement in DECISIONS D-019 (no shadow maps on agar or food, no TRAA, no derivative specular AA, additive lid).
+- Checks: tsc, eslint, vitest 152/152, lint:text, qa:sim D1/D9/D11 5 of 5.
+Shots: docs/evidence/m2/S2-macro-front.jpg, docs/evidence/m2/S3-lightbox-network.jpg (S1: docs/evidence/m2/S1-bench.jpg)
+Next: M3 Networks and science: (1) analysis worker (readback, thinning, skeleton graph, food snapping) with vitest; (2) metrics (TL, MD, FT per Tero), proximity graphs, scoring API; (3) Tero consolidation solver feeding the guidance channel, then maze (D2) and Tokyo (D3).
+Questions for Stewart: none.
+Spend: about $1.90 Gemini cash of the $40 ceiling; Meshy 0, ElevenLabs 0 credits.
+Fable calls: 1 (S2 fan stuck at critic 3.75 after two Opus passes; it prototyped the vein-guide field).
+Known gaps: S3 light-box critic marks lighting depth 3 of 5; the light-box network is a tree with few loops until the M3 solver adds loops and thick main routes; critic h (store-page appeal) sits at 3 to 4 without UI; zoomed-out zoom flicker equals the bilinear ceiling (0.55 L*, small); bench props are not baked.
+```
 
 ### 2026-11-20: CHECKPOINT M1: Living core
 ```

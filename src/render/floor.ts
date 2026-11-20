@@ -198,7 +198,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     const expo = mix(float(70), float(20), clamp(fp.sub(1.0), 0.0, 1.0));
     const lampLin = vec3(...lin(0xffd8a0).toArray());
     const nh = max(dot(nW, Hw), float(0));
-    const glintTerm = lampLin.mul(pow(nh, expo)).mul(gelAmt).mul(U.glint).mul(1.6).mul(float(1).sub(U.lightBox.mul(0.6)));
+    const glintTerm = lampLin.mul(pow(nh, expo)).mul(gelAmt).mul(U.glint).mul(1.6);
     // Wet agar: a broad, faint sheen of the lamp so the bare surface reads as glossy, not void.
     const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox));
     return { albedo, nW, rough, ccRough, gelAmt, slime, emissive: back.add(glow).add(glintTerm).add(sheen) };

@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-20T09:15:23.494Z",
+  "size": [
+    2560,
+    1440
+  ],
+  "shots": [
+    {
+      "id": "S3",
+      "path": "qa/shots/m2/S3-lightbox-network.png",
+      "step": 2760,
+      "alive": 102337,
+      "errors": [],
+      "consoleErrors": []
+    }
+  ],
+  "flicker": null,
+  "perf": null
+}

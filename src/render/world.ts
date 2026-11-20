@@ -209,7 +209,7 @@ export class World {
     this.dish.uniforms.lightBox.value = lb;
     this.food.setBacklight(lb);
     // Lamp dims and bloom rises in light-box mode.
-    this.key.intensity = 9 * (1 - 0.35 * lb);
+    this.key.intensity = 9 * (1 - 0.1 * lb);
     this.fill.intensity = 0.6 * (1 - 0.5 * lb);
     this.post.uniforms.bloomStrength.value = this.flicker ? 0 : 0.1 + 0.25 * lb;
     this.renderer.toneMappingExposure = 1.25 - 0.35 * lb;
