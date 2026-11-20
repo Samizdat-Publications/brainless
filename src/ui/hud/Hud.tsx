@@ -12,6 +12,7 @@ import { STRAINS } from '../../data/strains.ts';
 import { sfx } from '../../app/sfx.ts';
 import { Button, Chip, Label, Segmented, Tip, cx, inkFlash } from '../kit/kit.tsx';
 import { ToolDrawing } from '../kit/icons.tsx';
+import { ToyDrawer } from '../../toybox/Drawer.tsx';
 
 function GuidanceCard() {
   const g = guidance.value;
@@ -297,6 +298,7 @@ export function Hud() {
       <LabClock />
       <TopRight />
       <ToolTray />
+      <ToyDrawer />
     </div>
   );
 }
