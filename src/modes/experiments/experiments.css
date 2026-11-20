@@ -1,0 +1,64 @@
+/* Level flow screens: the brief and the results (notebook UI kit tokens from kit.css). */
+
+/* ---------- brief ---------- */
+.bl-brief { display: flex; gap: 2rem; align-items: flex-start; max-width: 92vw; max-height: 92vh; }
+.bl-brief .bl-card { box-shadow: 0 calc(1 * var(--u)) 0 rgba(0, 0, 0, 0.12), 0 0.8rem 2rem rgba(8, 10, 14, 0.4); }
+.bl-brief-paper { position: relative; width: 50rem; padding: 1.6rem 2rem 1.3rem; transform: rotate(-0.4deg); }
+.bl-brief-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.bl-brief-based { font: italic 400 0.82rem/1.3 var(--serif); color: var(--graphite); text-align: right; max-width: 30rem; }
+.bl-brief-title { font: 700 2.6rem/1.05 var(--serif); margin: 0.5rem 0 1rem; letter-spacing: 0.01em; }
+.bl-brief-body { display: grid; grid-template-columns: 19rem 1fr; gap: 1.4rem; align-items: start; }
+.bl-brief-fig { margin: 0; }
+.bl-brief-fig img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border: var(--u) solid var(--ink-35); filter: sepia(0.08) contrast(1.02); }
+.bl-brief-fig figcaption { font: italic 400 0.85rem/1.3 var(--serif); color: var(--graphite); margin-top: 0.45rem; }
+.bl-brief-text p { font: 400 1rem/1.55 var(--serif); margin: 0 0 0.9rem; }
+.bl-brief-nums { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.9rem; margin: 0; padding-top: 0.6rem; border-top: var(--u) solid var(--ink-15); font: 400 0.8rem/1.35 var(--mono); }
+.bl-brief-nums dt { color: var(--ink-60); }
+.bl-brief-nums dd { margin: 0; }
+.bl-brief-cite { margin-top: 1rem; padding-top: 0.6rem; border-top: var(--u) dashed var(--ink-35); }
+.bl-brief-cite p { font: 400 0.72rem/1.4 var(--mono); color: var(--graphite); margin: 0 0 0.25rem; }
+
+.bl-brief-side { display: flex; flex-direction: column; gap: 1.4rem; width: 28rem; }
+.bl-brief-task { position: relative; padding: 1rem 1.3rem 1.2rem; transform: rotate(-0.5deg); }
+.bl-brief-task p { font: 400 0.98rem/1.5 var(--serif); margin: 0.5rem 0 0.9rem; }
+.bl-brief-actions { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
+.bl-countries { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 1rem; }
+.bl-country { font: 500 0.82rem/1 var(--mono); padding: 0.5rem 0.7rem; border: var(--u) solid var(--ink-35); border-radius: calc(3 * var(--u)); background: transparent; cursor: pointer; }
+.bl-country:hover { border-color: var(--ink); }
+.bl-country.is-on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.bl-country-note { width: 100%; font-size: 0.86rem; margin-top: 0.2rem; }
+
+/* ---------- microcassette memo ---------- */
+.bl-memo { position: relative; padding: 1rem 1.2rem 0.9rem; }
+.bl-memo-head { display: flex; gap: 0.9rem; align-items: center; margin-bottom: 0.7rem; }
+.bl-cassette { width: 5.6rem; flex: none; }
+.bl-cassette rect, .bl-cassette circle, .bl-cassette path { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.bl-cassette .bl-cas-label { fill: rgba(243, 238, 223, 0.9); stroke-width: 1; }
+.bl-cassette .bl-cas-hub { fill: var(--ink); }
+.bl-cassette text { font: 500 9px/1 var(--mono); fill: var(--ink); letter-spacing: 0.06em; }
+.bl-memo-meta { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; flex: 1; }
+.bl-memo-from { font: italic 400 0.86rem/1.2 var(--serif); color: var(--graphite); }
+.bl-wave { width: 100%; height: 1.4rem; }
+.bl-wave line { stroke: var(--ink-60); stroke-width: 1.6; stroke-linecap: round; }
+.bl-memo-len { font: 500 0.72rem/1 var(--mono); color: var(--ink); }
+.bl-memo-len span { color: var(--ink-60); margin-left: 0.4rem; }
+.bl-memo-text { max-height: 19rem; padding-right: 0.4rem; }
+.bl-memo-text p { font: 400 0.92rem/1.5 var(--mono); margin: 0 0 0.6rem; letter-spacing: -0.01em; }
+.bl-memo.is-compact .bl-memo-text { max-height: 9rem; }
+
+/* ---------- results ---------- */
+.bl-resview { display: flex; gap: 2.2rem; align-items: center; max-width: 94vw; }
+.bl-plate-wrap { width: min(68rem, calc(94vw - 25rem)); padding: 0; background: #f3eedf; box-shadow: 0 calc(1 * var(--u)) 0 rgba(0, 0, 0, 0.12), 0 1rem 2.4rem rgba(8, 10, 14, 0.45); transform: rotate(-0.25deg); }
+.bl-plate { display: block; width: 100%; height: auto; }
+.bl-res-side { display: flex; flex-direction: column; gap: 1.2rem; width: 21rem; }
+.bl-res-side .bl-card { box-shadow: 0 calc(1 * var(--u)) 0 rgba(0, 0, 0, 0.12), 0 0.6rem 1.6rem rgba(8, 10, 14, 0.4); }
+.bl-res-medal { position: relative; padding: 1rem 1.2rem 1.1rem; }
+.bl-res-tier { font: 700 1.7rem/1.1 var(--serif); margin: 0.35rem 0 0.6rem; }
+.bl-res-memo { margin-top: 0.9rem; padding-top: 0.8rem; border-top: var(--u) solid var(--ink-15); }
+.bl-res-memo-head { display: flex; align-items: center; gap: 0.6rem; }
+.bl-res-memo-head .bl-cassette { width: 3.4rem; }
+.bl-res-memo p { font: italic 400 0.95rem/1.5 var(--serif); margin: 0.5rem 0 0; color: var(--ink-80); }
+/* While the plate is open the run furniture steps back: only the clock and view stay. */
+#ui:has(.bl-resview) .bl-guide, #ui:has(.bl-resview) .bl-pills, #ui:has(.bl-resview) .bl-tray { opacity: 0; pointer-events: none; transition: opacity var(--t-slow) var(--ease); }
+.bl-res-desc { font: 400 0.92rem/1.45 var(--serif); margin: 0.8rem 0 0.6rem; }
+.bl-res-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; padding-top: 0.8rem; border-top: var(--u) solid var(--ink-15); }

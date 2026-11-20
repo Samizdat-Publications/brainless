@@ -7,9 +7,9 @@ import ConsolidateWorker from './consolidate-worker.ts?worker';
 import { Consolidator, type ConsolidateOptions, type ConsolidateStats } from './consolidate.ts';
 import type { PhysarumSim } from './sim.ts';
 import type { Graph } from '../../analysis/graph';
-import type { ConsolidateWorkerReply, ConsolidateWorkerRequest, LiveMeasure } from './consolidate-protocol.ts';
+import type { ConsolidateWorkerReply, ConsolidateWorkerRequest, LiveMeasure, MeasureKind } from './consolidate-protocol.ts';
 
-export type { LiveMeasure } from './consolidate-protocol.ts';
+export type { LiveMeasure, LiveNetworkMeasure, LiveMazeMeasure, MeasureKind } from './consolidate-protocol.ts';
 
 export interface ConsolidateReply {
   stats: ConsolidateStats;
@@ -34,7 +34,7 @@ export class ConsolidateClient {
   readonly log: ConsolidateReply[] = [];
   onResult: ((r: ConsolidateReply) => void) | null = null;
 
-  constructor(opts: ConsolidateOptions, seed: number, params: Record<string, unknown>, private readonly measure: 'd3' | null = null) {
+  constructor(opts: ConsolidateOptions, seed: number, params: Record<string, unknown>, private readonly measure: MeasureKind | null = null) {
     this.sched = new Consolidator(opts, seed);
     this.foodWeights = opts.foodWeights ?? [];
     this.worker = new ConsolidateWorker();

@@ -9,6 +9,7 @@ import { clockParts } from '../../app/speed.ts';
 import { sfx } from '../../app/sfx.ts';
 import { Button, Label, Pencil, Segmented, Slider, Stamp, Tape, Toggle, cx, inkFlash } from '../kit/kit.tsx';
 import { CREDITS } from './credits.ts';
+import { startBeat } from '../../modes/beat/state.ts';
 
 function go(p: MenuPage) { sfx('page'); menuPage.value = p; }
 
@@ -38,7 +39,7 @@ function Contents() {
         <Entry n="II" title="Sandbox" note="One living dish and every tool on the tray" onClick={() => void startSandbox()} />
         <Entry n="III" title="Map Lab" note="Cities become oats, mountains and sea become light" later onClick={() => openStub('maplab')} />
         <Entry n="IV" title="The Blob" note="A culture of your own to feed and keep" later onClick={() => openStub('blob')} />
-        <Entry n="V" title="Beat the Mold" note="Draw a rail network against it, same cities" later onClick={() => openStub('beat')} />
+        <Entry n="V" title="Beat the Mold" note="Draw a rail network against it, same cities" onClick={() => void startBeat()} />
       </ol>
       <ol class="bl-entries is-minor">
         <Entry n="" title="Settings" note="" small onClick={() => go('settings')} />

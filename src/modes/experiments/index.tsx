@@ -1,0 +1,168 @@
+// The Experiments campaign, levels 1 to 4 (PLAN M4 tasks 2, 5 and 9). Registers the levels with the
+// app shell's notebook index and runs the flow for each one:
+//   brief    the paper card (ink illustration, plain-English setup, citation) and the PI's memo as a
+//            microcassette transcript (no audio yet); level 4 adds the country picker
+//   run      setup actions (water the sclerotium, place the maze's food blocks), the clock, the
+//            guidance card narrating the science, the level's detector live (runner.ts)
+//   results  the journal plate (src/ui/results/plate.tsx), the medal, the PI's reaction, unlocks,
+//            progress saved (progress.ts)
+import './experiments.css';
+import { signal } from '@preact/signals';
+import { currentExperimentId, getLook, goToMenu, onDishFrame, onExperimentStart, registerExperiment, startExperiment } from '../../app/shell.ts';
+import { hud, mode, resultsSlot, type ToolId } from '../../app/state.ts';
+import type { Look } from '../../app/tools.ts';
+import { dishToScreen } from '../../app/tools.ts';
+import { levelById, type LevelDef } from '../../data/levels/index.ts';
+import { HIGHWAY_COUNTRIES, loadHighwayMap, type HighwayCountryId, type HighwayMap } from '../../data/maps/index.ts';
+import { MAZE } from '../../data/maze.ts';
+import { BriefView, ResultsView } from './views.tsx';
+import { LevelRun, type Kind } from './runner.ts';
+import { buildPlate, type RunRecord } from './plates.ts';
+import { loadProgress, recordRun, saveProgress, type Progress } from './progress.ts';
+import { reactionFor } from './medals.ts';
+
+interface ExpSpec { kind: Kind; level: string; preset: string; seed: number; tools: readonly ToolId[] }
+
+/**
+ * Tray tools per level (level JSON `tools` mapped to the tray; lightBox and camera are views, not tray
+ * objects). Tweezers stay off the Tokyo and Highways dishes: their oats are the experiment's towns.
+ */
+const SPECS: Record<string, ExpSpec> = {
+  'first-contact': { kind: 'first-contact', level: 'level1', preset: 'first-contact', seed: 1, tools: ['pipette', 'tweezers'] },
+  maze: { kind: 'maze', level: 'level2', preset: 'maze', seed: 1, tools: ['tweezers', 'pipette'] },
+  tokyo: { kind: 'tokyo', level: 'level3', preset: 'tokyo', seed: 2, tools: ['pipette'] },
+  highways: { kind: 'highways', level: 'level4', preset: 'highways', seed: 1, tools: ['pipette', 'projector'] },
+};
+const ORDER = ['first-contact', 'maze', 'tokyo', 'highways'];
+
+export interface FlowState {
+  phase: 'idle' | 'brief' | 'run' | 'results';
+  expId: string | null;
+  country: HighwayCountryId;
+  rec: RunRecord | null;
+}
+export const flow = signal<FlowState>({ phase: 'idle', expId: null, country: 'uk', rec: null });
+export const progress = signal<Progress>(loadProgress());
+
+let current: LevelRun | null = null;
+let currentMap: HighwayMap | null = null;
+let unsubFrame: (() => void) | null = null;
+let guideClock = 0;
+
+function register(id: string, country?: HighwayCountryId): void {
+  const s = SPECS[id]!;
+  const level = levelById(s.level)!;
+  registerExperiment({
+    id, number: level.number, title: level.title, source: level.basedOn.split('(')[0]!.trim().replace(/,$/, ''),
+    preset: s.preset, query: `seed=${s.seed}${s.kind === 'highways' ? `&country=${country ?? 'uk'}` : ''}`, tools: s.tools,
+  });
+}
+
+function stopRun(): void {
+  current?.dispose();
+  current = null;
+  unsubFrame?.();
+  unsubFrame = null;
+}
+
+async function onStart(expId: string, look: Look): Promise<void> {
+  stopRun();
+  const spec = SPECS[expId];
+  if (!spec) { flow.value = { ...flow.value, phase: 'idle', expId: null }; return; }
+  const level = levelById(spec.level)!;
+  currentMap = spec.kind === 'highways' ? await loadHighwayMap(flow.value.country) : null;
+  const run = new LevelRun({ kind: spec.kind, level, look, map: currentMap, onDone: (rec) => done(expId, level, rec) });
+  current = run;
+  hud.speed.value = 'pause';
+  hud.guidanceOverride.value = { phase: 'PREPARING', line: 'Setting out the dish for the experiment.' };
+  await run.prepare();
+  if (current !== run) return;
+  flow.value = { ...flow.value, phase: 'brief', expId, rec: null };
+  showBrief(expId, level, run);
+  unsubFrame = onDishFrame((_l, dt) => {
+    if (current !== run) return;
+    run.frame(dt);
+    guideClock += dt;
+    if (guideClock >= 0.25 && run.phase !== 'setup') { guideClock = 0; hud.guidanceOverride.value = run.guidance(() => void run.finish()); }
+  });
+  hud.guidanceOverride.value = { phase: 'BRIEFING', line: `Read the brief for ${level.title}, then begin.` };
+}
+
+function showBrief(expId: string, level: LevelDef, run: LevelRun): void {
+  resultsSlot.value = (
+    <BriefView level={level} kind={SPECS[expId]!.kind} country={flow.value.country} map={currentMap}
+      onCountry={(c) => void pickCountry(c)}
+      onBegin={() => { resultsSlot.value = null; flow.value = { ...flow.value, phase: 'run' }; run.begin(); hud.guidanceOverride.value = run.guidance(() => void run.finish()); }}
+      onBack={() => goToMenu('experiments')} />
+  );
+}
+
+async function pickCountry(c: HighwayCountryId): Promise<void> {
+  if (c === flow.value.country) return;
+  flow.value = { ...flow.value, country: c };
+  register('highways', c);
+  await startExperiment('highways');
+}
+
+function done(expId: string, level: LevelDef, rec: RunRecord): void {
+  const p = recordRun(progress.value, level.id, rec.medal, level.unlocks, expId === 'highways' ? { country: flow.value.country } : {});
+  progress.value = p;
+  saveProgress(p);
+  flow.value = { ...flow.value, phase: 'results', rec };
+  const next = ORDER[ORDER.indexOf(expId) + 1];
+  const data = buildPlate(level, rec, currentMap);
+  hud.guidanceOverride.value = { phase: rec.medal ? 'RESULTS' : 'NOT YET', line: rec.medal ? `${level.medals[rec.medal].label}. The plate is open on the bench.` : 'The plate is open on the bench. Try the run again.' };
+  resultsSlot.value = (
+    <ResultsView data={data} level={level} medal={rec.medal} reaction={reactionFor(rec.medal)}
+      next={next && rec.medal ? () => void startExperiment(next) : null}
+      again={() => void restart(expId)}
+      back={() => goToMenu('experiments')} />
+  );
+}
+
+async function restart(expId: string): Promise<void> {
+  // A fresh dish: force a reload by bumping the query.
+  const s = SPECS[expId]!;
+  register(expId, flow.value.country);
+  const level = levelById(s.level)!;
+  registerExperiment({ id: expId, number: level.number, title: level.title, source: level.basedOn, preset: s.preset, query: `seed=${s.seed}&run=${Date.now() % 100000}${s.kind === 'highways' ? `&country=${flow.value.country}` : ''}`, tools: s.tools });
+  await startExperiment(expId);
+}
+
+/** Debug and playthrough hooks (tools/qa/playthrough.mjs). */
+export interface LevelDebug {
+  flow: () => { phase: FlowState['phase']; expId: string | null; country: string; medal: string | null; pass: boolean | null; metrics: Record<string, unknown> | null; levelPhase: string | null; waitingFood: boolean; watered: boolean };
+  screenOf: (x: number, y: number) => { x: number; y: number } | null;
+  sclerotium: () => { x: number; y: number } | null;
+  exits: () => { x: number; y: number }[];
+}
+
+declare global { interface Window { __LEVEL__?: LevelDebug } }
+
+export function installExperiments(): void {
+  for (const id of ORDER) register(id, 'uk');
+  const last = progress.value.levels.level4?.country;
+  if (last && (HIGHWAY_COUNTRIES as readonly string[]).includes(last)) { flow.value = { ...flow.value, country: last as HighwayCountryId }; register('highways', flow.value.country); }
+  onExperimentStart((id, look) => { void onStart(id, look); });
+  // Leaving the run (the notebook, the sandbox, another mode) ends the level.
+  mode.subscribe((m) => {
+    if (m !== 'experiment' && current) { stopRun(); flow.value = { ...flow.value, phase: 'idle' }; }
+  });
+  window.__LEVEL__ = {
+    flow: () => {
+      const f = flow.value;
+      return {
+        phase: f.phase, expId: f.expId ?? currentExperimentId(), country: f.country, medal: f.rec?.medal ?? null, pass: f.rec ? f.rec.pass : null,
+        metrics: f.rec ? (f.rec.metrics as Record<string, unknown>) : null, levelPhase: current?.phase ?? null,
+        waitingFood: current?.waitingFood ?? false, watered: current?.watered ?? false,
+      };
+    },
+    screenOf: (x, y) => { const l = getLook(); const c = document.querySelector('canvas'); return l && c ? dishToScreen(l, c, { x, y }) : null; },
+    sclerotium: () => {
+      const l = getLook(); if (!l) return null;
+      const c = l.sim.tracker.colonies[0]; const lw = l.sim.size / 8;
+      return c ? { x: (c.cx + 0.5) / lw, y: (c.cy + 0.5) / lw } : null;
+    },
+    exits: () => MAZE.foodBlocks.map((b) => ({ x: b.center[0], y: b.center[1] })),
+  };
+}

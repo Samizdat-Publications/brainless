@@ -398,3 +398,46 @@ Appended by `npm run critic`. Anything the critic scored 3 or less on any rubric
   - The harsh specular hot spot on the circular rim at the upper left is distracting and lacks lens realism
   - No UI or lab context is present, making the scene feel like an empty dev testbed rather than a store-ready game shot
 
+### 2026-11-20 m4-critic/S10-tokyo-results.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Background scene is almost entirely occluded by large dialog and sidecards, flattening overall lighting and depth
+  - The right side cards clutter against the main results modal, feeling crowded and competing for visual hierarchy
+  - Too text heavy and visually crowded for a compelling store page screenshot
+
+### 2026-11-20 m4-critic/S9-main-menu.png
+- Low scores: (c) no placeholder or debug art visible: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Visible 'LATER BUILD' badges on menu items signal unfinished work and should not appear on a store page screenshot
+  - Notebook UI floats awkwardly in 2D space over the 3D desk instead of being placed realistically on the surface
+
+### 2026-11-20 m4-critic/S10-tokyo-results.png
+- Low scores: (g) nothing overlapping or clipped: 3
+- Issues:
+  - The results modal and the right side cards overlap densely, causing visual clutter and competing hierarchies behind the dialog.
+
+### 2026-11-20 m4-critic/S9-main-menu.png
+- Low scores: (c) no placeholder or debug art visible: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - LATER BUILD placeholder badges on Map Lab and The Blob menu options diminish store page readiness
+  - Notebook appears floating flat in 2D screenspace rather than naturally resting on the desk surface
+
+### 2026-11-20 m4-critic/S10-tokyo-results.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting behind modal is completely darkened out losing lab depth and key light context
+  - right side panel stack looks cluttered and competes with the central paper report modal
+  - visual hierarchy feels flat and text-heavy for an enticing store page screenshot
+
+### 2026-11-20 m4-critic/S9-main-menu.png
+- Low scores: (c) no placeholder or debug art visible: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Visible 'LATER BUILD' badges on menu items Map Lab and The Blob feel like unfinished placeholder software for a store page
+  - The notebook menu sits flat as a floating 2D billboard over 3D space with no drop shadow, grounding, or angle matching the desk surface
+
+### 2026-11-20 m4-critic/S9-main-menu.png
+- Low scores: (c) no placeholder or debug art visible: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - LATER BUILD placeholder badges present on Map Lab and The Blob menu entries
+  - Notebook UI floats unnaturally in front of 3D bench background rather than resting physically on the desk surface, harming store page appeal
+

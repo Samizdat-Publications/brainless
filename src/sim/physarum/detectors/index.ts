@@ -1,4 +1,4 @@
-// Physarum detectors (D1, D2, D3, D9, D11), registered from outside core, plus the probes they read.
+// Physarum detectors (D1, D2, D3, D9, D11, Highways), registered from outside core, plus the probes they read.
 import { registerDetector } from '../../../core/detectors';
 import { registerProbe } from '../probes';
 import { D1_ID, detectD1 } from './d1';
@@ -6,17 +6,19 @@ import { D2_ID, PROBE_D2_DEAD_ENDS, detectD2, probeD2DeadEnds } from './d2';
 import { D3_ID, detectD3 } from './d3';
 import { D9_ID, detectD9 } from './d9';
 import { D11_ID, detectD11 } from './d11';
+import { HIGHWAYS_ID, detectHighways } from './highways';
 
 export { D1_ID, detectD1, measureD1 } from './d1';
 export { D2_ID, PROBE_D2_DEAD_ENDS, detectD2, measureD2, deadEndLengthMm, probeD2DeadEnds } from './d2';
 export { D3_ID, D3_BANDS, detectD3, measureD3 } from './d3';
 export { D9_ID, detectD9, measureD9 } from './d9';
 export { D11_ID, detectD11, measureD11, blendH } from './d11';
+export { HIGHWAYS_ID, detectHighways, measureHighways, highwaysOptions, highwaysPassed, litMask } from './highways';
 export * from './meta';
 
 let registered = false;
 
-/** Registers physarum.d1, d2, d3, d9 and d11 and the D2 dead-end probe (idempotent). */
+/** Registers physarum.d1, d2, d3, d9, d11 and highways and the D2 dead-end probe (idempotent). */
 export function registerPhysarumDetectors(): void {
   if (registered) return;
   registered = true;
@@ -25,5 +27,6 @@ export function registerPhysarumDetectors(): void {
   registerDetector(D3_ID, detectD3);
   registerDetector(D9_ID, detectD9);
   registerDetector(D11_ID, detectD11);
+  registerDetector(HIGHWAYS_ID, detectHighways);
   registerProbe(PROBE_D2_DEAD_ENDS, probeD2DeadEnds);
 }

@@ -118,14 +118,17 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
 }
 
 // ---------- modes ----------
-const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox']);
+/** Frame shift in Beat the Mold (negative moves the dish right). */
+export const BEAT_VIEW_SHIFT = -0.19;
+const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox', 'beat']);
 export const isRunMode = (m: Mode): boolean => RUN_MODES.has(m);
 
 function applyModeToLook(): void {
   if (!look) return;
   const m = mode.value;
   const run = isRunMode(m);
-  look.world.viewShift = m === 'menu' ? 0.2 : run ? 0 : 0.12;
+  // Beat the Mold: the dish sits right of the player's notebook map.
+  look.world.viewShift = m === 'menu' ? 0.2 : m === 'beat' ? BEAT_VIEW_SHIFT : run ? 0 : 0.12;
   if (!run) { look.world.setView('bench'); look.world.setLightBox(false); }
   else { look.world.setView(hud.view.value); look.world.setLightBox(hud.lightBox.value); }
   applySpeed();
@@ -196,6 +199,24 @@ export async function startExperiment(levelId: string): Promise<boolean> {
 /** Map Lab, The Blob and Beat the Mold: notebook stubs over the dish until their milestones. */
 export function openStub(m: 'maplab' | 'blob' | 'beat'): void { mode.value = m; }
 
+/**
+ * Beat the Mold (D-018, src/modes/beat): a fresh Tokyo dish (the Tokyo experiment's scenario) in the
+ * 'beat' run mode, no tools on the tray. `run` makes each attempt a new dish. Resolves the look or null.
+ */
+export async function startBeatDish(run: number): Promise<Look | null> {
+  const l = await loadDish(`preset=tokyo&view=macro&seed=2&beat=${run}`, 'Beat the Mold');
+  if (!l) return null;
+  currentExperiment = null;
+  hud.toolsAllowed.value = [];
+  hud.tool.value = null;
+  hud.guidanceOverride.value = null;
+  resultsSlot.value = null;
+  hud.view.value = 'macro'; hud.lightBox.value = false;
+  hud.speed.value = '10x';
+  mode.value = 'beat';
+  return l;
+}
+
 // ---------- HUD controls ----------
 export function setSpeed(id: SpeedId): void { hud.speed.value = id; }
 export function setView(v: ViewId): void { hud.view.value = v; }
@@ -209,7 +230,8 @@ export function setOverlay(p: PillId, on: boolean): void { hud.overlays.value = 
 function applyOverlays(): void {
   if (!look) return;
   const o = hud.overlays.value;
-  const tokyo = look.level === 'tokyo';
+  // Map levels (Tokyo, Highways) carry a real network and named places.
+  const tokyo = look.level === 'tokyo' || look.level === 'highways';
   hud.pillsAvailable.value = new Set<PillId>(['mst', 'gabriel', 'rng', 'delaunay', 'light', ...(tokyo ? (['rail', 'labels'] as const) : [])]);
   for (const n of ['rail', 'mst', 'gabriel', 'rng', 'delaunay'] as const) {
     if (n === 'rail' && !tokyo) continue;
@@ -269,6 +291,10 @@ const fxListeners = new Set<FxListener>();
 export function onDishFx(cb: FxListener): () => void { fxListeners.add(cb); return () => fxListeners.delete(cb); }
 const fx: FxListener = (k, x, y, c) => { for (const f of fxListeners) f(k, x, y, c); };
 
+let toolHook: ((tool: ToolId, p: DishPoint) => boolean) | null = null;
+/** Level scripts: handle a tool click on the dish (return true to skip the tool's default effect). */
+export function setToolHook(fn: ((tool: ToolId, p: DishPoint) => boolean) | null): void { toolHook = fn; }
+
 const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel' };
 export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T' };
 
@@ -282,6 +308,8 @@ function installInput(): void {
     e.stopPropagation(); // no pan while a tool is in hand
     const p = screenToDish(look, canvas, e.clientX, e.clientY);
     if (!p) { fx('flash', e.clientX, e.clientY); return; }
+    // A level script may take the click instead (the maze's food blocks snap to the exits).
+    if (toolHook?.(tool, p)) { hud.toolUses.value++; sfx('drop'); fx('flash', e.clientX, e.clientY); return; }
     canvas.setPointerCapture(e.pointerId);
     active = { tool, last: p, start: p, sx: e.clientX, sy: e.clientY, id: e.pointerId };
     if (tool !== 'scalpel') {

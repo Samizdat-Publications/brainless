@@ -1,0 +1,102 @@
+/* Beat the Mold (D-018): the pen page left of the dish and the results plate. Ink #1F2A44 on paper. */
+
+/* In this mode the HUD keeps its view chips and overlays; the guidance card and the tool tray give
+   way to the pen page, and the lab clock moves to the bottom right. */
+.bl-mode-beat .bl-guide, .bl-mode-beat .bl-tray { display: none; }
+.bl-mode-beat .bl-clock { left: auto; right: 1.6rem; top: auto; bottom: 1.4rem; transform: none; }
+
+.bl-bm { position: absolute; inset: 0; pointer-events: none !important; }
+.bl-bm-page {
+  position: absolute; left: 1.6rem; top: 1.4rem; bottom: 1.4rem; width: min(47rem, 52vw);
+  display: flex; flex-direction: column; gap: 0.45rem; padding: 1rem 1.4rem 1.1rem;
+  transform: rotate(-0.4deg); pointer-events: auto;
+}
+.bl-bm-head { display: flex; justify-content: space-between; align-items: center; }
+.bl-bm-title { margin: 0.1rem 0 0; }
+.bl-bm-lede { font: italic 400 0.98rem/1.4 var(--serif); color: var(--graphite); margin: 0; max-width: 40rem; }
+
+.bl-bm-map { flex: 1 1 auto; min-height: 0; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.bl-bm-map.is-editable { cursor: crosshair; }
+.bl-bm-map.is-lifting { cursor: pointer; }
+.bl-bm-hatch { stroke: var(--ink-60); stroke-width: 1.4; }
+.bl-bm-water { stroke: none; }
+.bl-bm-rim { fill: none; stroke: var(--graphite); stroke-width: 1.4; stroke-dasharray: 5 3; opacity: 0.7; }
+
+.bl-bm-ink { stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; transition: stroke var(--t-fast) var(--ease); }
+.bl-bm-hit { stroke: transparent; stroke-width: 16; stroke-linecap: round; }
+.bl-bm-edge.is-hover .bl-bm-ink { stroke: var(--accent); stroke-dasharray: 7 5; }
+.bl-bm-band { stroke: var(--ink-60); stroke-width: 2.2; stroke-dasharray: 6 5; stroke-linecap: round; pointer-events: none; }
+
+.bl-bm-town { pointer-events: none; }
+.bl-bm-dot { fill: var(--paper); stroke: var(--ink); stroke-width: 2.2; transition: fill var(--t-fast) var(--ease); }
+.bl-bm-town.is-linked .bl-bm-dot { fill: var(--ink); }
+.bl-bm-town.is-hub .bl-bm-dot { stroke-width: 3; }
+.bl-bm-ring { fill: none; stroke: var(--accent); stroke-width: 2.4; }
+.bl-bm-town.is-pen .bl-bm-ring { stroke-dasharray: none; animation: bl-bm-pulse 1.4s var(--ease) infinite; }
+@keyframes bl-bm-pulse { 50% { stroke-opacity: 0.35; } }
+.bl-bm-name {
+  font: 500 11.5px/1 var(--mono); fill: var(--ink-80); letter-spacing: 0.02em;
+  paint-order: stroke; stroke: var(--paper); stroke-width: 3.2; stroke-linejoin: round;
+}
+.bl-bm-town.is-hub .bl-bm-name { font-weight: 600; font-size: 13.5px; fill: var(--ink); }
+.bl-bm-town.is-hover .bl-bm-name, .bl-bm-town.is-pen .bl-bm-name { fill: var(--ink); font-weight: 600; }
+
+.bl-bm-readout { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 0.8rem; border-top: var(--u) solid var(--ink-15); padding-top: 0.55rem; }
+.bl-bm-readout > div { display: flex; flex-direction: column; gap: 0.2rem; }
+.bl-bm-val { font: 600 1.45rem/1 var(--serif); font-variant-numeric: tabular-nums; }
+.bl-bm-val small { font: 400 0.74rem/1 var(--mono); color: var(--ink-60); }
+.bl-bm-val.is-done { color: var(--accent); }
+
+.bl-bm-mold { display: flex; flex-direction: column; gap: 0.35rem; }
+.bl-bm-mold-line { display: flex; align-items: center; gap: 0.5rem; font: 400 0.86rem/1.3 var(--serif); }
+.bl-bm-bar { height: 0.32rem; border: var(--u) solid var(--ink-35); border-radius: calc(2 * var(--u)); overflow: hidden; }
+.bl-bm-bar span { display: block; height: 100%; background: var(--ink-60); transform-origin: 0 50%; transition: transform 300ms linear; }
+
+.bl-bm-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.bl-bm-gap { flex: 1; }
+.bl-bm-left { font-size: 0.9rem; }
+
+/* ---------- results plate ---------- */
+.bl-bm-plate { width: min(74rem, 94vw); max-height: 94vh; overflow: auto; padding: 1.3rem 1.8rem 1.3rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.bl-bm-plate-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.bl-bm-plate-head .bl-h2 { margin: 0.25rem 0 0; }
+.bl-bm-verdict { font-size: 1.05rem; padding: 0.55rem 0.8rem 0.48rem; margin-top: 0.4rem; white-space: nowrap; }
+.bl-bm-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; }
+.bl-bm-fig { margin: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.bl-bm-figsvg { width: 100%; height: 19rem; border: var(--u) solid var(--ink-15); background: rgba(255, 252, 240, 0.35); }
+.bl-bm-fig figcaption { display: flex; justify-content: space-between; gap: 0.6rem; }
+.bl-bm-figtitle { font: 600 0.95rem/1.2 var(--serif); }
+.bl-bm-figcap { font: 400 0.74rem/1.3 var(--mono); color: var(--ink-60); }
+.bl-bm-net { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bl-bm-net.is-you { stroke: var(--ink); stroke-width: 3; }
+.bl-bm-net.is-mold { stroke: var(--ink); stroke-width: 2.4; opacity: 0.85; }
+.bl-bm-fig-town { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+
+.bl-bm-axes { display: flex; flex-direction: column; gap: 0.2rem; border-top: var(--u) solid var(--ink-15); padding-top: 0.5rem; }
+.bl-bm-axis { display: grid; grid-template-columns: 15rem 1fr 19rem; align-items: center; gap: 0.8rem; }
+.bl-bm-axis-name { display: flex; flex-direction: column; gap: 0.15rem; }
+.bl-bm-axis-title { font: 600 1rem/1.2 var(--serif); }
+.bl-bm-axis-short { font: 500 0.7rem/1 var(--mono); color: var(--ink-60); letter-spacing: 0.1em; }
+.bl-bm-axis-note { font: italic 400 0.8rem/1.25 var(--serif); color: var(--graphite); }
+.bl-bm-axis-svg { width: 100%; height: 3.4rem; overflow: visible; }
+.bl-bm-ax { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.bl-bm-tick { font: 400 11px/1 var(--mono); fill: var(--ink-60); text-anchor: middle; }
+.bl-bm-better { font: italic 400 12px/1 var(--serif); fill: var(--graphite); }
+.bl-bm-better.is-right { text-anchor: end; }
+.bl-bm-dia { fill: var(--paper); stroke: var(--ink); stroke-width: 1.6; }
+.bl-bm-dot-mold { fill: none; stroke: var(--accent); stroke-width: 3; }
+.bl-bm-dot-you { fill: var(--ink); }
+.bl-bm-axis-vals { display: flex; flex-wrap: wrap; gap: 0.25rem 0.8rem; align-items: center; font: 400 0.8rem/1.2 var(--mono); }
+.bl-bm-axis-vals b { font-weight: 600; }
+.bl-bm-k { display: inline-block; width: 0.62rem; height: 0.62rem; margin-right: 0.3rem; vertical-align: -0.05rem; }
+.bl-bm-k.is-you { border-radius: 50%; background: var(--ink); }
+.bl-bm-k.is-mold { border-radius: 50%; border: calc(2 * var(--u)) solid var(--accent); }
+.bl-bm-k.is-rail { transform: rotate(45deg) scale(0.8); border: calc(1.4 * var(--u)) solid var(--ink); }
+.bl-bm-mark { font-size: 0.86rem; }
+.bl-bm-mark.is-best { color: var(--accent); }
+.bl-bm-axis.is-win .bl-bm-axis-title { text-decoration: underline; text-decoration-thickness: calc(2 * var(--u)); text-underline-offset: 0.2rem; }
+
+.bl-bm-plate-foot { display: flex; flex-direction: column; gap: 0.5rem; border-top: var(--u) solid var(--ink-15); padding-top: 0.6rem; }
+.bl-bm-bests { font-size: 0.95rem; margin-bottom: 0.3rem; }
+.bl-bm-cite { margin: 0; font: 400 0.78rem/1.4 var(--serif); color: var(--ink-60); max-width: 60rem; }
+.bl-bm-plate-actions { display: flex; gap: 0.7rem; justify-content: flex-end; }

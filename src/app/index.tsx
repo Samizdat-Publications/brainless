@@ -36,6 +36,9 @@ declare global { interface Window { __APP__?: Record<string, unknown> } }
 export async function bootApp(root: HTMLElement, canvas: HTMLCanvasElement): Promise<void> {
   loading.value = { ...loading.value, visible: true, stage: 'fonts', frac: 0.01 };
   render(<App />, root);
+  // Levels 1 to 4 register over the notebook index before the menu shows.
+  const { installExperiments } = await import('../modes/experiments/index.tsx');
+  installExperiments();
   window.__APP__ = { mode, loading, hud, startExperiment, startSandbox, goToMenu, openStub, getLook, hudApi };
   // The bible's two families only: load them before any text is shown.
   try {

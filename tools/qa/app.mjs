@@ -1,5 +1,5 @@
 // Drives the game (app shell: loading screen, main menu, HUD) in real Chrome.
-//   node tools/qa/app.mjs [mode] [out.png]     mode: menu | sandbox | experiments | settings | credits | stub | tokyo
+//   node tools/qa/app.mjs [mode] [out.png]     mode: menu | sandbox | experiments | settings | credits | stub | tokyo | tokyo-results
 // Exported withApp() for qa:shots (S9). Screenshots the whole page (DOM UI over the canvas).
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
@@ -57,6 +57,17 @@ export async function goState(page, state) {
   if (state === 'tokyo') {
     await page.evaluate(() => window.__APP__.startExperiment('tokyo'));
     await waitFor(page, () => window.__APP__.mode.value === 'experiment' && !window.__APP__.loading.value.visible);
+    await sleep(2500); return;
+  }
+  if (state === 'tokyo-results') {
+    // The Tokyo experiment played through at the top speed to its results plate (shot S10).
+    await page.evaluate(() => window.__APP__.startExperiment('tokyo'));
+    await waitFor(page, () => window.__LEVEL__?.flow().phase === 'brief' && !window.__APP__.loading.value.visible, 600000);
+    await sleep(500);
+    await page.locator('.bl-begin').click();
+    await waitFor(page, () => window.__LEVEL__?.flow().phase === 'run');
+    await page.locator('.bl-chip', { hasText: '1000x' }).first().click();
+    await waitFor(page, () => window.__LEVEL__?.flow().phase === 'results', 1500000);
     await sleep(2500); return;
   }
   throw new Error(`unknown state ${state}`);

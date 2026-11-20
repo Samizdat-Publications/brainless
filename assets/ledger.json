@@ -1091,6 +1091,78 @@
       "output": "assets/build/gen/card-L4-c.png",
       "status": "rejected",
       "milestone": "M4"
+    },
+    {
+      "id": "critic-2026-11-20T13-43-28-287Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/dev/m4-critic",
+      "usd": 0.003434,
+      "output": "qa/results/critic-m4-s9s10-1.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M4"
+    },
+    {
+      "id": "critic-2026-11-20T13-43-50-702Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/dev/m4-critic",
+      "usd": 0.003274,
+      "output": "qa/results/critic-m4-s9s10-2.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M4"
+    },
+    {
+      "id": "critic-2026-11-20T13-44-15-176Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/dev/m4-critic",
+      "usd": 0.003442,
+      "output": "qa/results/critic-m4-s9s10-3.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M4"
+    },
+    {
+      "id": "critic-2026-11-20T13-52-31-817Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/dev/m4-critic",
+      "usd": 0.003046,
+      "output": "qa/results/critic-m4-s9s10-4.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M4"
+    },
+    {
+      "id": "critic-2026-11-20T13-52-53-598Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/dev/m4-critic",
+      "usd": 0.003046,
+      "output": "qa/results/critic-m4-s9s10-5.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M4"
+    },
+    {
+      "id": "critic-2026-11-20T13-53-15-712Z",
+      "date": "2026-11-20",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/dev/m4-critic",
+      "usd": 0.00321,
+      "output": "qa/results/critic-m4-s9s10-6.json",
+      "status": "draft",
+      "notes": "2 shot(s)",
+      "milestone": "M4"
     }
   ]
 }

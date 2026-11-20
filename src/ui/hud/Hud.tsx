@@ -6,9 +6,8 @@ import './hud.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { hud, guidance, resultsSlot, ALL_TOOLS, type PillId, type ToolId } from '../../app/state.ts';
 import { SPEEDS, clockParts, formatX } from '../../app/speed.ts';
-import { TOOL_KEY_OF, currentExperimentId, getCanvas, goToMenu, listExperiments, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, type CutLine } from '../../app/shell.ts';
+import { TOOL_KEY_OF, currentExperimentId, getCanvas, getLook, goToMenu, listExperiments, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, type CutLine } from '../../app/shell.ts';
 import { dishToScreen } from '../../app/tools.ts';
-import { TOKYO } from '../../data/tokyo.ts';
 import { sfx } from '../../app/sfx.ts';
 import { Button, Chip, Label, Tip, cx, inkFlash } from '../kit/kit.tsx';
 import { ToolDrawing } from '../kit/icons.tsx';
@@ -91,6 +90,7 @@ const PILLS: readonly { id: PillId; label: string; tip: string }[] = [
 function TopRight() {
   const v = hud.view.value; const lb = hud.lightBox.value;
   const o = hud.overlays.value; const avail = hud.pillsAvailable.value;
+  const highways = getLook()?.level === 'highways';
   return (
     <div class="bl-topright">
       <div class="bl-views bl-card bl-paper">
@@ -107,8 +107,8 @@ function TopRight() {
         <Label>Overlays</Label>
         <div class="bl-chips is-wrap">
           {PILLS.map((p) => (
-            <Tip text={avail.has(p.id) ? p.tip : 'Not on this dish: it needs a map level.'}>
-              <Chip dot on={o[p.id] && avail.has(p.id)} disabled={!avail.has(p.id)} onClick={() => setOverlay(p.id, !o[p.id])}>{p.label}</Chip>
+            <Tip text={avail.has(p.id) ? (p.id === 'rail' && highways ? 'The real motorway and trunk roads between the same cities.' : p.tip) : 'Not on this dish: it needs a map level.'}>
+              <Chip dot on={o[p.id] && avail.has(p.id)} disabled={!avail.has(p.id)} onClick={() => setOverlay(p.id, !o[p.id])}>{p.id === 'rail' && highways ? 'Motorways' : p.label}</Chip>
             </Tip>
           ))}
         </div>
@@ -188,16 +188,17 @@ function DishFx() {
   );
 }
 
-/** Town names over the Tokyo oats, projected every frame. */
+/** Town names over the oats of a map level (Tokyo, Highways), projected every frame. */
 function CityLabels() {
   const box = useRef<HTMLDivElement>(null);
   const on = hud.overlays.value.labels && hud.pillsAvailable.value.has('labels');
+  const places = on ? (getLook()?.places ?? []) : [];
   useEffect(() => {
     if (!on) return;
     return onDishFrame((look) => {
       const el = box.current; const c = getCanvas(); if (!el || !c) return;
       const kids = el.children;
-      TOKYO.nodes.forEach((n, i) => {
+      look.places.forEach((n, i) => {
         const k = kids[i] as HTMLElement | undefined; if (!k) return;
         const s = dishToScreen(look, c, { x: n.x, y: n.y });
         if (!s) { k.style.opacity = '0'; return; }
@@ -207,7 +208,7 @@ function CityLabels() {
     });
   }, [on]);
   if (!on) return null;
-  return <div class="bl-labels" ref={box}>{TOKYO.nodes.map((n) => <span>{n.name}</span>)}</div>;
+  return <div class="bl-labels" ref={box}>{places.map((n) => <span>{n.name}</span>)}</div>;
 }
 
 export function Hud() {

@@ -4,8 +4,14 @@
 import type { FieldPainter } from '../core/fields/ops.ts';
 import D2_MAZE from '../../qa/scenarios/d2-maze.json';
 import D3_TOKYO from '../../qa/scenarios/d3-tokyo.json';
+import D1_NETWORK from '../../qa/scenarios/d1-network.json';
+import LEVEL1 from '../data/levels/level1.json';
+import LEVEL4 from '../data/levels/level4.json';
+import type { Graph } from '../analysis/graph.ts';
+import type { MeasureKind } from '../sim/physarum/consolidate-protocol.ts';
+import { HIGHWAY_COUNTRIES, highwayMaskPainters, loadHighwayMap, type HighwayCountryId, type Vec2 } from '../data/maps/index.ts';
 
-export type LevelId = 'maze' | 'tokyo';
+export type LevelId = 'maze' | 'tokyo' | 'highways';
 
 export interface Preset {
   capacity?: number;
@@ -22,8 +28,14 @@ export interface Preset {
   scenario?: Record<string, unknown>;
   /** Food drawn by the level props, not as oats (the maze's agar blocks). */
   hideFood?: boolean;
-  /** Live detector-style score for the results panel ('d3': Tokyo). */
-  measure?: 'd3';
+  /** Live detector-style score on every consolidation ('d3' Tokyo, 'd2' maze, 'highways' level 4). */
+  measure?: MeasureKind;
+  /** Light-mask polygons for the level props (highways: everything outside the mainland). */
+  maskPolygons?: Vec2[][];
+  /** The real network drawn by the 'rail' overlay when the level is not Tokyo (highways: motorways). */
+  realGraph?: Graph;
+  /** Named places for the city labels (dish units). */
+  places?: { name: string; x: number; y: number }[];
   /** Render-only scale on drawn oat radii (the sim keeps the scenario's food radius). Default 1. */
   oatScale?: number;
 }
@@ -56,9 +68,54 @@ export const PRESETS = {
     ],
   },
   /** Nakagaki 2000 maze: qa/scenarios/d2-maze.json (fill 2000 steps, food blocks, 8 h of consolidation). */
-  maze: scenarioPreset('maze', D2_MAZE, 4, { hideFood: true }),
+  maze: scenarioPreset('maze', D2_MAZE, 4, { hideFood: true, measure: 'd2' }),
   /** Tero 2010 Tokyo: qa/scenarios/d3-tokyo.json (spread, then consolidation; network read at 26 h). */
   // Oats drawn at 0.4x the solver's food radius: about real oat size on the 170 mm arena (the earlier
   // visual preset's size); the sim's 0.009 radius is a snap and feeding radius, not the flake.
   tokyo: scenarioPreset('tokyo', D3_TOKYO, 4, { measure: 'd3', oatScale: 0.4 }),
+  /**
+   * Level 1, First Contact: the D1 scenario's dish with level1.json's overrides (drier agar, five oats
+   * around the inoculum). The level flow turns the inoculum into a sclerotium before the run starts.
+   */
+  'first-contact': {
+    warm: 0, spf: 4, inoculum: [], food: [], oatScale: 1,
+    scenario: { ...D1_NETWORK.params, ...(LEVEL1.setup.overrides as Record<string, unknown>) },
+  },
 } satisfies Record<string, Preset>;
+
+/** Level 4 sim settings (level4.json setup.params) over the Tokyo scenario's (its base scenario). */
+const HW = LEVEL4.setup.params as unknown as { oatRadius: number; capitalRadius: number; inoculum: { radius: number; agents: number }; light: number; consolidate: Record<string, unknown> };
+
+export const isHighwayCountry = (c: string | null): c is HighwayCountryId => !!c && (HIGHWAY_COUNTRIES as readonly string[]).includes(c);
+
+/**
+ * Level 4, Highways, for one country: the Tokyo scenario's sim settings (scale, light response,
+ * consolidation schedule) on the country's map: the urban areas become oats (the capital bigger and
+ * the inoculum), everything outside the mainland is light. The map object rides along in the scenario
+ * params for the live physarum.highways measurement in the consolidation worker.
+ */
+export async function highwaysPreset(country: string | null): Promise<Preset> {
+  const id: HighwayCountryId = isHighwayCountry(country) ? country : 'uk';
+  const map = await loadHighwayMap(id);
+  const { layout: _layout, ...base } = D3_TOKYO.params as Record<string, unknown>;
+  const cap = map.nodes.find((n) => n.id === map.capital) ?? map.nodes[0]!;
+  const tokyoCons = base.consolidate as Record<string, unknown>;
+  const food = map.nodes.map((n) => {
+    const hub = n.id === map.capital;
+    return { x: n.x, y: n.y, radius: hub ? HW.capitalRadius : HW.oatRadius, P: hub ? 180 : 60, C: hub ? 90 : 30, weight: 1 };
+  });
+  const scenario: Record<string, unknown> = {
+    ...base,
+    inoculum: { x: cap.x, y: cap.y, radius: HW.inoculum.radius, agents: HW.inoculum.agents },
+    food,
+    paint: highwayMaskPainters(map).map((p) => ({ ...p, value: HW.light })),
+    consolidate: { ...tokyoCons, ...HW.consolidate },
+    foodNodes: map.foodNodes,
+    highwayMap: map,
+  };
+  return {
+    warm: 0, spf: 4, inoculum: [], food: [], level: 'highways', scenario, measure: 'highways', oatScale: 0.4,
+    maskPolygons: map.mask.polygons, realGraph: map.roads.graph,
+    places: map.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })),
+  };
+}

@@ -22,7 +22,8 @@
     "critic": "tsx tools/critic/cli.ts",
     "prepare": "simple-git-hooks",
     "qa:shots": "node tools/qa/shots.mjs",
-    "qa:perf": "node tools/qa/shots.mjs --perf-only"
+    "qa:perf": "node tools/qa/shots.mjs --perf-only",
+    "qa:play": "node tools/qa/playthrough.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "node tools/hooks/pre-commit.mjs",

@@ -132,11 +132,15 @@ export interface LevelProps {
   lightPool: number;
 }
 
-export function buildLevel(level: LevelId): LevelProps {
+export function buildLevel(level: LevelId, maskPolygons?: readonly (readonly Vec2[])[]): LevelProps {
   const group = new THREE.Group();
   group.name = `level-${level}`;
   if (level === 'tokyo') {
     return { group, mask: makeLevelMask(TOKYO.mask.polygons, []), lightPool: 1 };
+  }
+  if (level === 'highways') {
+    // A country cut out by light: everything outside the mainland (and big lakes) is lit.
+    return { group, mask: makeLevelMask(maskPolygons ?? [], []), lightPool: 1 };
   }
   // Maze. Strips: 70% of the barrier capsule's width (the mold keeps a sliver of agar from the
   // plastic), about 1.7 mm tall. Clear-to-milky film: no transmission, cheap physical material.

@@ -17,7 +17,7 @@ import { ConsolidateClient, type ConsolidateReply } from '../sim/physarum/consol
 import { PARAM_INDEX, type ParamKey } from '../sim/physarum/params.ts';
 import { GelField } from './gelfield.ts';
 import { World, type ViewName } from './world.ts';
-import { PRESETS, type Preset, type LevelId } from './presets.ts';
+import { PRESETS, highwaysPreset, type Preset, type LevelId } from './presets.ts';
 import { panTest, zoomTest, staticTest, type FlickerHooks } from './flicker.ts';
 import { buildLevel } from './level.ts';
 import { NetworkOverlay, OVERLAY_COLORS, type LayerStyle } from './overlay.ts';
@@ -53,7 +53,7 @@ export interface LookApi {
   paused: boolean;
   spf: number;
   /** Runs n sim steps in watchdog-safe chunks (no rendering), then resets the gel history. */
-  runSteps(n: number): Promise<void>;
+  runSteps(n: number, opts?: { keepHistory?: boolean }): Promise<void>;
   /** Renders n frames of `dt` real seconds each (sim stepping only if not paused), awaiting the GPU. */
   frames(n: number, dt?: number): Promise<void>;
   setView(v: ViewName, snap?: boolean): void;
@@ -103,6 +103,16 @@ export interface LookShellApi {
   refreshProximity(): void;
   /** Called after every rendered frame with the real dt (seconds). */
   onFrame: ((dt: number) => void) | null;
+  /** Level flow (M4): hears every consolidation reply (with its detector-style measure). */
+  readonly consolidationListeners: Set<(r: ConsolidateReply) => void>;
+  /**
+   * Level flow (M4): the frame loop renders but does not step; the level drives the sim with runSteps
+   * (harness order: events, steps, colony update, consolidation awaited), so a level judged at any clock
+   * speed sees exactly the run its detector was tuned on.
+   */
+  externalStepping: boolean;
+  /** Named places for city labels (Tokyo towns, a country's urban areas), dish units. */
+  places: { name: string; x: number; y: number }[];
   /** Drawing-buffer scale against the CSS size times devicePixelRatio (quality tier). */
   setRenderScale(s: number): void;
   /** Stops the loop, removes listeners, frees GPU resources and workers. The canvas can host a new look. */
@@ -133,7 +143,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const device = gpu.device;
   progress('sim', 0.15);
   const presetName = (q.get('preset') ?? 'growth') as keyof typeof PRESETS;
-  const preset: Preset = PRESETS[presetName] ?? PRESETS.growth;
+  const preset: Preset = (presetName as string) === 'highways' ? await highwaysPreset(q.get('country')) : (PRESETS[presetName] ?? PRESETS.growth);
   const seed = num('seed', 1);
   // Level presets build the harness scenario's dish (run.ts); size and cap from the URL override it.
   const run = preset.scenario
@@ -187,7 +197,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
 
   // Level props, overlay and results (M3).
   if (preset.level) {
-    const lv = buildLevel(preset.level);
+    const lv = buildLevel(preset.level, preset.maskPolygons);
     world.scene.add(lv.group);
     if (lv.mask) world.floor.uniforms.levelMask.value = lv.mask;
     world.floor.uniforms.lightPool.value = num('f.lightPool', lv.lightPool);
@@ -233,8 +243,10 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   };
   /** Level presets: the latest consolidation's detector-style extraction and score become the live network. */
   const onConsolidation = (r: ConsolidateReply): void => {
+    for (const cb of api.consolidationListeners) cb(r);
     const m = r.measure;
     if (!m) return;
+    if (m.kind === 'd2') { if (overlay.has('mold')) overlay.setLayer('mold', m.graph, OVERLAY_STYLE.mold); return; }
     api.live = { graph: m.graph, score: m.score, ms: m.ms, step: r.readStep, grid: m.w };
     if (overlay.has('mold')) overlay.setLayer('mold', m.graph, OVERLAY_STYLE.mold);
     // Towns reached = towns on the network's largest component (what D3 requires), not any tube.
@@ -242,7 +254,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   };
   if (consolidation) consolidation.onResult = onConsolidation;
   const analyzeNow = async (): Promise<LiveNetwork | null> => {
-    if (consolidation && preset.measure) {
+    if (consolidation && preset.measure && preset.measure !== 'd2') {
       // The panel reads the same extraction the detector does, refreshed by every consolidation.
       await consolidation.settle();
       return api.live;
@@ -269,7 +281,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   };
   const setOverlay = (name: OverlayName, on: boolean): void => {
     if (!overlay.has(name) && on) {
-      const g: Graph | null = name === 'rail' ? (preset.level === 'tokyo' ? TOKYO.rail.graph : null)
+      const g: Graph | null = name === 'rail' ? (preset.level === 'tokyo' ? TOKYO.rail.graph : preset.realGraph ?? null)
         : name === 'mold' ? (api.live?.graph ?? null)
         : proximity[name]!(towns());
       overlay.setLayer(name, g, OVERLAY_STYLE[name]);
@@ -290,6 +302,8 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
     simRate: null, maxSpf: 160, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
+    consolidationListeners: new Set(), externalStepping: false,
+    places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
       for (const n of ['mst', 'gabriel', 'rng', 'delaunay'] as const) if (overlay.has(n)) overlay.setLayer(n, proximity[n]!(towns()), OVERLAY_STYLE[n]);
     },
@@ -311,7 +325,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       if (window.__LOOK__ === api) delete window.__LOOK__;
     },
     ready: false, sim, gel, world, paused: q.get('pause') === '1', spf: num('spf', preset.spf ?? 4),
-    async runSteps(n) {
+    async runSteps(n, ro = {}) {
       // Harness order (scenario.ts step and update): events on their exact tick, sim.update, then a
       // consolidation when due (awaited), then setH events.
       await consolidation?.settle();
@@ -321,7 +335,8 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
         run?.applyDueGpuEvents();
         let k = Math.min(100, target - sim.stepIndex);
         if (run) k = Math.min(k, run.stepsToNextEvent());
-        if (consolidation) k = Math.min(k, consolidation.stepsUntilDue(sim));
+        // Stop at the next consolidation (0 while none can run yet, e.g. before the maze has food: no clamp then).
+        if (consolidation) { const u = consolidation.stepsUntilDue(sim); if (u > 0) k = Math.min(k, u); }
         k = Math.max(1, k);
         const enc = device.createCommandEncoder();
         sim.encodeSteps(enc, k);
@@ -333,7 +348,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
         if (statusEl && sim.stepIndex - shown >= 500) { shown = sim.stepIndex; statusEl.textContent = `growing: step ${sim.stepIndex}`; }
         if (warmTarget > warmStart) progress('warm', 0.6 + 0.38 * Math.min(1, (sim.stepIndex - warmStart) / (warmTarget - warmStart)));
       }
-      gel.resetHistory();
+      if (!ro.keepHistory) gel.resetHistory();
       syncCpu();
       if (statusEl) statusEl.textContent = '';
     },
@@ -421,7 +436,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   let frameNo = 0;
   function frame(dt: number, prof?: TimestampProfiler): void {
     // Level presets: scenario events land on their exact tick (the frame's steps stop short of them).
-    if (!api.paused) run?.applyDueGpuEvents();
+    if (!api.paused && !api.externalStepping) run?.applyDueGpuEvents();
     let want = api.spf;
     if (api.simRate !== null && !api.paused) {
       // Fractional steps carry over; anything over the cap is dropped (the HUD shows the achieved rate).
@@ -430,22 +445,23 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       want = Math.floor(stepDebt);
       stepDebt -= want;
     }
-    const steps = run ? Math.min(want, Math.max(1, run.stepsToNextEvent())) : want;
+    let steps = run ? Math.min(want, Math.max(1, run.stepsToNextEvent())) : want;
+    if (api.externalStepping) steps = 0;
     const enc = device.createCommandEncoder();
     if (!api.paused && steps > 0) sim.encodeSteps(enc, steps, prof);
     sim.encodeExport(enc, prof);
     gel.encode(enc, dt, prof?.writes('gel'));
     device.queue.submit([enc.finish()]);
-    if (!api.paused && frameNo % 10 === 0) void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); });
+    if (!api.paused && !api.externalStepping && frameNo % 10 === 0) void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); }).catch((e: unknown) => { if (!disposed) console.warn('colony update failed', e); });
     // Consolidation on the scenario's schedule, readbacks async and the solver in the worker, so no frame waits for it.
-    if (!api.paused && consolidation?.due(sim)) void consolidation.start(sim);
+    if (!api.paused && !api.externalStepping && consolidation?.due(sim)) void consolidation.start(sim);
     world.floor.uniforms.time.value += dt;
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
     world.update(dt);
     overlay.update(canvas.width, canvas.height, world.view === 'macro' ? world.zoom : 1);
     // Live extraction about once a second while someone is looking at it.
     analysisClock += dt;
-    if (analysisClock >= 1 && !analysisBusy && !preset.measure && (overlay.isOn('mold') || results)) { analysisClock = 0; void analyzeNow(); }
+    if (analysisClock >= 1 && !analysisBusy && (!preset.measure || preset.measure === 'd2') && (overlay.isOn('mold') || results)) { analysisClock = 0; void analyzeNow(); }
     world.render();
     frameNo++;
     api.onFrame?.(dt);

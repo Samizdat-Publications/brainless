@@ -1,5 +1,5 @@
 // Shot list, flicker metric and perf (handoff/QA.md section 2, PLAN 2.4, STUDIO_PIPELINE 6).
-//   npm run qa:shots            S1, S2, S3 (M2), S4, S5 (M3) and S9 (M4) at 2560x1440 plus flicker and perf
+//   npm run qa:shots            S1, S2, S3 (M2), S4, S5 (M3), S9 and S10 (M4) at 2560x1440 plus flicker and perf
 //   npm run qa:shots -- --only S2
 //   npm run qa:perf             perf only (growth preset, then the maze and Tokyo scenarios while consolidating)
 //   npm run qa:shots -- --only perfcons   perf while consolidating only
@@ -34,6 +34,8 @@ const SHOTS = [
 // M4. S9: the game's main menu (app shell over the live bench dish), whole page with the DOM UI.
 const APP_SHOTS = [
   { id: 'S9', name: 'main-menu', out: 'qa/shots/m4', state: 'menu' },
+  // S10: the Tokyo experiment played to its results plate (level flow, src/modes/experiments).
+  { id: 'S10', name: 'tokyo-results', out: 'qa/shots/m4', state: 'tokyo-results' },
 ];
 
 const results = { date: new Date().toISOString(), size: [W, H], shots: [], flicker: null, perf: null };
