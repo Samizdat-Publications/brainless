@@ -1,8 +1,8 @@
-// M2 shot list, flicker metric and perf (handoff/QA.md section 2, PLAN 2.4, STUDIO_PIPELINE 6).
-//   npm run qa:shots            S1, S2, S3 at 2560x1440 plus flicker and perf
+// Shot list, flicker metric and perf (handoff/QA.md section 2, PLAN 2.4, STUDIO_PIPELINE 6).
+//   npm run qa:shots            S1, S2, S3 (M2) and S4, S5 (M3) at 2560x1440 plus flicker and perf
 //   npm run qa:shots -- --only S2
 //   npm run qa:perf             perf only
-// Writes qa/shots/m2/*.png and qa/results/m2-shots.json.
+// Writes qa/shots/m2/*.png (S1 to S3), qa/shots/m3/*.png (S4, S5) and qa/results/m2-shots.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { withLook, runActions } from './look.mjs';
 
@@ -12,6 +12,7 @@ const perfOnly = args.includes('--perf-only');
 const W = 2560; const H = 1440;
 const OUT = 'qa/shots/m2';
 mkdirSync(OUT, { recursive: true });
+mkdirSync('qa/shots/m3', { recursive: true });
 mkdirSync('qa/results', { recursive: true });
 
 // Each shot: dish preset, sim steps to reach the state, then camera actions.
@@ -19,6 +20,12 @@ const SHOTS = [
   { id: 'S1', name: 'bench', query: 'preset=growth&seed=3', actions: [{ run: 1600 }, { view: 'bench', snap: true }, { frames: 40 }] },
   { id: 'S2', name: 'macro-front', query: 'preset=growth&seed=3', actions: [{ run: 900 }, { zoom: 3.4, px: -0.17, py: 0.075, snap: true }, { frames: 40 }] },
   { id: 'S3', name: 'lightbox-network', query: 'preset=cities&seed=2', actions: [{ run: 2600 }, { lb: true, snap: true }, { zoom: 1.3, px: 0.0, py: 0.02, snap: true }, { frames: 40 }] },
+  // M3. S4: Tokyo with the real-rail overlay and the results panel (live extraction of the gel).
+  // The dish sits left of centre so the panel at the right does not cover it.
+  { id: 'S4', name: 'tokyo-rail-results', out: 'qa/shots/m3', query: 'preset=tokyo&seed=2&ov=rail', actions: [{ run: 9000 }, { zoom: 1.0, px: 0.12, py: 0.0, snap: true }, { frames: 30 }, { analyze: true }, { frames: 10 }] },
+  // S5: the maze. The solver feedback (retraction to one tube) is not integrated yet, so this is the
+  // sim's own long-run state (see the M3 report).
+  { id: 'S5', name: 'maze', out: 'qa/shots/m3', query: 'preset=maze&seed=1', actions: [{ run: 4000 }, { zoom: 1.08, px: -0.06, py: 0.0, snap: true }, { frames: 40 }] },
 ];
 
 const results = { date: new Date().toISOString(), size: [W, H], shots: [], flicker: null, perf: null };
@@ -26,9 +33,9 @@ const results = { date: new Date().toISOString(), size: [W, H], shots: [], flick
 if (!perfOnly) {
   for (const s of SHOTS) {
     if (only && !only.includes(s.id)) continue;
-    const path = `${OUT}/${s.id}-${s.name}.png`;
+    const path = `${s.out ?? OUT}/${s.id}-${s.name}.png`;
     const r = await withLook(s.query, (page, errors) => runActions(page, [...s.actions, { shot: path }]).then((o) => ({ ...o, consoleErrors: errors.filter((e) => !e.includes('404')) })), { width: W, height: H });
-    results.shots.push({ id: s.id, path, ...r.info, consoleErrors: r.consoleErrors });
+    results.shots.push({ id: s.id, path, ...r.info, live: r.live, consoleErrors: r.consoleErrors });
     console.log(s.id, path, JSON.stringify(r.info));
   }
 }

@@ -1,6 +1,8 @@
 // The M2 look build: a living dish on the bench with Macro, Light box and Bench views.
 // index.html?size=2048&cap=1000000&seed=1&preset=growth&warm=0&view=macro&lb=0
-// Keys: 1 Bench, 2 Macro, L light box, space pause, wheel zoom, drag pan.
+// Keys: 1 Bench, 2 Macro, L light box, space pause, wheel zoom, drag pan, O overlay layers.
+// M3: preset=maze|tokyo add level props (render/level.ts); ov=rail,mold,mst,gabriel,rng,delaunay
+// picks overlay layers (render/overlay.ts); results=0 hides the Tokyo results panel (ui/results.ts).
 // Playwright drives it through window.__LOOK__ (tools/qa/shots.mjs).
 import * as THREE from 'three/webgpu';
 import { createGpu } from '../core/gpu/device.ts';
@@ -11,6 +13,30 @@ import { GelField } from './gelfield.ts';
 import { World, type ViewName } from './world.ts';
 import { PRESETS, type Preset } from './presets.ts';
 import { panTest, zoomTest, staticTest, type FlickerHooks } from './flicker.ts';
+import { buildLevel } from './level.ts';
+import { NetworkOverlay, OVERLAY_COLORS, type LayerStyle } from './overlay.ts';
+import { AnalysisClient } from '../analysis/client.ts';
+import { scoreNetwork, type NetworkScore } from '../analysis/metrics.ts';
+import { mstGraph, gabrielGraph, rngGraph, delaunayGraph } from '../analysis/proximity.ts';
+import type { Graph } from '../analysis/graph.ts';
+import { TOKYO } from '../data/tokyo.ts';
+import type { ResultsPanel } from '../ui/results.ts';
+
+export type OverlayName = 'rail' | 'mold' | 'mst' | 'gabriel' | 'rng' | 'delaunay';
+const OVERLAY_NAMES: OverlayName[] = ['rail', 'mold', 'mst', 'gabriel', 'rng', 'delaunay'];
+const OVERLAY_STYLE: Record<OverlayName, LayerStyle> = {
+  // Ink-blue rail with a pale casing so it reads on the dark agar (and plainly on the light box).
+  rail: { color: OVERLAY_COLORS.ink, width: 2.6, alpha: 0.95, casing: 2.2, casingAlpha: 0.55 },
+  // The extracted mold network: thin paper-white line over the gel.
+  mold: { color: OVERLAY_COLORS.paper, width: 1.6, alpha: 0.85 },
+  mst: { color: OVERLAY_COLORS.accent, width: 2.0, alpha: 0.9 },
+  gabriel: { color: OVERLAY_COLORS.accent, width: 1.6, alpha: 0.8 },
+  rng: { color: OVERLAY_COLORS.accent, width: 2.0, alpha: 0.9 },
+  delaunay: { color: OVERLAY_COLORS.accent, width: 1.2, alpha: 0.7 },
+};
+
+/** Latest live extraction: the mold's graph and its score against every food point. */
+export interface LiveNetwork { graph: Graph; score: NetworkScore; ms: number; step: number; grid: number }
 
 export interface LookApi {
   ready: boolean;
@@ -33,6 +59,15 @@ export interface LookApi {
   errors(): string[];
   /** Flicker metric (render/flicker.ts): pan, zoom and static tests in flicker mode. */
   flicker(opts?: { zoom?: number; px?: number; py?: number; frames?: number; emaTau?: number }): Promise<unknown>;
+  overlay: NetworkOverlay;
+  /** Turns an overlay layer on or off (built on first use). */
+  setOverlay(name: OverlayName, on: boolean): void;
+  /** Reads back the gel at about 512 squared, extracts the mold network and scores it (also runs about once a second while the mold layer or results panel is on). */
+  analyzeNow(): Promise<LiveNetwork | null>;
+  live: LiveNetwork | null;
+  results: ResultsPanel | null;
+  /** The readback the extraction sees: gel coverage at about 512 squared (for QA). */
+  gelGrid(): Promise<{ grid: Float32Array; w: number }>;
 }
 
 declare global { interface Window { __LOOK__?: LookApi } }
@@ -63,7 +98,9 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   for (const [k, v] of q.entries()) if (k.startsWith('p.') && k.slice(2) in PARAM_INDEX) sim.params[0]![k.slice(2) as ParamKey] = Number(v);
   sim.writeParams();
   sim.seedInoculum(preset.inoculum.map((i) => ({ ...i, agents: Math.round(i.agents * (size / 1024) ** 2) })));
-  for (const f of preset.food) sim.addFood(f.x, f.y, f.r, f.P, f.C);
+  // Hidden food (the maze's agar blocks) feeds the sim but is drawn by the level props, not as oats.
+  const hiddenFood = new Set<number>();
+  for (const f of preset.food) { const id = sim.addFood(f.x, f.y, f.r, f.P, f.C); if ('hidden' in f && f.hidden) hiddenFood.add(id); }
   for (const p of preset.paint ?? []) sim.paint(p);
 
   const gel = new GelField(device, sim.thickness);
@@ -82,7 +119,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (k.startsWith('x.') && pu[k.slice(2)]) pu[k.slice(2)]!.value = Number(v);
   }
 
-  const fieldFood = () => sim.food.map((f) => ({ id: f.id, kind: 'oat' as const, ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: f.r / size, remaining: (f.P + f.C) / Math.max(1e-6, f.P0 + f.C0) }));
+  const fieldFood = () => sim.food.filter((f) => !hiddenFood.has(f.id)).map((f) => ({ id: f.id, kind: 'oat' as const, ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: f.r / size, remaining: (f.P + f.C) / Math.max(1e-6, f.P0 + f.C0) }));
   const syncCpu = () => {
     world.food.sync(fieldFood());
     const c = sim.tracker.colonies[0];
@@ -91,6 +128,84 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       world.floor.uniforms.oscCenter.value.set((c.cx + 0.5) / lw, (c.cy + 0.5) / lw);
       world.floor.uniforms.oscPhase.value = c.oscPhase;
     }
+  };
+
+  // Level props, overlay and results (M3).
+  if (preset.level) {
+    const lv = buildLevel(preset.level);
+    world.scene.add(lv.group);
+    if (lv.mask) world.floor.uniforms.levelMask.value = lv.mask;
+    world.floor.uniforms.lightPool.value = num('f.lightPool', lv.lightPool);
+  }
+  const overlay = new NetworkOverlay();
+  world.scene.add(overlay.group);
+  const foodPoints = () => sim.food.map((f) => ({ x: f.x / size, y: f.y / size, r: f.r / size }));
+  const proximity: Record<string, (p: { x: number; y: number }[]) => Graph> = { mst: mstGraph, gabriel: gabrielGraph, rng: rngGraph, delaunay: delaunayGraph };
+  // Proximity graphs over the towns (visible food; the maze blocks are not towns).
+  const towns = () => sim.food.filter((f) => !hiddenFood.has(f.id)).map((f) => ({ x: f.x / size, y: f.y / size }));
+  let analysis: AnalysisClient | null = null;
+  let analysisClock = 0;
+  let analysisBusy = false;
+  let results: ResultsPanel | null = null;
+  if (preset.level === 'tokyo' && q.get('results') !== '0') {
+    const { ResultsPanel: Panel } = await import('../ui/results.ts');
+    results = new Panel(document.body, TOKYO.citation);
+    await document.fonts.ready;
+  }
+  const f16 = (h: number): number => {
+    const e = (h >> 10) & 31; const m = h & 1023; const sgn = h & 32768 ? -1 : 1;
+    if (e === 0) return sgn * m * 2 ** -24;
+    if (e === 31) return m ? NaN : sgn * Infinity;
+    return sgn * (1 + m / 1024) * 2 ** (e - 15);
+  };
+  /** Gel coverage (R) at the mip nearest 512 squared, row 0 = dish y 0. */
+  const readGel = async (): Promise<{ grid: Float32Array; w: number }> => {
+    let level = 0;
+    while ((size >> level) > 512 && level < gel.mipCount - 1) level++;
+    const w = Math.max(1, size >> level);
+    const bpr = Math.ceil((w * 8) / 256) * 256;
+    const buf = device.createBuffer({ size: bpr * w, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: gel.texture, mipLevel: level }, { buffer: buf, bytesPerRow: bpr }, [w, w, 1]);
+    device.queue.submit([enc.finish()]);
+    await buf.mapAsync(GPUMapMode.READ);
+    const u16 = new Uint16Array(buf.getMappedRange());
+    const grid = new Float32Array(w * w);
+    const stride = bpr / 2;
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) grid[y * w + x] = f16(u16[y * stride + x * 4]!);
+    buf.unmap(); buf.destroy();
+    return { grid, w };
+  };
+  const analyzeNow = async (): Promise<LiveNetwork | null> => {
+    analysis ??= new AnalysisClient();
+    analysisBusy = true;
+    try {
+      const step = sim.stepIndex;
+      const { grid, w } = await readGel();
+      const foods = foodPoints();
+      const res = await analysis.analyze({ grid, w, h: w, foods, params: { threshold: 0.3, thresholdLow: 0.15 } }, { transfer: true });
+      // Score against EVERY food point (towns not yet reached count against the run).
+      const score = scoreNetwork(res.graph, foods.map((f) => ({ x: f.x, y: f.y })));
+      api.live = { graph: res.graph, score, ms: res.ms, step, grid: w };
+      if (overlay.has('mold')) overlay.setLayer('mold', res.graph, OVERLAY_STYLE.mold);
+      results?.update(score);
+      return api.live;
+    } catch (e) {
+      console.warn('analysis failed', e);
+      return null;
+    } finally {
+      analysisBusy = false;
+    }
+  };
+  const setOverlay = (name: OverlayName, on: boolean): void => {
+    if (!overlay.has(name) && on) {
+      const g: Graph | null = name === 'rail' ? (preset.level === 'tokyo' ? TOKYO.rail.graph : null)
+        : name === 'mold' ? (api.live?.graph ?? null)
+        : proximity[name]!(towns());
+      overlay.setLayer(name, g, OVERLAY_STYLE[name]);
+    }
+    overlay.setVisible(name, on);
+    if (name === 'mold' && on && !api.live) void analyzeNow();
   };
 
   const api: LookApi = {
@@ -174,7 +289,10 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       world.setFlickerMode(false);
       return { size: [canvas.width, canvas.height], zoom: world.zoom, pan, zoom_: zoom, static: { ours: staticOurs, noEma: staticNoEma, frozen } };
     },
+    overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(),
   };
+  const ovQuery = q.get('ov') ?? (preset.level === 'tokyo' ? 'rail' : '');
+  for (const name of ovQuery.split(',').filter(Boolean)) if ((OVERLAY_NAMES as string[]).includes(name)) setOverlay(name as OverlayName, true);
 
   let frameNo = 0;
   function frame(dt: number, prof?: TimestampProfiler): void {
@@ -187,6 +305,10 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     world.floor.uniforms.time.value += dt;
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
     world.update(dt);
+    overlay.update(canvas.width, canvas.height, world.view === 'macro' ? world.zoom : 1);
+    // Live extraction about once a second while someone is looking at it.
+    analysisClock += dt;
+    if (analysisClock >= 1 && !analysisBusy && (overlay.isOn('mold') || results)) { analysisClock = 0; void analyzeNow(); }
     world.render();
     frameNo++;
   }
@@ -198,6 +320,14 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     else if (e.key === '2') world.setView('macro');
     else if (e.key === 'l' || e.key === 'L') world.setLightBox(world.lightBoxTarget < 0.5);
     else if (e.key === ' ') api.paused = !api.paused;
+    else if (e.key === 'o' || e.key === 'O') {
+      // Cycle: rail (when the level has one), mold, MST, Gabriel, RNG, Delaunay, none.
+      const cycle = OVERLAY_NAMES.filter((n) => n !== 'rail' || preset.level === 'tokyo');
+      const cur = cycle.findIndex((n) => overlay.isOn(n));
+      for (const n of OVERLAY_NAMES) if (overlay.has(n)) overlay.setVisible(n, false);
+      const next = cycle[cur + 1];
+      if (next) setOverlay(next, true);
+    }
   });
   canvas.addEventListener('wheel', (e) => { world.zoom = Math.min(12, Math.max(1, world.zoom * Math.exp(-e.deltaY * 0.0015))); e.preventDefault(); }, { passive: false });
   canvas.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });

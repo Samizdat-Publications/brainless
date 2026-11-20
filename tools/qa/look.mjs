@@ -3,6 +3,7 @@
 // Actions: {"run":N} sim steps | {"frames":N,"dt":s} | {"view":"macro"|"bench","snap":true}
 //          {"lb":true|false,"snap":true} | {"zoom":z,"px":x,"py":y,"snap":true} | {"pause":true|false}
 //          {"grain":false} | {"shot":"path.png"} | {"perf":N} | {"spf":N}
+//          {"overlay":{"rail":true,"mold":false}} | {"analyze":true} (live network extraction and score)
 // Also exported as runLook() for qa:shots.
 import { createServer } from 'vite';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -42,6 +43,14 @@ export async function runActions(page, actions, log = console.log) {
     if (a.view) await page.evaluate(([v, s]) => window.__LOOK__.setView(v, s), [a.view, !!a.snap]);
     if (a.lb !== undefined) await page.evaluate(([v, s]) => window.__LOOK__.setLightBox(v, s), [a.lb, !!a.snap]);
     if (a.zoom !== undefined) await page.evaluate(([z, x, y, s]) => window.__LOOK__.setZoom(z, x, y, s), [a.zoom, a.px ?? 0, a.py ?? 0, !!a.snap]);
+    if (a.overlay) await page.evaluate((o) => { for (const [k, v] of Object.entries(o)) window.__LOOK__.setOverlay(k, v); }, a.overlay);
+    if (a.analyze) {
+      out.live = await page.evaluate(async () => {
+        const l = await window.__LOOK__.analyzeNow();
+        return l ? { step: l.step, ms: l.ms, grid: l.grid, nodes: l.graph.nodes.length, edges: l.graph.edges.length, score: l.score } : null;
+      });
+      log('live', JSON.stringify(out.live));
+    }
     if (a.frames) await page.evaluate(([n, dt]) => window.__LOOK__.frames(n, dt), [a.frames, a.dt ?? 1 / 60]);
     if (a.flicker) { out.flicker = await page.evaluate((o) => window.__LOOK__.flicker(o), a.flicker); log('flicker', JSON.stringify(out.flicker)); }
     if (a.perf) { out.perf = await page.evaluate((n) => window.__LOOK__.perf(n), a.perf); log('perf', JSON.stringify(out.perf)); }

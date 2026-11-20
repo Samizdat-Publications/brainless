@@ -14,6 +14,9 @@
 // - Light box: backlight times agar transmission times gel transmittance, as emission
 //   (stained glass), eased by uLightBox.
 // - Slime residue: a faint glossy tan film where the mold has been and left.
+// - Level mask (M3, render/level.ts; black when no level is loaded): R = light falling on the
+//   agar (a warm-white pool with feathered edges and a faint halo, scaled by uLightPool), G = a flat
+//   plastic film lying on the agar (milky, glossy). Swap the texture with uniforms.levelMask.value.
 import * as THREE from 'three/webgpu';
 import {
   texture, textureBicubicLevel, uniform, positionWorld, vec2, vec3, vec4, float, exp, mix, smoothstep, clamp,
@@ -52,6 +55,18 @@ export interface FloorUniforms {
   lodBias: UF;
   /** Normal stencil width in footprints (wider = smoother relief, less shimmer). */
   nStencil: UF;
+  /** Level mask texture node (R light, G plastic film); set `.value` to a level's mask. */
+  levelMask: THREE.TextureNode;
+  /** Strength of the light pool from the mask's R channel (0 = off). */
+  lightPool: UF;
+}
+
+/** A 1x1 black mask: no light, no plastic. */
+function blankMask(): THREE.DataTexture {
+  const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.colorSpace = THREE.NoColorSpace;
+  t.needsUpdate = true;
+  return t;
 }
 
 export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THREE.Mesh; uniforms: FloorUniforms; material: THREE.MeshPhysicalNodeMaterial } {
@@ -71,6 +86,8 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     specAA: uniform(0.0),
     nStencil: uniform(1.0),
     lodBias: uniform(0.0),
+    levelMask: texture(blankMask()),
+    lightPool: uniform(0),
   };
   const N = float(fieldSize);
   const texel = float(1 / fieldSize);
@@ -141,6 +158,9 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     const s = sampleAt(fuv);
     const cov = s.r;
     const slime = s.a;
+    const mask = U.levelMask.sample(fuv);
+    const lit = mask.r.mul(U.lightPool);
+    const plastic = mask.g;
     const f = frontLayers(fuv);
 
     // Normal from central differences at a footprint-matched offset.
@@ -171,7 +191,9 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     const agar = mix(agarCol, agarCol.mul(vec3(0.97, 0.985, 1.0)), mx_noise_float(vec3(fuv.mul(9.0), 3.1)).mul(0.5).add(0.5));
     const agarSlimed = mix(agar, agar.mul(slimeTint), clamp(slime.mul(0.6), 0.0, 0.6));
     const through = agarSlimed.mul(T);
-    const albedo = mix(through, body, opacity);
+    const albedoGel = mix(through, body, opacity);
+    // Flat plastic film: milky, a little lighter than the agar it covers.
+    const albedo = mix(albedoGel, agarCol.mul(vec3(1.22, 1.25, 1.25)), plastic.mul(0.55));
 
     // Roughness: wet gel is glossy; bare agar a little less; raised by normal variance.
     // Specular anti-aliasing (Tokuyoshi and Kaplanyan), OFF by default (specAA 0): measured in
@@ -179,7 +201,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     const dnx = dFdx(nW); const dny = dFdy(nW);
     const kVar = min(dot(dnx, dnx).add(dot(dny, dny)).mul(U.specAA), float(0.25));
     const filt = (r: THREE.Node<'float'>) => sqrt(sqrt(r.mul(r).mul(r).mul(r).add(kVar)));
-    const baseR = mix(float(0.42), float(0.16), gelAmt);
+    const baseR = mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic);
     const rough = clamp(filt(baseR), 0.08, 0.95);
     const ccRough = clamp(filt(float(0.06)), 0.04, 0.95);
 
@@ -201,7 +223,13 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     const glintTerm = lampLin.mul(pow(nh, expo)).mul(gelAmt).mul(U.glint).mul(1.6);
     // Wet agar: a broad, faint sheen of the lamp so the bare surface reads as glossy, not void.
     const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox));
-    return { albedo, nW, rough, ccRough, gelAmt, slime, emissive: back.add(glow).add(glintTerm).add(sheen) };
+    // Light pool: light falling on clear agar lights the agar and the surface below it. Warm
+    // white, strongest in the core; dimmed under the light box (the backlight swamps it).
+    const poolCol = vec3(...lin(0xfff0d8).toArray());
+    const pool = poolCol.mul(lit.mul(lit).mul(0.16).add(lit.mul(0.05))).mul(float(1).sub(U.lightBox.mul(0.75)));
+    // Plastic catches a broad lamp sheen of its own.
+    const filmSheen = lampLin.mul(pow(nh, float(24))).mul(plastic).mul(0.1).mul(float(1).sub(U.lightBox));
+    return { albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen) };
   };
 
   const r = shade();
