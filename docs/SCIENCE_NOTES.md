@@ -211,6 +211,46 @@ How the agent sim and the solver combine, and how D2 and D3 measure the result. 
 
 ---
 
+## Level 4, Highways: Adamatzky et al. 2013 and the per-country papers
+
+**Citation (survey):** Adamatzky A, Akl S, Alonso-Sanz R, van Dessel W, Ibrahim Z, Ilachinski A, Jones J, Kayem AVDM, Martinez GJ, de Oliveira P, Prokopenko M, Schubert T, Sloot P, Strano E, Yang X-S. "Are motorways rational from slime mould's point of view?" *Int J Parallel, Emergent and Distributed Systems* 28(3):230-248 (2013); arXiv:1203.2851.
+
+**Source read:** the arXiv preprint (v1, 13 March 2012), full text. The per-country papers it summarises were not read; their citations are copied from its reference list (journal details for the ones listed there as "accepted" or "submitted" in 2012 are **approximate**).
+
+### Setup (read from the survey)
+- 14 regions: Africa, Australia, Belgium, Brazil, Canada, China, Germany, Iberia, Italy, Malaysia, Mexico, the Netherlands, UK, USA.
+- 2% agar (Select agar, Sigma Aldrich) cut in the shape of each region, in polystyrene square Petri dishes **120 x 120 mm or 220 x 220 mm**.
+- Oat flakes at the most populated urban areas. Numbers used: Africa 35, Australia 25, Belgium 21, Brazil 21, Canada 16, China 31, **Germany 21, Iberia 23, Italy 11**, Malaysia 20, Mexico 19, Netherlands 21, **UK 10, USA 20**.
+- The plasmodium (on an oat flake) is always inoculated in the **capital**. Dishes kept in darkness at **22 to 25 C**, scanned every 12 or 24 h.
+- Comparison: a "Physarum graph" (an edge between two urban areas if a tube linked them in at least one run, weighted by how often) thresholded to the sparsest still-connected graph, against a "motorway graph" (an edge from a to b when a motorway from a passes near b without passing near another urban area). Measures: number of independent cycles, cohesion, shortest paths, diameter, Harary index, Randic index. **Not** Tero's TL, MD and FT; the game adds those.
+- Findings: the mold matched the motorways at least partly everywhere; best overall matches Belgium, Canada and China; the Randic index matched best across regions.
+
+Per-country papers (from the survey's reference list): UK, Adamatzky and Jones 2010, *Int J Bifurcation and Chaos* 20:3065-3084; Iberia, Adamatzky and Alonso-Sanz 2011, *BioSystems* 105:89-100; USA, Adamatzky and Ilachinski, "Slimy interstates", *Complex Systems* (accepted in 2012); Germany, Adamatzky and Schubert, "Schlauschleimer in Reichsautobahnen" (submitted in 2012; *Kybernetes* 2012 is approximate); Italy, Strano, Adamatzky and Jones, "Vie Physarale: evaluation of Roman roads with slime mould", *Int J Nanotechnology and Molecular Computation* (in press in 2011).
+
+### What the game builds (M4, `src/data/maps/<country>.json` by `tools/data/build-highways.ts`), all approximate
+- **Food nodes:** Natural Earth 1:10m populated places, `pop_max` (metropolitan population) over a per-country threshold (UK 400k, USA 1.6M, Germany 300k, Italy 150k, Spain 200k); places within 25 to 60 km of a bigger one are merged into it; mainland only (the country polygon holding the capital: Great Britain without Northern Ireland, Italy without Sicily and Sardinia, Spain without the islands). That gives 18 to 27 nodes, denser than the papers' 10 to 23 (the M4 brief asked for about 15 to 30). Our Spain is Spain only; the paper's Iberia includes Portugal. Inoculation at the capital, as in the papers.
+- **Projection:** Lambert azimuthal equal-area about the mainland's bounding-box centre (equirectangular would stretch the USA by about 18% east-west at the Canadian border); the mainland's enclosing circle fills 0.9 of the dish radius.
+- **Light mask:** everything in the dish outside the mainland is lit (the papers cut the agar to the country; the game cuts it with light), plus big lakes from Natural Earth. Polygons of at most 32 vertices on the 1/256 tile grid (shared code in `tools/data/mask.ts`); 184 to 400 polygons per country (Tokyo has 166).
+- **Real network: FALLBACK USED.** The public Overpass servers were at capacity during the build (HTTP 502 "all query workers are busy"; the mirrors timed out), so every country was built from **Natural Earth 1:10m roads** (`expressway = 1` as motorway; other Major and Secondary Highways, Beltways and Bypasses as trunk). The OSM path (tiled `highway=motorway` and `highway=trunk` queries, cached under `assets/build/data/highways/`) is in the builder; rerun `npx tsx tools/data/build-highways.ts` without `--source=ne` when Overpass is free. At dish scale (6 to 31 km per dish mm) the 1:10m roads sit well within one field pixel of OSM.
+- **Graph method:** roads are densified and snapped to a grid (1.5 km; 4 km for the USA), so dual carriageways and interchanges merge and crossing roads connect. Urban areas own the road within 8 to 15 km. From each urban area a shortest-route search (trunk roads cost 3x, so routes keep to motorways where they exist) stops at the first other urban area it reaches; the union of those routes is contracted to urban areas plus road junctions, as for the Tokyo rail. A motorway-only variant is stored too; it leaves some cities off the network in the UK (Brighton, Bournemouth, Middlesbrough, Southend) and Italy (Lecce).
+- **Similarity baselines:** buffer-overlap F1 (`src/analysis/proximity.ts`, buffer 0.015 dish units, about 2.6 dish mm) of the MST, Gabriel graph and relative neighbourhood graph on the same nodes against the real network, to calibrate the level 4 medal threshold (F1 0.5).
+
+### Real networks and their metrics (`src/analysis/metrics.ts`, lengths along the road)
+| Country | Nodes (paper) | Links | TL_MST | MD_MST | FT | TL straight links | Motorways only TL / MD / FT | F1 of MST / Gabriel / RNG | km per dish mm |
+|---|---|---|---|---|---|---|---|---|---|
+| UK (Great Britain) | 18 (10) | 82 | 2.68 | 0.86 | 0.94 | 2.50 | 1.73 / 0.98 / 0.80, not connected | 0.70 / 0.77 / 0.74 | 6.4 |
+| USA (lower 48) | 27 (20) | 315 | 5.07 | 0.74 | 1.00 | 4.71 | 4.16 / 0.74 / 1.00 | 0.53 / 0.67 / 0.55 | 30.7 |
+| Germany | 22 (21) | 127 | 3.99 | 0.75 | 0.98 | 3.64 | 3.50 / 0.76 / 0.96 | 0.48 / 0.56 / 0.50 | 5.8 |
+| Italy (mainland) | 22 (11) | 83 | 2.37 | 0.89 | 0.92 | 2.08 | 1.53 / 1.11 / 0.71, not connected | 0.63 / 0.70 / 0.63 | 7.6 |
+| Spain (mainland) | 21 (23, Iberia) | 120 | 3.38 | 0.77 | 0.99 | 3.05 | 2.73 / 0.81 / 0.97 | 0.56 / 0.66 / 0.58 | 7.4 |
+
+Links counts edges between urban areas and junctions; FT is Tero's (single-link failures). Real road networks are dense and redundant: their TL (2.4 to 5.1) is well above the Tokyo rail's 1.8 and their FT is near 1, so a mold network will usually beat them on cost and rarely on fault tolerance.
+
+## Level 1, First Contact: card sources
+Numbers on the card (shuttle streaming about 2 minutes, peak flow about 1 mm/s, tube adaptation 10 to 20 minutes) are from Nakagaki and Guy 2008 (above). The sclerotium (the dry, starved dormant form that water revives) is standard Physarum biology, as modelled by D9; the card quotes no number for it.
+
+---
+
 ## Data sources
 
 | Data | Source | Licence | Used in |
@@ -219,6 +259,11 @@ How the agent sim and the solver combine, and how D2 and D3 measure the result. 
 | Lakes | Natural Earth `ne_10m_lakes` (no Kanto lakes at this scale); Kasumigaura, Kitaura, Sotonasakaura, Inbanuma, Teganuma from OpenStreetMap | Public domain; ODbL 1.0 | Tokyo light mask |
 | Rail lines and stations | OpenStreetMap via the Overpass API (`railway=rail` without a service tag, not high speed; operators JR East, JR Central, Tobu, Seibu, Keikyu, Odakyu, Tokyu, Keio, Keisei, Sotetsu, Tsukuba Express, Hokuso and the Narita access lines) | ODbL 1.0, credit "(c) OpenStreetMap contributors" | Tokyo rail graph, node positions |
 | Town matching | GeoNames `cities15000` | CC BY 4.0 | Identifying the Fig. 1A dots (not shipped) |
+| Urban areas (level 4) | Natural Earth 1:10m cultural `ne_10m_populated_places_simple` | Public domain | Highways food nodes |
+| Country outlines (level 4) | Natural Earth 1:10m cultural `ne_10m_admin_0_countries`; lakes from `ne_10m_lakes` | Public domain | Highways light masks |
+| Roads (level 4, shipped) | Natural Earth 1:10m cultural `ne_10m_roads` (fallback: Overpass was at capacity at build time) | Public domain | Highways real networks |
+| Roads (level 4, preferred) | OpenStreetMap `highway=motorway` and `highway=trunk` via the Overpass API (builder ready, not yet used) | ODbL 1.0, credit "(c) OpenStreetMap contributors" | Rebuild when Overpass is free |
+| Level 4 node counts and setup | Adamatzky et al. 2013 (arXiv:1203.2851) | Read and summarised in our own words | Level 4 card |
 | Node and maze layout | Digitised from Tero et al. 2010 Fig. 1A and Nakagaki et al. 2000 Fig. 1 | Our own measurements | Tokyo nodes, maze |
 
 Raw downloads are cached under `assets/build/data/` (gitignored); only the simplified results in `src/data/` are committed. The game's credits must include the OpenStreetMap ODbL attribution.
@@ -227,4 +272,4 @@ Raw downloads are cached under `assets/build/data/` (gitignored); only the simpl
 
 ## Still wanted (optional)
 - Vogel and Dussutour 2016 (*Proc. R. Soc. B*), learning transferred by fusion (level 7).
-- The other campaign papers (Reid 2012, Dussutour 2010, Boisseau 2016, Saigusa 2008, Latty and Beekman 2011, Adamatzky's transport bioevaluation) before their milestones.
+- The other campaign papers (Reid 2012, Dussutour 2010, Boisseau 2016, Saigusa 2008, Latty and Beekman 2011) before their milestones. Adamatzky's survey was read in M4; the per-country highway papers are still wanted.

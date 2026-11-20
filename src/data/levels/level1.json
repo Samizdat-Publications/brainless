@@ -1,0 +1,59 @@
+{
+  "id": "level1",
+  "number": 1,
+  "title": "First Contact",
+  "basedOn": "Basic foraging biology of Physarum polycephalum (Nakagaki and Guy 2008 review)",
+  "setup": {
+    "kind": "scenario",
+    "scenario": "qa/scenarios/d1-network.json",
+    "overrides": {
+      "humidity": 0.4,
+      "inoculum": { "x": 0.5, "y": 0.5, "radius": 0.03, "agents": 6000, "startState": "sclerotium" },
+      "food": [
+        { "x": 0.73, "y": 0.44, "radius": 0.012, "P": 60, "C": 30 },
+        { "x": 0.62, "y": 0.72, "radius": 0.012, "P": 60, "C": 30 },
+        { "x": 0.33, "y": 0.66, "radius": 0.012, "P": 60, "C": 30 },
+        { "x": 0.29, "y": 0.4, "radius": 0.012, "P": 60, "C": 30 },
+        { "x": 0.52, "y": 0.24, "radius": 0.012, "P": 60, "C": 30 }
+      ],
+      "foodNodes": [[0.73, 0.44], [0.62, 0.72], [0.33, 0.66], [0.29, 0.4], [0.52, 0.24]],
+      "ticks": 9000
+    }
+  },
+  "tools": ["pipette", "tweezers", "camera"],
+  "overlays": [],
+  "events": [
+    { "at": { "moment": "start" }, "action": "prompt", "text": "A dry orange crust on fresh agar. It is not dead, it is waiting. Give it a few drops of water.", "tool": "pipette" },
+    { "at": { "moment": "start" }, "action": "pauseUntil", "tool": "pipette" },
+    { "at": { "moment": "firstToolUse" }, "action": "scenarioEvent", "scenarioAction": "water", "text": "Water on the sclerotium: it revives over the next sim hour." },
+    { "at": { "tick": 600 }, "action": "prompt", "text": "Five oat flakes are already on the plate. Move them with the tweezers if you like, or add more.", "tool": "tweezers" },
+    { "at": { "tick": 600 }, "action": "unlockOverlay", "overlay": "lightMask" },
+    { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "Every oat is on one network. Watch the thin tubes fade while the busy ones thicken." }
+  ],
+  "success": {
+    "detectors": [{ "id": "physarum.d1", "mode": "any", "params": { "oats": 5 } }],
+    "description": "The revived plasmodium reaches all 5 oats and joins them in one connected tube network (D1 with 5 oats) within the budget."
+  },
+  "medals": {
+    "bronze": { "label": "It lives", "description": "Revived, and all 5 oats joined in one network.", "all": [{ "metric": "pass", "op": "==", "value": true }] },
+    "silver": { "label": "Quick study", "description": "All 5 oats joined in the first 60% of the budget.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "budgetFraction", "op": "<=", "value": 0.6 }] },
+    "gold": { "label": "Lean network", "description": "Joined in the first 60% of the budget, with a network no longer than 1.6 times the minimum spanning tree.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "budgetFraction", "op": "<=", "value": 0.6 }, { "metric": "net.tl", "op": "<=", "value": 1.6 }] }
+  },
+  "card": {
+    "title": "A single cell that forages",
+    "setup": "Physarum polycephalum is a slime mold: one giant cell with many nuclei and no brain. When food runs out and the agar dries, it hardens into a dormant crust called a sclerotium. Add water and it wakes, spreads as a fan-shaped sheet, and follows the chemical scent of food.",
+    "finding": "Behind the advancing front the sheet breaks up into a network of tubes. Cytoplasm sloshes back and forth through them in a rhythm called shuttle streaming, roughly every two minutes. Tubes that carry a lot of flow thicken; tubes that carry little thin out and vanish. That simple rule, repeated for hours, is how a cell with no brain builds an efficient network between its meals.",
+    "inGame": "Revive the sclerotium with the pipette, then let it reach the five oats. You pass when all five sit on one connected network.",
+    "numbers": [
+      { "label": "Shuttle streaming period", "value": "about 2 minutes", "approximate": true },
+      { "label": "Peak flow speed in a tube", "value": "about 1 mm per second", "approximate": true },
+      { "label": "Time for a tube to adapt its thickness", "value": "10 to 20 minutes", "approximate": true }
+    ],
+    "citations": [
+      { "text": "Nakagaki T, Guy RD. Intelligent behaviors of amoeboid movement based on complex dynamics of soft matter. Soft Matter 4:57-67 (2008).", "doi": "10.1039/b706317m" }
+    ],
+    "illustration": "assets/art/cards/level1.jpg"
+  },
+  "unlocks": ["tweezers", "pipette", "lightBox", "nextLevel"],
+  "vo": { "brief": "L1-BRIEF", "matched": "L1-MATCHED", "beat": "L1-BEAT", "missed": "L1-MISSED" }
+}

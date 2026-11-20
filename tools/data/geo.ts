@@ -178,3 +178,43 @@ export function round(v: number, digits = 5): number {
   const k = 10 ** digits;
   return Math.round(v * k) / k;
 }
+
+/** Smallest enclosing circle by Welzl's algorithm (iterative, expected linear time; any size). */
+export function welzlCircle(input: readonly Pt[]): { c: Pt; r: number } {
+  const pts = input.slice();
+  // deterministic shuffle (LCG) so builds are reproducible
+  let s = 12345;
+  for (let i = pts.length - 1; i > 0; i--) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    const j = s % (i + 1);
+    [pts[i], pts[j]] = [pts[j]!, pts[i]!];
+  }
+  const eps = 1e-9;
+  const inC = (c: { c: Pt; r: number }, p: Pt): boolean => dist(c.c, p) <= c.r + eps;
+  const two = (a: Pt, b: Pt): { c: Pt; r: number } => ({ c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r: dist(a, b) / 2 });
+  const three = (a: Pt, b: Pt, c: Pt): { c: Pt; r: number } => {
+    const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+    if (Math.abs(d) < 1e-12) {
+      const cands = [two(a, b), two(a, c), two(b, c)];
+      return cands.reduce((m, x) => (x.r > m.r ? x : m));
+    }
+    const a2 = a[0] * a[0] + a[1] * a[1];
+    const b2 = b[0] * b[0] + b[1] * b[1];
+    const c2 = c[0] * c[0] + c[1] * c[1];
+    const ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
+    const uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
+    return { c: [ux, uy], r: dist([ux, uy], a) };
+  };
+  if (pts.length === 0) return { c: [0, 0], r: 0 };
+  let c = { c: pts[0]!, r: 0 };
+  for (let i = 1; i < pts.length; i++) {
+    if (inC(c, pts[i]!)) continue;
+    c = { c: pts[i]!, r: 0 };
+    for (let j = 0; j < i; j++) {
+      if (inC(c, pts[j]!)) continue;
+      c = two(pts[i]!, pts[j]!);
+      for (let k = 0; k < j; k++) if (!inC(c, pts[k]!)) c = three(pts[i]!, pts[j]!, pts[k]!);
+    }
+  }
+  return c;
+}
