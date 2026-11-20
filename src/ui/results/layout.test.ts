@@ -53,7 +53,8 @@ describe('results plates', () => {
       { medal: null, pass: false, metrics: { pass: false, 'net.tl': Number.NaN, 'net.md': 2, 'net.ft': 0 } },
       { medal: 'gold', metrics: { pass: true, 'net.tl': 1.8, 'net.md': 0.85, 'net.ft': 0.96, budgetFraction: 0.6 } },
     ];
-    for (const level of LEVELS) {
+    // Pending levels (5 to 9) have no results plate until their detectors land.
+    for (const level of LEVELS.filter((l) => !l.pending)) {
       for (const v of variants) {
         for (const map of level.id === 'level4' ? [uk, usa] : [null]) {
           const rec = run(level.id, { oatsReached: 5, joinedHour: 2.2, reached: 30, water: 0.004, similarity: 0.62, maze: { pathMm: 41, optimalMm: 40, ratio: 1.02, retracted: 0.95, hoursAfterFood: 7.5, routes: 1, peakMm: 60 }, ...v });

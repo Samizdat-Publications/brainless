@@ -105,7 +105,121 @@ function Scalpel() {
   );
 }
 
-const DRAW: Record<ToolId, () => JSX.Element> = { tweezers: Tweezers, pipette: Pipette, projector: Projector, salt: Salt, scalpel: Scalpel };
+/** Food tablets: a small glass dish of five color-coded tablets (TABLET_RATIOS colors, blue sugary to red protein-rich). */
+function Tablets() {
+  const cols = ['#2f6fd0', '#1f9e9a', '#6f5fd0', '#b04fae', '#d04a72'];
+  return (
+    <g>
+      <defs><Hatch id="h-tb" /></defs>
+      {/* shallow weighing dish */}
+      <ellipse {...S} fill={GLASS} cx="70" cy="40" rx="56" ry="15" />
+      <path {...S} d="M14 40 L16 46 C26 56 114 56 124 46 L126 40" />
+      <path {...S} fill="url(#h-tb)" stroke="none" d="M16 46 C26 56 114 56 124 46 L124 43 C110 52 30 52 16 43 Z" />
+      {cols.map((c, i) => {
+        const x = 32 + i * 19; const y = 37 + (i % 2) * 5;
+        return (
+          <g>
+            <ellipse {...S} fill={c} fill-opacity={0.85} cx={x} cy={y} rx="8" ry="4.6" />
+            <path {...S} stroke="#f3eedf" stroke-width={0.9} opacity={0.7} d={`M${x - 4} ${y - 1.6} Q${x} ${y - 3} ${x + 4} ${y - 1.6}`} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Bitter bridge: a raised hatched agar strip joining two agar wells. */
+function Bridge() {
+  return (
+    <g>
+      <defs>
+        <pattern id="h-br" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+          <line x1="0" y1="0" x2="0" y2="4" stroke="currentColor" stroke-width="0.8" opacity="0.55" />
+        </pattern>
+        <Hatch id="h-br2" />
+      </defs>
+      {/* two agar wells */}
+      <ellipse {...S} fill="#e6ebe6" cx="28" cy="34" rx="22" ry="11" />
+      <path {...S} d="M6 34 L6 40 C10 49 46 49 50 40 L50 34" />
+      <ellipse {...S} fill="#e6ebe6" cx="112" cy="34" rx="22" ry="11" />
+      <path {...S} d="M90 34 L90 40 C94 49 130 49 134 40 L134 34" />
+      {/* the strip, laced with quinine */}
+      <path {...S} fill="#eadfb8" d="M46 29 L94 29 L94 36 L46 36 Z" />
+      <path {...S} fill="url(#h-br)" stroke="none" d="M46 29 L94 29 L94 36 L46 36 Z" />
+      <path {...S} fill="url(#h-br2)" d="M46 36 L94 36 L94 39 L46 39 Z" />
+      {/* a hesitant fan at the near end, food on the far side */}
+      <path {...S} fill="#f6e27a" stroke-width={1.1} d="M18 32 C24 27 34 28 40 31 C44 29 47 30 48 32 C46 35 40 37 34 36 C27 38 19 37 18 32 Z" />
+      <path {...S} fill="#d8c9a3" d="M106 31 C110 28 118 29 119 33 C119 37 111 38 107 36 C104 35 104 32 106 31 Z" />
+    </g>
+  );
+}
+
+/** Fuse: two plasmodia meeting on a glass slide, a single new vein between them. */
+function Fuse() {
+  return (
+    <g>
+      <defs><Hatch id="h-fu" /></defs>
+      <path {...S} fill={GLASS} d="M8 22 L132 22 L132 46 L8 46 Z" />
+      <path {...S} fill="url(#h-fu)" stroke="none" d="M8 42 L132 42 L132 46 L8 46 Z" />
+      <path {...S} fill="#f6e27a" d="M20 34 C20 26 34 24 46 28 C54 26 60 30 62 34 C60 38 54 42 46 40 C34 44 20 42 20 34 Z" />
+      <path {...S} fill="#e8a317" fill-opacity={0.75} d="M78 34 C80 30 86 26 94 28 C106 24 120 26 120 34 C120 42 106 44 94 40 C86 42 80 38 78 34 Z" />
+      {/* the joining vein */}
+      <path {...S} stroke-width={2.4} stroke="#e8a317" d="M60 34 C66 32 72 36 80 34" />
+      <path {...S} stroke-width={0.9} opacity={0.6} d="M30 33 C38 31 46 35 56 33 M88 33 C96 31 104 35 114 33" />
+      {/* arrows: they come together */}
+      <path {...S} stroke-width={1} d="M58 16 L66 16 M63 13 L66 16 L63 19 M82 16 L74 16 M77 13 L74 16 L77 19" />
+    </g>
+  );
+}
+
+/** Environment controller: a small bench controller with a dial, a thermometer and a pulse trace. */
+function EnvController() {
+  return (
+    <g>
+      <defs><Hatch id="h-ev" /></defs>
+      <path {...S} fill="#d9d4c4" d="M10 14 L104 14 L108 18 L108 52 L10 52 Z" />
+      <path {...S} fill="url(#h-ev)" d="M10 46 L108 46 L108 52 L10 52 Z" />
+      {/* dial */}
+      <circle {...S} fill="#f3eedf" cx="30" cy="31" r="10" />
+      <path {...S} d="M30 31 L36 25" />
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => { const a = (-210 + i * 40) * Math.PI / 180; return <path {...S} stroke-width={0.8} d={`M${30 + Math.cos(a) * 8} ${31 + Math.sin(a) * 8} L${30 + Math.cos(a) * 10} ${31 + Math.sin(a) * 10}`} />; })}
+      {/* screen with a periodic pulse trace */}
+      <path {...S} fill="#3a3f48" d="M48 21 L98 21 L98 40 L48 40 Z" />
+      <path {...S} stroke="#9fd8cf" stroke-width={1.2} d="M51 26 L58 26 L58 34 L62 34 L62 26 L72 26 L72 34 L76 34 L76 26 L86 26 L86 34 L90 34 L90 26 L95 26" />
+      {/* thermometer clipped to the side */}
+      <path {...S} fill="#f4f1e8" d="M118 10 C118 7 124 7 124 10 L124 44 C128 46 128 54 121 54 C114 54 114 46 118 44 Z" />
+      <path {...S} fill="#2f6fd0" stroke="none" d="M120 32 L122 32 L122 46 C125 47 125 52 121 52 C117 52 117 47 120 46 Z" />
+      {[16, 22, 28, 34, 40].map((y) => <path {...S} stroke-width={0.8} d={`M124 ${y} L127 ${y}`} />)}
+    </g>
+  );
+}
+
+/** Strain selector: a rack of slant culture tubes, gel tints from lemon to deep orange. */
+function StrainRack() {
+  const tints = ['#f6e27a', '#fbea8c', '#edb52e', '#f3c93f', '#e39a1a'];
+  return (
+    <g>
+      <defs><Hatch id="h-st" /></defs>
+      <path {...S} fill="#c6c3bb" d="M8 40 L132 40 L132 48 L8 48 Z" />
+      <path {...S} fill="url(#h-st)" d="M8 48 L132 48 L130 54 L10 54 Z" />
+      {tints.map((c, i) => {
+        const x = 22 + i * 24;
+        return (
+          <g>
+            <path {...S} fill={GLASS} d={`M${x - 6} 8 L${x + 6} 8 L${x + 6} 46 C${x + 6} 52 ${x - 6} 52 ${x - 6} 46 Z`} />
+            <path {...S} stroke="none" fill={c} d={`M${x - 5} 30 L${x + 5} 22 L${x + 5} 46 C${x + 5} 50 ${x - 5} 50 ${x - 5} 46 Z`} />
+            <path {...S} fill="#3a3f48" d={`M${x - 7} 5 L${x + 7} 5 L${x + 7} 10 L${x - 7} 10 Z`} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+const DRAW: Record<ToolId, () => JSX.Element> = {
+  tweezers: Tweezers, pipette: Pipette, projector: Projector, salt: Salt, scalpel: Scalpel,
+  tablets: Tablets, bridge: Bridge, fuse: Fuse, env: EnvController, strain: StrainRack,
+};
 
 export function ToolDrawing(p: { tool: ToolId }) {
   const D = DRAW[p.tool];

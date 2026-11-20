@@ -1,5 +1,5 @@
 // Level definitions for the Experiments campaign (DESIGN section 5). Each level is a JSON file
-// in this folder (level1.json to level4.json); the level framework (src/app) reads them through
+// in this folder (level1.json to level9.json); the level framework (src/app) reads them through
 // `LEVELS` in ./index.ts. `validateLevel` checks a parsed file against this shape (used by the
 // tests and safe to call at load time).
 
@@ -7,6 +7,8 @@
 export const TOOL_IDS = [
   'tweezers', 'pipette', 'lightBox', 'mazeEditor', 'lightProjector', 'networkOverlay', 'mapLab',
   'foodTablets', 'saltCrystal', 'bitterBridge', 'heatPlate', 'environmentController', 'scalpel', 'fuse', 'strainSelector', 'camera',
+  // A view, like lightBox and camera: the extracellular slime trail drawn on the agar (level 5 unlock).
+  'slimeView',
 ] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 
@@ -24,10 +26,26 @@ export type OverlayId = (typeof OVERLAY_IDS)[number];
  * - `maze.*`: D2 path ratio (visible path over the optimal route), dead-end tube retracted
  *   fraction (0 to 1), sim hours from the food going in to the pass, surviving routes count.
  * - `similarity.f1`: buffer-overlap F1 between the mold network and the real network.
+ * Levels 5 to 9 (filled by D4 to D8 once those detectors land; until then the levels are `pending`):
+ * - `memory.*` (D4, Reid 2012): fraction of U-trap trials that reached the food on fresh agar and on
+ *   slime-coated agar, and fresh over coated.
+ * - `diet.pcRatio` (D5, Dussutour 2010): protein over carbohydrate of everything eaten (2 = 2:1);
+ *   `diet.mixed`: true when the spread held no 2:1 tablet (the mold had to mix its own diet).
+ * - `habit.*` (D6, Boisseau 2016 and Vogel 2016): crossing-delay drop from the first to the last
+ *   training day (0 to 1), days the delay fell, and the fused naive mold's delay over the trained one's.
+ * - `anticipate.*` (D7, Saigusa 2008): fraction of expected pulse times after the pulses stopped
+ *   with a spontaneous slowdown, and whether one later pulse brought the slowdowns back.
+ * - `speed.*` (D8, Latty and Beekman 2011): stressed over calm decision time on the hard choice,
+ *   and calm minus stressed fraction choosing the best patch.
  */
 export const METRIC_IDS = [
   'pass', 'net.tl', 'net.md', 'net.ft', 'net.connected', 'water', 'budgetFraction', 'oatsReached',
   'maze.pathRatio', 'maze.deadEndRetracted', 'maze.hoursAfterFood', 'maze.routes', 'similarity.f1',
+  'memory.escapeFresh', 'memory.escapeCoated', 'memory.ratio',
+  'diet.pcRatio', 'diet.mixed',
+  'habit.delayDrop', 'habit.daysImproved', 'habit.fusedRatio',
+  'anticipate.hitRate', 'anticipate.recall',
+  'speed.timeRatio', 'speed.accuracyGap',
 ] as const;
 export type MetricId = (typeof METRIC_IDS)[number];
 
@@ -110,6 +128,11 @@ export interface PaperCard {
 
 export interface LevelDef {
   id: string;
+  /**
+   * Content written ahead of its sim side (levels 5 to 9 in M5): the scenario file or detectors may
+   * not exist yet. The level flow lists a pending level but does not open it.
+   */
+  pending?: boolean;
   number: number;
   title: string;
   basedOn: string;
@@ -120,7 +143,7 @@ export interface LevelDef {
   events: ScriptedEvent[];
   success: {
     /** Detector ids (registry ids such as physarum.d1). */
-    detectors: { id: string; mode: 'any' | 'final'; params?: Record<string, unknown> }[];
+    detectors: { id: string; mode: 'any' | 'final'; params?: Record<string, unknown>; pending?: boolean }[];
     description: string;
   };
   /** Reference values the medal rules may name (real network, paper). */
@@ -169,6 +192,7 @@ export function validateLevel(raw: unknown): string[] {
   const l = raw;
   for (const k of ['id', 'title', 'basedOn'] as const) if (!isStr(l[k])) errs.push(`${k} missing`);
   if (typeof l.number !== 'number' || l.number < 1) errs.push('number missing');
+  if (l.pending !== undefined && typeof l.pending !== 'boolean') errs.push('pending must be a boolean');
   const s = l.setup;
   if (!isObj(s)) errs.push('setup missing');
   else if (s.kind === 'scenario') { if (!isStr(s.scenario)) errs.push('setup.scenario missing'); }
@@ -193,7 +217,10 @@ export function validateLevel(raw: unknown): string[] {
   });
   const su = l.success;
   if (!isObj(su) || !Array.isArray(su.detectors) || su.detectors.length === 0 || !isStr(su.description)) errs.push('success malformed');
-  else su.detectors.forEach((d, i) => { if (!isObj(d) || !isStr(d.id) || !['any', 'final'].includes(String(d.mode))) errs.push(`success.detectors[${i}] malformed`); });
+  else su.detectors.forEach((d, i) => {
+    if (!isObj(d) || !isStr(d.id) || !['any', 'final'].includes(String(d.mode))) errs.push(`success.detectors[${i}] malformed`);
+    else if (d.pending === true && l.pending !== true) errs.push(`success.detectors[${i}] is pending but the level is not`);
+  });
   const refs = l.refsFromMap === true ? 'map' : isObj(l.refs) ? (l.refs as Partial<Record<string, number>>) : undefined;
   if (!isObj(l.medals)) errs.push('medals missing');
   else for (const tier of ['bronze', 'silver', 'gold'] as const) checkMedal(l.medals[tier], `medals.${tier}`, refs, errs);

@@ -11,11 +11,11 @@ import { LEVELS, levelById, validateLevel } from './index';
 const ROOT = resolve(__dirname, '..', '..', '..');
 const DASHES = new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}]`);
 
-describe('campaign levels 1 to 4', () => {
-  it('has four levels in order with unique ids', () => {
-    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4]);
-    expect(LEVELS.map((l) => l.title)).toEqual(['First Contact', 'The Maze', 'Tokyo', 'Highways']);
-    expect(new Set(LEVELS.map((l) => l.id)).size).toBe(4);
+describe('campaign levels 1 to 9', () => {
+  it('has nine levels in order with unique ids', () => {
+    expect(LEVELS.map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(LEVELS.map((l) => l.title)).toEqual(['First Contact', 'The Maze', 'Tokyo', 'Highways', 'Memory Without a Brain', 'The Balanced Diet', 'Learning to Ignore', 'It Saw That Coming', 'Haste Makes Waste']);
+    expect(new Set(LEVELS.map((l) => l.id)).size).toBe(9);
     expect(levelById('level3')?.title).toBe('Tokyo');
   });
 
@@ -39,7 +39,8 @@ describe('campaign levels 1 to 4', () => {
   it('setups point at real scenarios and maps, and success uses the right detectors', () => {
     for (const l of LEVELS) {
       const scen = l.setup.kind === 'scenario' ? l.setup.scenario : l.setup.baseScenario;
-      expect(existsSync(resolve(ROOT, scen)), scen).toBe(true);
+      // Pending levels (5 to 9) name scenarios the behavior work is still writing.
+      if (!l.pending) expect(existsSync(resolve(ROOT, scen)), scen).toBe(true);
     }
     expect(levelById('level1')!.success.detectors[0]!.id).toBe(D1_ID);
     expect(levelById('level2')!.setup).toMatchObject({ kind: 'scenario', scenario: 'qa/scenarios/d2-maze.json' });
@@ -84,5 +85,46 @@ describe('campaign levels 1 to 4', () => {
       for (const id of Object.values(l.vo)) expect(vo, id).toContain(`[${id}]`);
       expect(existsSync(resolve(ROOT, l.card.illustration)), l.card.illustration).toBe(true);
     }
+  });
+
+  it('levels 5 to 9 are pending, use the D4 to D8 detectors, and unlock the DESIGN section 5 equipment', () => {
+    const want: [string, string, string[]][] = [
+      ['level5', 'physarum.d4', ['slimeView']],
+      ['level6', 'physarum.d5', ['foodTablets']],
+      ['level7', 'physarum.d6', ['scalpel', 'fuse']],
+      ['level8', 'physarum.d7', ['environmentController']],
+      ['level9', 'physarum.d8', ['strainSelector']],
+    ];
+    for (const [id, det, unlocks] of want) {
+      const l = levelById(id)!;
+      expect(l.pending, id).toBe(true);
+      expect(l.setup.kind).toBe('scenario');
+      expect(l.success.detectors.map((d) => d.id)).toEqual([det]);
+      expect(l.success.detectors.every((d) => d.pending === true)).toBe(true);
+      expect(l.unlocks).toEqual(expect.arrayContaining(unlocks));
+      // Every number on the card says whether it is approximate, and approximate ones say "about".
+      for (const n of l.card.numbers) if (n.approximate) expect(n.value, `${id} ${n.label}`).toMatch(/about/);
+      for (const c of l.card.citations) expect(c.doi, `${id} doi`).toMatch(/^10\./);
+    }
+    expect(levelById('level9')!.unlocks).not.toContain('nextLevel');
+    // The level 5 scenario is written by the behavior work; once it exists it must be the U-trap.
+    const d4 = resolve(ROOT, 'qa/scenarios/d4-memory.json');
+    if (existsSync(d4)) expect(readFileSync(d4, 'utf8')).toContain('d4-memory');
+  });
+
+  it('cards for 5 to 9 quote the headline numbers of the papers', () => {
+    expect(levelById('level5')!.card.finding).toMatch(/23 of 24.*96%.*8 of 24.*33%/s);
+    expect(levelById('level6')!.success.description).toContain('2 to 1');
+    expect(levelById('level7')!.card.setup).toMatch(/quinine at 4 mM.*caffeine at 1 mM/s);
+    expect(levelById('level8')!.card.numbers.find((n) => n.label.startsWith('Pulses'))?.value).toBe('3');
+    expect(levelById('level9')!.card.finding).toMatch(/79%.*54%/s);
+  });
+
+  it('a detector marked pending needs a pending level', () => {
+    const bad = JSON.parse(JSON.stringify(levelById('level5'))) as Record<string, unknown>;
+    delete bad.pending;
+    expect(validateLevel(bad).some((e) => e.includes('pending'))).toBe(true);
+    bad.pending = 'yes';
+    expect(validateLevel(bad)).toContain('pending must be a boolean');
   });
 });

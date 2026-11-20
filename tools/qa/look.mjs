@@ -4,6 +4,8 @@
 //          {"lb":true|false,"snap":true} | {"zoom":z,"px":x,"py":y,"snap":true} | {"pause":true|false}
 //          {"grain":false} | {"shot":"path.png"} | {"perf":N} | {"spf":N}
 //          {"overlay":{"rail":true,"mold":false}} | {"analyze":true} (live network extraction and score)
+//          {"fruit":N} (dev: N fruiting bodies at random network nodes; grow in over the next frames)
+//          {"fruitClear":true}
 // Also exported as runLook() for qa:shots.
 import { createServer } from 'vite';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -51,6 +53,8 @@ export async function runActions(page, actions, log = console.log) {
       });
       log('live', JSON.stringify(out.live));
     }
+    if (a.fruit) { const n = await page.evaluate((k) => window.__LOOK__.devFruit(k), a.fruit); log('fruit', n); }
+    if (a.fruitClear) await page.evaluate(() => window.__LOOK__.fruiting.clear());
     if (a.frames) await page.evaluate(([n, dt]) => window.__LOOK__.frames(n, dt), [a.frames, a.dt ?? 1 / 60]);
     if (a.flicker) { out.flicker = await page.evaluate((o) => window.__LOOK__.flicker(o), a.flicker); log('flicker', JSON.stringify(out.flicker)); }
     if (a.perf) { out.perf = await page.evaluate((n) => window.__LOOK__.perf(n), a.perf); log('perf', JSON.stringify(out.perf)); }

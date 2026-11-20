@@ -6,11 +6,32 @@ import type { SpeedId } from './speed.ts';
 
 export type Mode = 'boot' | 'menu' | 'experiment' | 'sandbox' | 'maplab' | 'blob' | 'beat';
 export type MenuPage = 'home' | 'experiments' | 'settings' | 'credits';
-export type ToolId = 'tweezers' | 'pipette' | 'projector' | 'salt' | 'scalpel';
+/**
+ * Tray objects. M5 adds the food tablets (5 protein:carb ratios), the bitter bridge strip, the fuse,
+ * the environment controller (opens a pulse schedule card) and the strain selector (opens a strain card).
+ */
+export type ToolId = 'tweezers' | 'pipette' | 'projector' | 'salt' | 'scalpel' | 'tablets' | 'bridge' | 'fuse' | 'env' | 'strain';
 export type PillId = 'rail' | 'mst' | 'gabriel' | 'rng' | 'delaunay' | 'light' | 'labels';
 export type ViewId = 'bench' | 'macro';
 
-export const ALL_TOOLS: readonly ToolId[] = ['tweezers', 'pipette', 'projector', 'salt', 'scalpel'];
+export const ALL_TOOLS: readonly ToolId[] = ['tweezers', 'tablets', 'pipette', 'projector', 'salt', 'bridge', 'scalpel', 'fuse', 'env', 'strain'];
+/** Tools that open a card instead of acting on the dish. */
+export const PANEL_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['env', 'strain']);
+/** Tools dragged as a line across the dish (applied on release). */
+export const LINE_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['scalpel', 'bridge', 'fuse']);
+
+/** Periodic pulse schedule for the environment controller (level 8, Saigusa et al. 2008). */
+export interface PulseSchedule {
+  /** Sim minutes between pulse starts. */
+  intervalMin: number;
+  /** Sim minutes each pulse lasts. */
+  durationMin: number;
+  /** What the pulse does: cooler, drier, or both (the paper's pulses were both). */
+  kind: 'cold' | 'dry' | 'both';
+  /** Pulses to send before stopping on its own (0 = until stopped). */
+  count: number;
+  running: boolean;
+}
 export const ALL_PILLS: readonly PillId[] = ['rail', 'mst', 'gabriel', 'rng', 'delaunay', 'light', 'labels'];
 
 export const mode = signal<Mode>('boot');
@@ -39,6 +60,12 @@ export const hud = {
   guidanceOverride: signal<Guidance | null>(null),
   /** Increments on every tool use (the tray flashes the active object). */
   toolUses: signal(0),
+  /** Food tablet ratio in hand: index into TABLET_RATIOS (src/render/food.ts); 3 = 2:1. */
+  tabletRatio: signal(3),
+  /** Environment controller schedule (the card edits it; the shell sends it to the sim hook). */
+  pulse: signal<PulseSchedule>({ intervalMin: 60, durationMin: 10, kind: 'both', count: 3, running: false }),
+  /** Strain on the dish (src/data/strains.json id). */
+  strain: signal('default'),
 };
 export const guidance = computed(() => hud.guidanceOverride.value ?? hud.autoGuidance.value);
 

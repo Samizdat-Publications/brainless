@@ -1,0 +1,47 @@
+{
+  "id": "level6",
+  "number": 6,
+  "pending": true,
+  "title": "The Balanced Diet",
+  "basedOn": "Dussutour, Latty, Beekman and Simpson (2010), PNAS, nutrient balancing in an amoeboid organism",
+  "setup": {
+    "kind": "scenario",
+    "scenario": "qa/scenarios/d5-diet.json"
+  },
+  "tools": ["foodTablets", "pipette", "lightBox", "camera"],
+  "overlays": [],
+  "events": [
+    { "at": { "moment": "start" }, "action": "prompt", "text": "Five kinds of food tablet, from sugary blue to protein-rich red. Lay out a spread: any mix, any number.", "tool": "foodTablets" },
+    { "at": { "moment": "start" }, "action": "pauseUntil", "tool": "foodTablets" },
+    { "at": { "moment": "firstToolUse" }, "action": "prompt", "text": "Before you run it, guess which tablets it will settle on. The notebook keeps your guess." },
+    { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "Look at what it ate, not where it sat. It split itself across tablets so the total came out near two parts protein to one part carbohydrate." }
+  ],
+  "success": {
+    "detectors": [{ "id": "physarum.d5", "mode": "final", "pending": true, "params": { "targetPC": 2, "tolerance": 0.5 } }],
+    "description": "The protein to carbohydrate ratio of everything the mold has eaten converges to between 1.5 and 2.5 (target 2 to 1) and stays there through the end of the run (D5)."
+  },
+  "medals": {
+    "bronze": { "label": "Balanced", "description": "Its intake settled between 1.5 and 2.5 parts protein per part carbohydrate.", "all": [{ "metric": "pass", "op": "==", "value": true }] },
+    "silver": { "label": "Nutritionist", "description": "Intake within 1.75 to 2.25 parts protein per part carbohydrate.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "diet.pcRatio", "op": ">=", "value": 1.75 }, { "metric": "diet.pcRatio", "op": "<=", "value": 2.25 }] },
+    "gold": { "label": "No 2 to 1 tablet needed", "description": "Silver, on a spread with no 2 to 1 tablet in it: the mold mixed its own diet from the foods on offer.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "diet.pcRatio", "op": ">=", "value": 1.75 }, { "metric": "diet.pcRatio", "op": "<=", "value": 2.25 }, { "metric": "diet.mixed", "op": "==", "value": true }] }
+  },
+  "card": {
+    "title": "A brainless nutritionist",
+    "setup": "Audrey Dussutour, Tanya Latty, Madeleine Beekman and Stephen Simpson made 35 foods that differed in their mix of protein and carbohydrate and in how concentrated they were (40, 80 or 160 grams per litre). First they grew 350 small pieces of plasmodium, each on a single food, to find the mix it does best on. Then they gave molds choices: pairs of foods, and in the hardest test, eleven foods at once.",
+    "finding": "Growth peaked on foods with about twice as much protein as carbohydrate. Given a choice between two unbalanced foods, the mold spread its body over both in the proportions that brought its overall intake close to that mix. With eleven foods on offer, most of its body settled on foods between 1 to 1 and 2 to 1. Sugar was the danger: no mold survived on food with more than 60 grams of glucose per litre.",
+    "inGame": "Lay out food tablets of five protein to carbohydrate ratios (1:3, 1:2, 1:1, 2:1 and 3:1), predict where it will settle, then run it. You pass when the ratio of everything it has eaten settles near 2 to 1. Gold asks for that balance from a spread with no 2 to 1 tablet in it.",
+    "numbers": [
+      { "label": "Foods made", "value": "35 protein and carbohydrate mixes", "approximate": false },
+      { "label": "Food concentrations", "value": "40, 80 and 160 g per litre", "approximate": false },
+      { "label": "Best mix for growth", "value": "about 2 protein : 1 carbohydrate", "approximate": true },
+      { "label": "Largest choice test", "value": "11 foods at once", "approximate": false },
+      { "label": "Glucose limit", "value": "none survived above 60 g per litre", "approximate": false }
+    ],
+    "citations": [
+      { "text": "Dussutour A, Latty T, Beekman M, Simpson SJ. Amoeboid organism solves complex nutritional challenges. Proc Natl Acad Sci USA 107(10):4607-4611 (2010).", "doi": "10.1073/pnas.0912198107" }
+    ],
+    "illustration": "assets/art/cards/level6.jpg"
+  },
+  "unlocks": ["foodTablets", "nextLevel"],
+  "vo": { "brief": "L6-BRIEF", "matched": "L6-MATCHED", "beat": "L6-BEAT", "missed": "L6-MISSED" }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "level5",
+  "number": 5,
+  "pending": true,
+  "title": "Memory Without a Brain",
+  "basedOn": "Reid, Latty, Dussutour and Beekman (2012), PNAS, the slime trail as an external spatial memory",
+  "setup": {
+    "kind": "scenario",
+    "scenario": "qa/scenarios/d4-memory.json"
+  },
+  "tools": ["pipette", "lightBox", "slimeView", "camera"],
+  "overlays": [],
+  "events": [
+    { "at": { "moment": "start" }, "action": "prompt", "text": "A U-shaped wall of clear film stands between the mold and its food, open on the wrong side. To get out, it has to back away from the food and go round." },
+    { "at": { "moment": "start" }, "action": "prompt", "text": "Half the dishes are fresh agar. The other half were coated beforehand with old slime, the film a plasmodium leaves behind wherever it has been." },
+    { "at": { "tick": 1500 }, "action": "prompt", "text": "Turn on the slime view. The mold avoids agar it has already slimed, so its own trail tells it where it has searched.", "tool": "slimeView" },
+    { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "Count the escapes on each side. On coated agar every patch already smells explored, so the trail cannot help it." }
+  ],
+  "success": {
+    "detectors": [{ "id": "physarum.d4", "mode": "final", "pending": true, "params": { "minRatio": 2 } }],
+    "description": "Traps on fresh agar and traps on slime-coated agar run side by side. The run passes when molds on fresh agar reach the food at least twice as often as molds on coated agar, within the budget (D4)."
+  },
+  "medals": {
+    "bronze": { "label": "Remembers where it has been", "description": "Fresh agar molds escape at least twice as often as coated agar molds.", "all": [{ "metric": "pass", "op": "==", "value": true }] },
+    "silver": { "label": "Clear difference", "description": "Bronze, with at least 80% escaping on fresh agar and at most half on coated agar.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "memory.escapeFresh", "op": ">=", "value": 0.8 }, { "metric": "memory.escapeCoated", "op": "<=", "value": 0.5 }] },
+    "gold": { "label": "Matches Reid et al.", "description": "Close to the paper: at least 90% escaping on fresh agar and at most 40% on coated agar (the paper had 96% and 33%).", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "memory.escapeFresh", "op": ">=", "value": 0.9 }, { "metric": "memory.escapeCoated", "op": "<=", "value": 0.4 }] }
+  },
+  "card": {
+    "title": "An external memory made of slime",
+    "setup": "Chris Reid, Tanya Latty, Audrey Dussutour and Madeleine Beekman placed a plasmodium in front of a U-shaped barrier cut from acetate film, 5.2 cm across the base with arms 3.5 cm long, with food on the far side of the U. To reach it, the mold had to back out of the trap and go round. They ran 24 molds on plain agar and 24 on agar that had been coated beforehand with the slime plasmodia leave behind as they crawl, and gave each one up to 120 hours, photographed every 5 minutes.",
+    "finding": "As it moves, the mold lays down a mat of non-living slime, and it avoids crossing slime that is already there. That trail works like a memory kept outside the body: it marks where the mold has already searched. On plain agar 23 of 24 molds (96%) found their way round the trap. On agar already covered in slime, which hides the mold's own trail, only 8 of 24 (33%) did, and the ones that made it took longer.",
+    "inGame": "The dish runs both conditions side by side: traps on fresh agar and traps on agar coated in old slime. You pass when molds on fresh agar escape at least twice as often as molds on coated agar. Turn on the slime view to see the trail that does the remembering. The trap is scaled to fit the dish; the paper's was larger.",
+    "numbers": [
+      { "label": "Trap size", "value": "base 5.2 cm, arms 3.5 cm", "approximate": false },
+      { "label": "Molds per condition", "value": "24", "approximate": false },
+      { "label": "Time allowed", "value": "120 hours", "approximate": false },
+      { "label": "Reached the food, plain agar", "value": "23 of 24 (96%)", "approximate": false },
+      { "label": "Reached the food, slime-coated agar", "value": "8 of 24 (33%)", "approximate": false }
+    ],
+    "citations": [
+      { "text": "Reid CR, Latty T, Dussutour A, Beekman M. Slime mold uses an externalized spatial \"memory\" to navigate in complex environments. Proc Natl Acad Sci USA 109(43):17490-17494 (2012).", "doi": "10.1073/pnas.1215037109" }
+    ],
+    "illustration": "assets/art/cards/level5.jpg"
+  },
+  "unlocks": ["slimeView", "nextLevel"],
+  "vo": { "brief": "L5-BRIEF", "matched": "L5-MATCHED", "beat": "L5-BEAT", "missed": "L5-MISSED" }
+}

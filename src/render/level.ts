@@ -171,3 +171,54 @@ export function buildLevel(level: LevelId, maskPolygons?: readonly (readonly Vec
   }
   return { group, mask: makeLevelMask([], MAZE.plastic), lightPool: 0 };
 }
+
+/**
+ * Bitter bridge strips (DESIGN 6, level 7; ART_AUDIO A7): narrow raised agar strips laced with
+ * quinine or caffeine, laid on the dish by the tray's bitter bridge. Each is a bevelled capsule of
+ * clear, faintly amber agar about 2 mm high (Boisseau et al. 2016 used 2 mm), with a soft wet sheen
+ * and a fine diagonal hatch so it reads as a separate slab, not a painted line. The sim side is the
+ * repellent field the tool paints under it.
+ */
+export class BridgeStrips {
+  readonly group = new THREE.Group();
+  private readonly mat: THREE.MeshPhysicalMaterial;
+  constructor() {
+    this.group.name = 'bitter-bridges';
+    this.mat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, map: bridgeHatchTexture(), roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08,
+      transparent: true, opacity: 0.34, depthWrite: true,
+    });
+  }
+
+  /** Adds a strip from a to b (dish units), `halfWidth` dish units either side of the line. */
+  add(a: { x: number; y: number }, b: { x: number; y: number }, halfWidth: number): THREE.Mesh {
+    const m = standOnAgar([capsuleShape(a.x, a.y, b.x, b.y, halfWidth)], 2 / 96, this.mat, 0.004);
+    m.name = 'bitter-bridge';
+    m.renderOrder = 1;
+    this.group.add(m);
+    return m;
+  }
+
+  clear(): void {
+    for (const c of [...this.group.children]) { (c as THREE.Mesh).geometry.dispose(); c.removeFromParent(); }
+  }
+}
+
+/** Bridge agar: pale amber base with a faint diagonal hatch (the ink cards' cross hatching, in gel). */
+function bridgeHatchTexture(): THREE.CanvasTexture {
+  const n = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#e4dcc0';
+  ctx.fillRect(0, 0, n, n);
+  ctx.strokeStyle = 'rgba(120, 96, 50, 0.35)';
+  ctx.lineWidth = 2;
+  for (let i = -n; i < 2 * n; i += 14) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + n, n); ctx.stroke(); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(30, 30);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}

@@ -1,0 +1,50 @@
+{
+  "id": "level7",
+  "number": 7,
+  "pending": true,
+  "title": "Learning to Ignore",
+  "basedOn": "Boisseau, Vogel and Dussutour (2016), Proc R Soc B, habituation; Vogel and Dussutour (2016), Proc R Soc B, learning passed on by fusion",
+  "setup": {
+    "kind": "scenario",
+    "scenario": "qa/scenarios/d6-habituation.json"
+  },
+  "tools": ["bitterBridge", "scalpel", "fuse", "pipette", "tweezers", "camera"],
+  "overlays": [],
+  "events": [
+    { "at": { "moment": "start" }, "action": "prompt", "text": "Food on the far side, and a narrow agar bridge laced with quinine in between. The mold hates the taste. Watch how long it hesitates at the edge.", "tool": "bitterBridge" },
+    { "at": { "moment": "start" }, "action": "pauseUntil", "tool": "bitterBridge" },
+    { "at": { "moment": "firstToolUse" }, "action": "prompt", "text": "Day one. The clock skips the nights: each morning the mold goes back to the start and crosses again." },
+    { "at": { "tick": 9000 }, "action": "prompt", "text": "Three days in. Is the hesitation shrinking? Now cut a piece from a naive mold that has never met the bridge, and fuse the two.", "tool": "scalpel" },
+    { "at": { "tick": 9000 }, "action": "pauseUntil", "tool": "fuse" },
+    { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "The fused mold crosses like the trained one. Nothing was taught. Something in the cytoplasm flowed across once a vein joined them." }
+  ],
+  "success": {
+    "detectors": [{ "id": "physarum.d6", "mode": "final", "pending": true, "params": { "minDays": 3, "fusedTolerance": 0.25 } }],
+    "description": "The trained mold's crossing delay falls across at least 3 training days, and after fusion the naive partner crosses with a delay within 25% of the trained mold's (D6)."
+  },
+  "medals": {
+    "bronze": { "label": "Habituated", "description": "The delay fell across three or more days, and the fused mold crossed like a trained one.", "all": [{ "metric": "pass", "op": "==", "value": true }] },
+    "silver": { "label": "Thick skinned", "description": "Bronze, with the crossing delay at least halved from the first day to the last.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "habit.delayDrop", "op": ">=", "value": 0.5 }] },
+    "gold": { "label": "Passed it on", "description": "Silver, and the fused mold's delay within 10% of the trained mold's.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "habit.delayDrop", "op": ">=", "value": 0.5 }, { "metric": "habit.fusedRatio", "op": "<=", "value": 1.1 }] }
+  },
+  "card": {
+    "title": "Learning to ignore, and passing it on",
+    "setup": "Romain Boisseau, David Vogel and Audrey Dussutour made molds cross a small agar bridge, 13 mm long and 15 mm wide, to reach food. For the trained groups the bridge was laced with a bitter substance the mold avoids: quinine at 4 mM or caffeine at 1 mM. Each mold crossed once a day for five days, was tested on day 6, rested for two days on plain agar, and was tested again on day 9. Control molds crossed plain bridges.",
+    "finding": "At first the bitter bridges held the molds up. Day after day the hesitation shrank, falling off in an exponential curve with each exposure: the response faded with repetition, the hallmark of habituation, the simplest kind of learning. After the two days of rest the aversion partly came back. In a second study, Vogel and Dussutour taught molds to ignore salt, then fused them with naive molds. After about three hours fused, once a vein had formed between them, the naive partner crossed salt like a trained mold. One trained mold was enough to pass it on to a group of three or four.",
+    "inGame": "Train a mold across the bitter bridge over several days and watch its crossing delay fall. Then cut a naive mold from fresh stock with the scalpel and fuse the two. You pass when the delay falls across at least three days and the fused mold crosses like the trained one. The game uses one bitter bridge for both studies; the fusion study used salt.",
+    "numbers": [
+      { "label": "Bridge", "value": "13 mm long, 15 mm wide, 2 mm high", "approximate": false },
+      { "label": "Bitter substances", "value": "quinine 4 mM, caffeine 1 mM", "approximate": false },
+      { "label": "Schedule", "value": "trained days 1 to 5, test day 6, rest days 7 and 8, test day 9", "approximate": false },
+      { "label": "Fusion time before the learning passed on", "value": "about 3 hours (not after 1 hour)", "approximate": true },
+      { "label": "Trained molds needed in a fusion", "value": "one, in groups of 3 or 4", "approximate": false }
+    ],
+    "citations": [
+      { "text": "Boisseau RP, Vogel D, Dussutour A. Habituation in non-neural organisms: evidence from slime moulds. Proc R Soc B 283(1829):20160446 (2016).", "doi": "10.1098/rspb.2016.0446" },
+      { "text": "Vogel D, Dussutour A. Direct transfer of learned behaviour via cell fusion in non-neural organisms. Proc R Soc B 283:20162382 (2016).", "doi": "10.1098/rspb.2016.2382" }
+    ],
+    "illustration": "assets/art/cards/level7.jpg"
+  },
+  "unlocks": ["scalpel", "fuse", "nextLevel"],
+  "vo": { "brief": "L7-BRIEF", "matched": "L7-MATCHED", "beat": "L7-BEAT", "missed": "L7-MISSED" }
+}

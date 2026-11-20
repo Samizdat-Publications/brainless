@@ -4,7 +4,7 @@
 import { effect } from '@preact/signals';
 import type { Look } from './tools.ts';
 import { ToolApplier, screenToDish, type DishPoint } from './tools.ts';
-import { ALL_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type ToolId, type ViewId } from './state.ts';
+import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type ToolId, type ViewId } from './state.ts';
 import { AchievedMeter, adaptStepCap, simRateFor, type SpeedId } from './speed.ts';
 import { sfx } from './sfx.ts';
 import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
@@ -104,6 +104,9 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
     l.setRenderScale(RENDER_SCALE[settings.value.quality]);
     l.onFrame = (dt) => tick(l, dt);
     look = l; applier = new ToolApplier(l); currentDish = q;
+    // A fresh dish starts on the lab strain with the pulses off.
+    hud.strain.value = 'default';
+    hud.pulse.value = { ...hud.pulse.value, running: false };
     meter.reset();
     applyModeToLook();
     applyOverlays();
@@ -295,8 +298,19 @@ let toolHook: ((tool: ToolId, p: DishPoint) => boolean) | null = null;
 /** Level scripts: handle a tool click on the dish (return true to skip the tool's default effect). */
 export function setToolHook(fn: ((tool: ToolId, p: DishPoint) => boolean) | null): void { toolHook = fn; }
 
-const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel' };
-export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T' };
+const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel', y: 'tablets', u: 'bridge', i: 'fuse', o: 'env', p: 'strain' };
+export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T', tablets: 'Y', bridge: 'U', fuse: 'I', env: 'O', strain: 'P' };
+
+/** Environment controller: sends the schedule to the sim. False when the sim has no pulse hook yet. */
+export function applyPulseSchedule(): boolean {
+  const s = hud.pulse.value;
+  return applier?.setPulseSchedule(s.running ? s : null) ?? false;
+}
+/** Strain selector: switches the dish's strain. */
+export function applyStrain(id: string): void {
+  hud.strain.value = id;
+  applier?.setStrain(id);
+}
 
 function installInput(): void {
   let active: { tool: ToolId; last: DishPoint; start: DishPoint; sx: number; sy: number; id: number } | null = null;
@@ -304,7 +318,7 @@ function installInput(): void {
   const onCanvas = (e: PointerEvent) => e.target === canvas;
   window.addEventListener('pointerdown', (e) => {
     const tool = hud.tool.value;
-    if (!look || !applier || !canvas || !tool || !isRunMode(mode.value) || !onCanvas(e) || e.button !== 0) return;
+    if (!look || !applier || !canvas || !tool || PANEL_TOOLS.has(tool) || !isRunMode(mode.value) || !onCanvas(e) || e.button !== 0) return;
     e.stopPropagation(); // no pan while a tool is in hand
     const p = screenToDish(look, canvas, e.clientX, e.clientY);
     if (!p) { fx('flash', e.clientX, e.clientY); return; }
@@ -312,17 +326,18 @@ function installInput(): void {
     if (toolHook?.(tool, p)) { hud.toolUses.value++; sfx('drop'); fx('flash', e.clientX, e.clientY); return; }
     canvas.setPointerCapture(e.pointerId);
     active = { tool, last: p, start: p, sx: e.clientX, sy: e.clientY, id: e.pointerId };
-    if (tool !== 'scalpel') {
+    if (!LINE_TOOLS.has(tool)) {
+      applier.tabletIndex = hud.tabletRatio.value;
       applier.begin(tool, p);
-      if (tool === 'tweezers' && Object.entries(hud.overlays.value).some(([k, v]) => v && k !== 'light' && k !== 'rail' && k !== 'labels')) look.refreshProximity();
-      sfx(tool === 'tweezers' ? 'drop' : 'paint');
+      if ((tool === 'tweezers' || tool === 'tablets') && Object.entries(hud.overlays.value).some(([k, v]) => v && k !== 'light' && k !== 'rail' && k !== 'labels')) look.refreshProximity();
+      sfx(tool === 'tweezers' || tool === 'tablets' ? 'drop' : 'paint');
       hud.toolUses.value++;
     }
     fx('flash', e.clientX, e.clientY);
   }, { capture: true });
   window.addEventListener('pointermove', (e) => {
     if (!active || !look || !applier || !canvas || e.pointerId !== active.id) return;
-    if (active.tool === 'scalpel') { fx('cut', e.clientX, e.clientY, { a: { x: active.sx, y: active.sy }, b: { x: e.clientX, y: e.clientY } }); return; }
+    if (LINE_TOOLS.has(active.tool)) { fx('cut', e.clientX, e.clientY, { a: { x: active.sx, y: active.sy }, b: { x: e.clientX, y: e.clientY } }); return; }
     if (active.tool !== 'pipette' && active.tool !== 'projector') return;
     const p = screenToDish(look, canvas, e.clientX, e.clientY);
     if (!p) return;
@@ -332,9 +347,9 @@ function installInput(): void {
   }, { capture: true });
   const end = (e: PointerEvent) => {
     if (!active || e.pointerId !== active.id) return;
-    if (active.tool === 'scalpel' && look && applier && canvas) {
+    if (LINE_TOOLS.has(active.tool) && look && applier && canvas) {
       const p = screenToDish(look, canvas, e.clientX, e.clientY);
-      if (p) { applier.cut(active.start, p); sfx('cut'); hud.toolUses.value++; fx('flash', e.clientX, e.clientY); }
+      if (p) { applier.line(active.tool, active.start, p); sfx(active.tool === 'scalpel' ? 'cut' : 'paint'); hud.toolUses.value++; fx('flash', e.clientX, e.clientY); }
       fx('cut', 0, 0, null);
     }
     active = null;

@@ -3,10 +3,19 @@
 // Pointer positions become dish units by a ray from the camera onto the agar plane, so tools work in
 // Macro and Bench alike. Light the player paints is also drawn: it goes into the floor's level mask
 // (R = light on the agar), the same texture the Tokyo light mask uses.
+// M5 tray (PLAN M5 task 7): food tablets = sim.addFood with the tablet's P and C; bitter bridge =
+// a repel strip plus a rendered agar slab (render/level.ts BridgeStrips); fuse = a wet strip that
+// draws two plasmodia together (until the sim exposes fusePlasmodia); the environment controller and
+// the strain selector act through hooks the behavior work exposes (setPulseSchedule, setStrain), with
+// fallbacks noted at each hook.
 import * as THREE from 'three/webgpu';
 import { AGAR_TOP, DISH_R } from '../render/floor.ts';
 import type { LookApi, LookShellApi } from '../render/look.ts';
-import type { ToolId } from './state.ts';
+import { TABLET_RATIOS } from '../render/food.ts';
+import { BridgeStrips } from '../render/level.ts';
+import { strainById } from '../data/strains.ts';
+import { withOverrides, type Params } from '../sim/physarum/params.ts';
+import type { PulseSchedule, ToolId } from './state.ts';
 
 export type Look = LookApi & LookShellApi;
 export interface DishPoint { x: number; y: number }
@@ -18,7 +27,37 @@ export const TOOL_SPEC: Record<ToolId, { radius: number; drag: boolean }> = {
   projector: { radius: 0.028, drag: true },
   salt: { radius: 0.018, drag: false },
   scalpel: { radius: 0.004, drag: true },
+  // A tablet is a little bigger than an oat flake's footprint.
+  tablets: { radius: 0.013, drag: false },
+  // Half width of the strip: the paper's bridge was 15 mm wide on a far bigger dish; this is about 2.7 mm.
+  bridge: { radius: 0.014, drag: true },
+  fuse: { radius: 0.01, drag: true },
+  env: { radius: 0, drag: false },
+  strain: { radius: 0, drag: false },
 };
+
+/** Nutrient in one tablet (P + C), the same total as an oat flake from the tweezers (60 + 30). */
+export const TABLET_TOTAL = 90;
+/** Repellent strength painted under a bitter bridge (0..1; sim.paint repel, scaled by wRepel times h). */
+export const BRIDGE_REPEL = 0.8;
+
+/**
+ * Hooks the sim side may expose (M5 behavior work). Each is optional: the tray checks for it and
+ * falls back as noted, so the UI works before the behavior models land.
+ */
+export interface SimToolHooks {
+  /** TODO(setPulseSchedule): periodic cold or dry pulses (level 8, D7). null stops them. No fallback: the card shows "waiting for the sim". */
+  setPulseSchedule?(s: PulseSchedule | null): void;
+  /** TODO(fusePlasmodia): join the two plasmodia nearest a and b (level 7 transfer by fusion). Fallback: a wet strip between them. */
+  fusePlasmodia?(a: DishPoint, b: DishPoint): void;
+  /** TODO(addBitterBridge): a persistent bitter strip the mold can habituate to. Fallback: the decaying repel channel. */
+  addBitterBridge?(a: DishPoint, b: DishPoint, halfWidth: number): void;
+  /** TODO(setStrain): switch the strain (params and gel tint). Fallback: genome written into every lane's params. */
+  setStrain?(id: string): void;
+}
+const hooksOf = (look: Look): SimToolHooks => look.sim as unknown as SimToolHooks;
+/** True when the sim exposes the pulse scheduler (the env card says so when it does not). */
+export const hasPulseHook = (look: Look | null): boolean => !!look && typeof hooksOf(look).setPulseSchedule === 'function';
 
 const ray = new THREE.Raycaster();
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -AGAR_TOP);
@@ -102,6 +141,9 @@ class LightMask {
 /** Applies tools to one look. Created per dish. */
 export class ToolApplier {
   readonly light: LightMask;
+  private bridges: BridgeStrips | null = null;
+  /** Lane params before the first strain change (strains apply on top of these, not on each other). */
+  private baseParams: Params[] | null = null;
   constructor(readonly look: Look) { this.light = new LightMask(look); }
 
   /** Single click or the start of a stroke. */
@@ -110,6 +152,11 @@ export class ToolApplier {
     const r = TOOL_SPEC[tool].radius;
     if (tool === 'tweezers') {
       sim.addFood(p.x, p.y, r, 60, 30);
+      this.look.syncFood();
+    } else if (tool === 'tablets') {
+      const t = TABLET_RATIOS[Math.max(0, Math.min(TABLET_RATIOS.length - 1, this.tabletIndex))]!;
+      const id = sim.addFood(p.x, p.y, r, TABLET_TOTAL * t.protein, TABLET_TOTAL * (1 - t.protein));
+      this.look.foodKinds.set(id, 'tablet');
       this.look.syncFood();
     } else if (tool === 'salt') {
       sim.paint({ channel: 'repel', shape: { circle: [p.x, p.y, r] }, value: 1, mode: 'max' });
@@ -131,5 +178,45 @@ export class ToolApplier {
   /** Scalpel: one cut along the dragged line. */
   cut(a: DishPoint, b: DishPoint): void {
     this.look.sim.cut(a.x, a.y, b.x, b.y, TOOL_SPEC.scalpel.radius);
+  }
+
+  /** Food tablet ratio in hand (index into TABLET_RATIOS). */
+  tabletIndex = 3;
+
+  /** Line tools on release: scalpel cuts, the bitter bridge lays a strip, the fuse joins two plasmodia. */
+  line(tool: ToolId, a: DishPoint, b: DishPoint): void {
+    if (tool === 'scalpel') { this.cut(a, b); return; }
+    const r = TOOL_SPEC[tool].radius;
+    const hooks = hooksOf(this.look);
+    if (tool === 'bridge') {
+      if (Math.hypot(b.x - a.x, b.y - a.y) < 0.01) return;
+      if (hooks.addBitterBridge) hooks.addBitterBridge(a, b, r);
+      else this.look.sim.paint({ channel: 'repel', shape: { capsule: [a.x, a.y, b.x, b.y, r] }, value: BRIDGE_REPEL, mode: 'max' });
+      if (!this.bridges) { this.bridges = new BridgeStrips(); this.look.world.scene.add(this.bridges.group); }
+      this.bridges.add(a, b, r);
+    } else if (tool === 'fuse') {
+      if (hooks.fusePlasmodia) hooks.fusePlasmodia(a, b);
+      else this.look.sim.paint({ channel: 'humidity', shape: { capsule: [a.x, a.y, b.x, b.y, r] }, value: 1, mode: 'max' });
+    }
+  }
+
+  /** Environment controller: hands the schedule to the sim (null stops). False when the sim has no hook yet. */
+  setPulseSchedule(s: PulseSchedule | null): boolean {
+    const hooks = hooksOf(this.look);
+    if (!hooks.setPulseSchedule) return false;
+    hooks.setPulseSchedule(s);
+    return true;
+  }
+
+  /** Strain selector: the sim's own hook when it has one, else the genome over the dish's starting params. */
+  setStrain(id: string): void {
+    const hooks = hooksOf(this.look);
+    if (hooks.setStrain) { hooks.setStrain(id); return; }
+    const s = strainById(id);
+    if (!s) return;
+    const sim = this.look.sim;
+    this.baseParams ??= sim.params.map((p) => ({ ...p }));
+    sim.params.forEach((p, i) => Object.assign(p, withOverrides(this.baseParams![i]!, s.genome).params));
+    sim.writeParams();
   }
 }

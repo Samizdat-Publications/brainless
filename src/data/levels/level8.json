@@ -1,0 +1,47 @@
+{
+  "id": "level8",
+  "number": 8,
+  "pending": true,
+  "title": "It Saw That Coming",
+  "basedOn": "Saigusa, Tero, Nakagaki and Kuramoto (2008), Physical Review Letters, amoebae anticipate periodic events",
+  "setup": {
+    "kind": "scenario",
+    "scenario": "qa/scenarios/d7-anticipation.json"
+  },
+  "tools": ["environmentController", "pipette", "camera"],
+  "overlays": [],
+  "events": [
+    { "at": { "moment": "start" }, "action": "prompt", "text": "A long, narrow lane of agar, warm and humid. The mold crawls along it at a steady pace. The ruler marks its front every few minutes." },
+    { "at": { "moment": "start" }, "action": "prompt", "text": "Set the environment controller: a short cold, dry pulse at a fixed interval. Three pulses, then nothing.", "tool": "environmentController" },
+    { "at": { "moment": "start" }, "action": "pauseUntil", "tool": "environmentController" },
+    { "at": { "moment": "firstToolUse" }, "action": "prompt", "text": "Each pulse, it slows. Watch the ruler marks bunch up." },
+    { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "No pulse came, and it slowed anyway, right on schedule. It kept time." }
+  ],
+  "success": {
+    "detectors": [{ "id": "physarum.d7", "mode": "final", "pending": true, "params": { "pulses": 3, "window": 0.2 } }],
+    "description": "After three pulses at the chosen interval stop, the front slows on its own within 20% of an interval of the time the next pulse would have come (D7)."
+  },
+  "medals": {
+    "bronze": { "label": "Saw it coming", "description": "At least one spontaneous slowdown on schedule after the pulses stopped.", "all": [{ "metric": "pass", "op": "==", "value": true }] },
+    "silver": { "label": "Keeps good time", "description": "Bronze, with slowdowns at half or more of the expected times you watched.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "anticipate.hitRate", "op": ">=", "value": 0.5 }] },
+    "gold": { "label": "One-shot recall", "description": "Silver, and after the rhythm faded, a single new pulse brought the timed slowdowns back.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "anticipate.hitRate", "op": ">=", "value": 0.5 }, { "metric": "anticipate.recall", "op": "==", "value": true }] }
+  },
+  "card": {
+    "title": "Amoebae anticipate periodic events",
+    "setup": "Tetsu Saigusa, Atsushi Tero, Toshiyuki Nakagaki and Yoshiki Kuramoto let a plasmodium crawl along a narrow lane of agar in a warm, humid chamber and tracked how fast its front moved. Then they made conditions briefly worse, cooler and drier, for a few minutes at a time, three times at a fixed interval. Each time, the mold slowed down.",
+    "finding": "After the pulses stopped, the mold slowed down on its own at about the moment the next pulse would have arrived, as if it expected it. These spontaneous slowdowns faded after a while. Then, after a quiet spell, one single new pulse was enough to bring the timed slowdowns back. The effect was seen at intervals of about 30 to 90 minutes. The authors explained it with a model in which the cell carries many internal rhythms of different periods, and the pulses pick out and strengthen the ones that match.",
+    "inGame": "Set the environment controller to send cold, dry pulses at a fixed interval and watch the front stall each time. Then stop the pulses. You pass when the mold slows at the expected time even though nothing happened. Gold asks for the paper's one-shot recall as well.",
+    "numbers": [
+      { "label": "Pulses before the test", "value": "3", "approximate": false },
+      { "label": "Intervals tested", "value": "about 30 to 90 minutes", "approximate": true },
+      { "label": "Normal chamber", "value": "about 26 C, 90% humidity", "approximate": true },
+      { "label": "Pulse", "value": "about 10 minutes, cooler and drier", "approximate": true }
+    ],
+    "citations": [
+      { "text": "Saigusa T, Tero A, Nakagaki T, Kuramoto Y. Amoebae anticipate periodic events. Physical Review Letters 100:018101 (2008).", "doi": "10.1103/PhysRevLett.100.018101" }
+    ],
+    "illustration": "assets/art/cards/level8.jpg"
+  },
+  "unlocks": ["environmentController", "nextLevel"],
+  "vo": { "brief": "L8-BRIEF", "matched": "L8-MATCHED", "beat": "L8-BEAT", "missed": "L8-MISSED" }
+}

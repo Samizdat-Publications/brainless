@@ -4,12 +4,13 @@
 // the scalpel line, the tool cursor) and city labels.
 import './hud.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { hud, guidance, resultsSlot, ALL_TOOLS, type PillId, type ToolId } from '../../app/state.ts';
+import { hud, guidance, resultsSlot, ALL_TOOLS, PANEL_TOOLS, LINE_TOOLS, type PillId, type PulseSchedule, type ToolId } from '../../app/state.ts';
 import { SPEEDS, clockParts, formatX } from '../../app/speed.ts';
-import { TOOL_KEY_OF, currentExperimentId, getCanvas, getLook, goToMenu, listExperiments, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, type CutLine } from '../../app/shell.ts';
-import { dishToScreen } from '../../app/tools.ts';
+import { TOOL_KEY_OF, applyPulseSchedule, applyStrain, currentExperimentId, getCanvas, getLook, goToMenu, listExperiments, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, type CutLine } from '../../app/shell.ts';
+import { dishToScreen, hasPulseHook } from '../../app/tools.ts';
+import { STRAINS } from '../../data/strains.ts';
 import { sfx } from '../../app/sfx.ts';
-import { Button, Chip, Label, Tip, cx, inkFlash } from '../kit/kit.tsx';
+import { Button, Chip, Label, Segmented, Tip, cx, inkFlash } from '../kit/kit.tsx';
 import { ToolDrawing } from '../kit/icons.tsx';
 
 function GuidanceCard() {
@@ -123,14 +124,88 @@ const TOOL_INFO: Record<ToolId, { name: string; verb: string; tip: string }> = {
   projector: { name: 'Projector', verb: 'paint light', tip: 'Drag to paint light on the agar. The mold pulls away from light.' },
   salt: { name: 'Salt', verb: 'drop a crystal', tip: 'Click to drop a salt crystal. The mold avoids salty agar.' },
   scalpel: { name: 'Scalpel', verb: 'cut tubes', tip: 'Drag a line across tubes to cut them. Watch the network reroute.' },
+  tablets: { name: 'Tablets', verb: 'place a food tablet', tip: 'Food tablets in five protein to carbohydrate ratios, color coded from sugary blue to protein-rich red. Pick a ratio, then click the agar.' },
+  bridge: { name: 'Bitter bridge', verb: 'drag a bitter strip', tip: 'Drag to lay a narrow agar strip laced with quinine. The mold hates it at first, and gets used to it with practice.' },
+  fuse: { name: 'Fuse', verb: 'drag from one plasmodium to another', tip: 'Drag between two plasmodia to bring them together. Once a vein joins them they become one, and share what they have learned.' },
+  env: { name: 'Environment', verb: 'set the pulse schedule', tip: 'Schedule short cold or dry pulses at a fixed interval. Each pulse slows the mold down. Then stop them and watch.' },
+  strain: { name: 'Strains', verb: 'choose a strain', tip: 'Switch the culture to another strain: a different appetite for exploring, speed and color. Each comes with a field note.' },
 };
+
+/** Food tablet ratios (mirrors TABLET_RATIOS in src/render/food.ts; kept here so the HUD does not load three). */
+export const TABLETS: readonly { label: string; color: string; tip: string }[] = [
+  { label: '1:3', color: '#2f6fd0', tip: 'One part protein to three parts carbohydrate: sugary.' },
+  { label: '1:2', color: '#1f9e9a', tip: 'One part protein to two parts carbohydrate.' },
+  { label: '1:1', color: '#6f5fd0', tip: 'Equal protein and carbohydrate.' },
+  { label: '2:1', color: '#b04fae', tip: 'Two parts protein to one: the mix it grows best on (Dussutour et al. 2010).' },
+  { label: '3:1', color: '#d04a72', tip: 'Three parts protein to one: protein-rich.' },
+];
+
+function TabletCard() {
+  const r = hud.tabletRatio.value;
+  return (
+    <div class="bl-toolcard bl-card bl-paper bl-enter">
+      <Label>Tablet ratio, protein : carbohydrate</Label>
+      <div class="bl-chips">
+        {TABLETS.map((t, i) => (
+          <Tip up text={t.tip}>
+            <Chip on={r === i} onClick={() => { hud.tabletRatio.value = i; }}><span class="bl-swatch" style={{ background: t.color }} />{t.label}</Chip>
+          </Tip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const INTERVALS = [15, 30, 45, 60, 75, 90] as const;
+const DURATIONS = [5, 10, 15] as const;
+const COUNTS = [1, 2, 3, 5, 0] as const;
+
+function EnvCard() {
+  const s = hud.pulse.value;
+  const [hooked, setHooked] = useState(() => hasPulseHook(getLook()));
+  const set = (p: Partial<PulseSchedule>) => {
+    hud.pulse.value = { ...hud.pulse.value, ...p };
+    if (hud.pulse.value.running) setHooked(applyPulseSchedule());
+  };
+  const run = (on: boolean) => { hud.pulse.value = { ...hud.pulse.value, running: on }; setHooked(applyPulseSchedule()); };
+  return (
+    <div class="bl-toolcard bl-card bl-paper bl-enter">
+      <Label>Environment controller</Label>
+      <div class="bl-toolcard-row"><span class="bl-toolcard-k">Every</span><div class="bl-chips">{INTERVALS.map((m) => <Chip on={s.intervalMin === m} onClick={() => set({ intervalMin: m })}>{m} min</Chip>)}</div></div>
+      <div class="bl-toolcard-row"><span class="bl-toolcard-k">For</span><div class="bl-chips">{DURATIONS.map((m) => <Chip on={s.durationMin === m} onClick={() => set({ durationMin: m })}>{m} min</Chip>)}</div></div>
+      <div class="bl-toolcard-row"><span class="bl-toolcard-k">Pulse</span><Segmented value={s.kind} options={[{ id: 'cold', label: 'Cold' }, { id: 'dry', label: 'Dry' }, { id: 'both', label: 'Cold and dry' }]} onChange={(k) => set({ kind: k })} /></div>
+      <div class="bl-toolcard-row"><span class="bl-toolcard-k">Pulses</span><div class="bl-chips">{COUNTS.map((n) => <Chip on={s.count === n} onClick={() => set({ count: n })}>{n === 0 ? 'until stopped' : String(n)}</Chip>)}</div></div>
+      <div class="bl-toolcard-row">
+        {s.running ? <Button onClick={() => run(false)}>Stop the pulses</Button> : <Button onClick={() => run(true)}>Start the pulses</Button>}
+        <span class="bl-toolcard-note">{hooked ? (s.running ? `Pulsing every ${s.intervalMin} min.` : 'Off.') : 'The pulse hardware is not wired to this dish yet.'}</span>
+      </div>
+    </div>
+  );
+}
+
+function StrainCard() {
+  const cur = hud.strain.value;
+  const s = STRAINS.find((x) => x.id === cur) ?? STRAINS[0]!;
+  return (
+    <div class="bl-toolcard bl-card bl-paper bl-enter">
+      <Label>Strain</Label>
+      <div class="bl-chips is-wrap">
+        {STRAINS.map((x) => <Chip on={x.id === cur} onClick={() => applyStrain(x.id)}><span class="bl-swatch" style={{ background: x.tint }} />{x.name}</Chip>)}
+      </div>
+      <p class="bl-toolcard-note is-field">{s.fieldNote}</p>
+    </div>
+  );
+}
 
 function ToolTray() {
   const tool = hud.tool.value; const allowed = hud.toolsAllowed.value;
   const uses = hud.toolUses.value;
   return (
     <div class="bl-tray">
-      <div class="bl-tray-felt">
+      {tool === 'tablets' && <TabletCard />}
+      {tool === 'env' && <EnvCard />}
+      {tool === 'strain' && <StrainCard />}
+      <div class={cx('bl-tray-felt', ALL_TOOLS.length > 6 && 'is-dense')}>
         {ALL_TOOLS.map((t) => {
           const ok = allowed.includes(t);
           const on = tool === t;
@@ -149,7 +224,9 @@ function ToolTray() {
         })}
       </div>
       <div class={cx('bl-tray-hint', tool && 'is-on')}>
-        {tool ? <>In hand: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} on the dish. <span class="bl-key">Esc</span> puts it down.</> : 'Pick up a tool from the tray.'}
+        {tool ? (PANEL_TOOLS.has(tool)
+          ? <>Open: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} above. <span class="bl-key">Esc</span> closes it.</>
+          : <>In hand: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} on the dish. <span class="bl-key">Esc</span> puts it down.</>) : 'Pick up a tool from the tray.'}
       </div>
     </div>
   );
@@ -183,7 +260,7 @@ function DishFx() {
   return (
     <div class="bl-fx" ref={layer}>
       <div ref={ring} class={cx('bl-cursor', t && `is-${t}`)}><span /></div>
-      {cut && <svg class="bl-cut"><line x1={cut.a.x} y1={cut.a.y} x2={cut.b.x} y2={cut.b.y} /></svg>}
+      {cut && <svg class={cx('bl-cut', t && LINE_TOOLS.has(t) && `is-${t}`)}><line x1={cut.a.x} y1={cut.a.y} x2={cut.b.x} y2={cut.b.y} /></svg>}
     </div>
   );
 }

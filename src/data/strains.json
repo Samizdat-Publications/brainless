@@ -1,0 +1,45 @@
+{
+  "note": "Strain presets (DESIGN section 8). Each genome is a set of overrides on src/sim/physarum/params.ts defaults; only parameters that exist there. These are game strains with invented names, tuned for play: real Physarum polycephalum isolates do differ in growth and foraging, but these are not models of particular isolates.",
+  "strains": [
+    {
+      "id": "default",
+      "name": "Lab Standard",
+      "tint": "#F6E27A",
+      "unlock": null,
+      "genome": {},
+      "fieldNote": "The culture every experiment in the notebook starts from. Bright lemon, even tempered, as happy to explore as to settle. Every other strain is described against this one."
+    },
+    {
+      "id": "wanderer",
+      "name": "Wanderer",
+      "tint": "#FBEA8C",
+      "unlock": { "level": "level1", "tier": "gold" },
+      "genome": { "SA": 0.8, "turnNoise": 0.12, "frontNoise": 0.1, "frontTrail": 0.35, "wTrail": 0.7, "exploreHours": 2 },
+      "fieldNote": "Pale and restless. It fans out wide and keeps searching long after it has found food, so it is slow to commit and slow to prune, but hard to fool with a dead end. Good for big, empty dishes."
+    },
+    {
+      "id": "homebody",
+      "name": "Homebody",
+      "tint": "#EDB52E",
+      "unlock": { "level": "level3", "tier": "gold" },
+      "genome": { "SA": 0.45, "wTrail": 1.5, "wChemo": 5, "exploreHours": 0.25, "frontNoise": 0 },
+      "fieldNote": "A deeper yellow that follows its own trail and smells food from further off. It commits early and builds lean networks quickly, and it sometimes settles on the first good thing it finds instead of the best."
+    },
+    {
+      "id": "sprinter",
+      "name": "Sprinter",
+      "tint": "#F3C93F",
+      "unlock": { "level": "level6", "tier": "gold" },
+      "genome": { "SS": 1.3, "frontSpeed": 0.7, "divProb": 0.26, "starveRate": 0.08, "starveHours": 4 },
+      "fieldNote": "Fast at the front and quick to grow, and it burns through its reserves to do it. It covers a dish noticeably faster, then needs feeding sooner. Starve it and it dries out early."
+    },
+    {
+      "id": "shade",
+      "name": "Shade Dweller",
+      "tint": "#E39A1A",
+      "unlock": { "level": "level9", "tier": "gold" },
+      "genome": { "wLight": 14, "lightDeath": 0.08, "turnNoise": 0.04 },
+      "fieldNote": "A deep orange culture that takes light badly: it pulls away from even a faint glow and dies back fast under the lamp. Perfect for light-mask maps, where the sea and the mountains must stay empty."
+    }
+  ]
+}

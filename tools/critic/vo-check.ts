@@ -2,7 +2,7 @@
 // Gemini Flash with a rubric (scientific accuracy against the cited papers, charm, speakability,
 // length) and writes qa/results/vo-check.json. Dry run by default; --yes spends.
 //
-//   npx tsx tools/critic/vo-check.ts [--yes] [--max-usd 0.5] [--model M] [--out FILE] [--script FILE]
+//   npx tsx tools/critic/vo-check.ts [--yes] [--max-usd 0.5] [--model M] [--out FILE] [--script FILE] [--milestone M5]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +23,12 @@ export const VO_FACTS = `Verified facts (from the papers, via the project's scie
 - Nakagaki, Yamada and Toth 2000, Nature 407:470: maze cut from plastic film on agar; pieces of plasmodium filled it and fused; two agar food blocks at start and end. After about 4 h dead ends shrank; about 4 h later (about 8 h total) one thick tube on the shortest route. Four routes (corridors alpha1 41 mm, alpha2 33 mm, then beta1 44 mm, beta2 45 mm; totals 77, 78, 85, 86 mm). The shorter alpha2 was always used whenever a path formed (17 of 19 trials); 2 of 19 trials formed no connecting tube; beta1 and beta2 chosen about equally.
 - Tero et al. 2010, Science 327:439 (authors include Atsushi Tero and Toshiyuki Nakagaki): 36 oat flakes at towns around Tokyo, panel 17 cm wide, plasmodium started on Tokyo; sea and lakes illuminated (light repels the mold) to keep it on land; final network at about 26 h after it first covered much of the land. Rail: cost TL_MST about 1.8, transport MD_MST 0.85, 4% of single-link failures disconnect (fault tolerance 0.96). Mold (n = 21): TL 1.75 +/- 0.30, MD 0.85 +/- 0.04, illuminated molds disconnect on 14 +/- 4% of failures. Model: tube conductivity grows with flux, decays otherwise.
 - Adamatzky et al. 2013 (Int J Parallel, Emergent and Distributed Systems 28:230; Andrew Adamatzky, University of the West of England, Bristol, with 14 co-authors): 14 regions (Africa, Australia, Belgium, Brazil, Canada, China, Germany, Iberia, Italy, Malaysia, Mexico, Netherlands, UK, USA). Agar cut to each region's shape in 120 or 220 mm square dishes; oat flakes at the most populated urban areas (UK 10, Italy 11, USA 20, Germany 21, Iberia 23); plasmodium inoculated in the capital; dark, 22 to 25 C. Mold networks matched motorways at least partly; best matches Belgium, Canada and China. Comparisons used graph measures (cycles, cohesion, shortest paths, diameter, Harary and Randic indices), not Tero's three measures.
-- The game itself: in level 4 the dish is cut by light (outside the country is lit), players see a similarity score plus Tero's three measures. Level 3 medals compare with rail values 1.8, 0.85, 0.96.`;
+- Reid, Latty, Dussutour and Beekman 2012, PNAS 109:17490 (Chris Reid, University of Sydney group): U-shaped acetate trap (base 5.2 cm, arms 3.5 cm) between plasmodium and food; 24 molds per condition, up to 120 h. The mold avoids extracellular slime it has already deposited, acting as an externalized spatial memory. Plain agar: 23 of 24 (96%) reached the goal; agar pre-coated with slime: 8 of 24 (33%); successful molds were faster on plain agar.
+- Dussutour, Latty, Beekman and Simpson 2010, PNAS 107:4607 (Audrey Dussutour, Stephen Simpson): 35 foods varying protein:carbohydrate and concentration (40, 80, 160 g/L); growth best at about 2 protein : 1 carbohydrate; given two imbalanced foods the plasmodium spread over both to reach a balanced intake near 2:1; an 11-food choice test, biomass on foods between 1:1 and 2:1; none survived above 60 g/L glucose.
+- Boisseau, Vogel and Dussutour 2016, Proc R Soc B 283:20160446 (Toulouse, CNRS): agar bridge (13 mm long, 15 mm wide) laced with quinine 4 mM or caffeine 1 mM between plasmodium and food; crossings daily days 1 to 5, test day 6, 2 rest days, test day 9; hesitation declined exponentially with exposures (habituation); partial recovery after 2 days of rest. Vogel and Dussutour 2016, Proc R Soc B 283:20162382: molds habituated to salt fused with naive ones; transfer after about 3 h of fusion (not at 1 h), when a vein formed at the fusion point; one habituated mold sufficed in groups of 3 or 4.
+- Saigusa, Tero, Nakagaki and Kuramoto 2008, PRL 100:018101 (Tetsu Saigusa, Toshiyuki Nakagaki): plasmodium migrating along a narrow agar lane; three periodic pulses of cooler, drier conditions slowed it; after the pulses stopped it slowed spontaneously at the time the next pulse would have come; the response faded, and a single later pulse brought it back (one-shot recall). Intervals about 30 to 90 min (approximate). Model: many internal oscillators of different periods.
+- Latty and Beekman 2011, Proc R Soc B 278:539 (Tanya Latty, Madeleine Beekman): choice of three 28 mm oatmeal agar discs; easy 10/6/2% oatmeal, hard 10/8/6%; light stress about 6600 lux versus 43 lux, and 24 h starvation as a second stress. On hard choices light-stressed molds tended to decide faster (interaction p = 0.07); on easy choices light slowed them. Fast decisions were associated with choosing the worst option. Light did not significantly change accuracy; starved molds chose the best disc more often. Best disc chosen 79% (easy), 54% (hard).
+- The game itself: in level 4 the dish is cut by light (outside the country is lit), players see a similarity score plus Tero's three measures. Level 3 medals compare with rail values 1.8, 0.85, 0.96. Level 5 runs fresh and slime-coated traps side by side; level 6 uses food tablets of five ratios (1:3 to 3:1); level 7 trains on a bitter bridge, then the player cuts and fuses molds; level 8 uses an environment controller to send pulses; level 9 runs the hard choice with and without a lamp.`;
 
 export const VO_SYSTEM = 'You are a script editor and science fact-checker for a video game about slime mold experiments. You review voice-memo lines read by a warm, dryly funny lab PI. Be specific and honest; do not praise to be kind.';
 
@@ -102,6 +107,7 @@ const OPTIONS = {
   model: { type: 'string' },
   out: { type: 'string' },
   script: { type: 'string' },
+  milestone: { type: 'string' },
 } as const;
 
 export async function runVoCheck(argv: string[], root = repoRoot()): Promise<number> {
@@ -152,7 +158,7 @@ export async function runVoCheck(argv: string[], root = repoRoot()): Promise<num
     recordSpendOnly(root, {
       id: `vo-check-${date.replace(/[:.]/g, '-')}`, date: date.slice(0, 10), tool: 'Gemini critic', model,
       prompt: 'VO script check over docs/VO_SCRIPT.md', usd, output: 'qa/results/vo-check.json', status: 'draft',
-      notes: `${lines.length} lines`, milestone: 'M4',
+      notes: `${lines.length} lines`, milestone: flags.milestone ?? 'M5',
     });
     return 0;
   } catch (e) {

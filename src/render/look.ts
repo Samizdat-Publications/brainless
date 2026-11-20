@@ -20,6 +20,8 @@ import { World, type ViewName } from './world.ts';
 import { PRESETS, highwaysPreset, type Preset, type LevelId } from './presets.ts';
 import { panTest, zoomTest, staticTest, type FlickerHooks } from './flicker.ts';
 import { buildLevel } from './level.ts';
+import { FruitingLayer } from './fruiting.ts';
+import type { FoodKind } from './food.ts';
 import { NetworkOverlay, OVERLAY_COLORS, type LayerStyle } from './overlay.ts';
 import { AnalysisClient } from '../analysis/client.ts';
 import { scoreNetwork, type NetworkScore } from '../analysis/metrics.ts';
@@ -77,6 +79,10 @@ export interface LookApi {
   /** Level presets: the harness scenario run behind the dish, and its consolidation worker. */
   run: PhysarumRun | null;
   consolidation: ConsolidateClient | null;
+  /** Sporulation fruiting bodies (render/fruiting.ts): grow(points), clear(). */
+  fruiting: FruitingLayer;
+  /** Dev: plants n fruiting bodies at random nodes of the live network (random gel cells if none). Query flag fruit=N does this after warm-up. */
+  devFruit(n: number): Promise<number>;
 }
 
 export interface LookOptions {
@@ -111,6 +117,8 @@ export interface LookShellApi {
    * speed sees exactly the run its detector was tuned on.
    */
   externalStepping: boolean;
+  /** Sim food ids drawn as tablets or salt instead of oats (the tray marks the food it places). */
+  readonly foodKinds: Map<number, FoodKind>;
   /** Named places for city labels (Tokyo towns, a country's urban areas), dish units. */
   places: { name: string; x: number; y: number }[];
   /** Drawing-buffer scale against the CSS size times devicePixelRatio (quality tier). */
@@ -184,7 +192,9 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (k.startsWith('x.') && pu[k.slice(2)]) pu[k.slice(2)]!.value = Number(v);
   }
 
-  const fieldFood = () => sim.food.filter((f) => !isHidden(f.id)).map((f) => ({ id: f.id, kind: 'oat' as const, ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: (f.r / size) * (preset.oatScale ?? 1), remaining: (f.P + f.C) / Math.max(1e-6, f.P0 + f.C0) }));
+  /** Food drawn as something other than an oat (tablets from the tray), by sim food id. */
+  const foodKinds = new Map<number, FoodKind>();
+  const fieldFood = () => sim.food.filter((f) => !isHidden(f.id)).map((f) => ({ id: f.id, kind: foodKinds.get(f.id) ?? ('oat' as const), ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: (f.r / size) * (preset.oatScale ?? 1), remaining: (f.P + f.C) / Math.max(1e-6, f.P0 + f.C0) }));
   const syncCpu = () => {
     world.food.sync(fieldFood());
     const c = sim.tracker.colonies[0];
@@ -204,6 +214,8 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   }
   const overlay = new NetworkOverlay();
   world.scene.add(overlay.group);
+  const fruiting = new FruitingLayer({ seed });
+  world.scene.add(fruiting.group);
   const foodPoints = () => sim.food.map((f) => ({ x: f.x / size, y: f.y / size, r: f.r / size }));
   const proximity: Record<string, (p: { x: number; y: number }[]) => Graph> = { mst: mstGraph, gabriel: gabrielGraph, rng: rngGraph, delaunay: delaunayGraph };
   // Proximity graphs over the towns (visible food; the maze blocks are not towns).
@@ -279,6 +291,22 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       analysisBusy = false;
     }
   };
+  /** Dev shot for the fruiting bodies: n at random network nodes (or random well-covered gel cells). */
+  const devFruit = async (n: number): Promise<number> => {
+    let rnd = (seed * 2654435761) >>> 0;
+    const rand = () => { rnd = (Math.imul(rnd ^ (rnd >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0; return rnd / 4294967296; };
+    const live = await analyzeNow();
+    const pts = (live?.graph.nodes ?? []).map((p) => ({ x: p.x, y: p.y }));
+    if (pts.length < n) {
+      const { grid, w } = await readGel();
+      for (let i = 0; i < grid.length; i++) if (grid[i]! > 0.4) pts.push({ x: ((i % w) + 0.5) / w, y: (Math.floor(i / w) + 0.5) / w });
+    }
+    const pick: { x: number; y: number }[] = [];
+    while (pick.length < n && pts.length > 0) pick.push(...pts.splice(Math.floor(rand() * pts.length), 1));
+    fruiting.grow(pick);
+    await fruiting.ready;
+    return pick.length;
+  };
   const setOverlay = (name: OverlayName, on: boolean): void => {
     if (!overlay.has(name) && on) {
       const g: Graph | null = name === 'rail' ? (preset.level === 'tokyo' ? TOKYO.rail.graph : preset.realGraph ?? null)
@@ -302,7 +330,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
     simRate: null, maxSpf: 160, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
-    consolidationListeners: new Set(), externalStepping: false,
+    consolidationListeners: new Set(), externalStepping: false, foodKinds,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
       for (const n of ['mst', 'gabriel', 'rng', 'delaunay'] as const) if (overlay.has(n)) overlay.setLayer(n, proximity[n]!(towns()), OVERLAY_STYLE[n]);
@@ -316,6 +344,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       analysis?.dispose();
       results?.root.remove();
       overlay.group.removeFromParent();
+      fruiting.dispose();
       void device.queue.onSubmittedWorkDone().then(() => {
         world.renderer.dispose();
         gel.destroy();
@@ -428,7 +457,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       world.setFlickerMode(false);
       return { size: [canvas.width, canvas.height], zoom: world.zoom, pan, zoom_: zoom, static: { ours: staticOurs, noEma: staticNoEma, frozen } };
     },
-    overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(), run, consolidation,
+    overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(), run, consolidation, fruiting, devFruit,
   };
   const ovQuery = q.get('ov') ?? (preset.level === 'tokyo' ? 'rail' : '');
   for (const name of ovQuery.split(',').filter(Boolean)) if ((OVERLAY_NAMES as string[]).includes(name)) setOverlay(name as OverlayName, true);
@@ -458,6 +487,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     world.floor.uniforms.time.value += dt;
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
     world.update(dt);
+    fruiting.update(dt);
     overlay.update(canvas.width, canvas.height, world.view === 'macro' ? world.zoom : 1);
     // Live extraction about once a second while someone is looking at it.
     analysisClock += dt;
@@ -512,6 +542,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   if (warm > 0) await api.runSteps(warm);
   warmTarget = 0;
   syncCpu();
+  if (q.has('fruit')) await devFruit(num('fruit', 40));
   window.__LOOK__ = api;
   api.ready = true;
   if (statusEl) statusEl.textContent = '';
