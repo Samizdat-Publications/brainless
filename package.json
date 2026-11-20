@@ -23,7 +23,8 @@
     "prepare": "simple-git-hooks",
     "qa:shots": "node tools/qa/shots.mjs",
     "qa:perf": "node tools/qa/shots.mjs --perf-only",
-    "qa:play": "node tools/qa/playthrough.mjs"
+    "qa:play": "node tools/qa/playthrough.mjs",
+    "qa:stl": "tsx tools/qa/stl-validate.ts"
   },
   "simple-git-hooks": {
     "pre-commit": "node tools/hooks/pre-commit.mjs",
