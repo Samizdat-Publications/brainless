@@ -146,7 +146,7 @@ export function MapLabPanel() {
       <h3 class="bl-ml-panel-t">{map.title}</h3>
       <div class="bl-ml-score">
         <span class="bl-ml-big">{s ? pct(s.road) : '-'}</span>
-        <span class="bl-ml-big-l">of its town links match the real roads{s ? ` (${s.reached} of ${s.towns} towns linked)` : ''}</span>
+        <span class="bl-ml-big-l">of its town links match the real roads now{s ? ` (${s.reached} of ${s.towns} towns linked)` : ''}</span>
       </div>
       <table class="bl-ml-table">
         <thead><tr><th /><th>Cost</th><th>Travel</th><th>Fault tol.</th></tr></thead>
@@ -155,7 +155,7 @@ export function MapLabPanel() {
           <tr class="is-real"><td>Roads</td><td>{f2(r.tl)}</td><td>{f2(r.md)}</td><td>{f2(r.ft)}</td></tr>
         </tbody>
       </table>
-      <Pencil class="bl-ml-note">{fin ? `Judged at hour ${JUDGE_HOURS.toFixed(0)}.` : `Judged at hour ${JUDGE_HOURS.toFixed(0)}; it keeps growing after.`}{best ? ` Best ${pct(best.road)}.` : ''}</Pencil>
+      <Pencil class="bl-ml-note">{fin ? `Now, at hour ${s ? s.hours.toFixed(0) : '-'}. Judged on day one (hour ${JUDGE_HOURS.toFixed(0)}): ${pct(fin.road)}.` : `Live. It is judged at hour ${JUDGE_HOURS.toFixed(0)} and keeps growing after.`}{best ? ` Your best day one: ${pct(best.road)}.` : ''}</Pencil>
       <div class="bl-ml-actions">
         <Chip dot on={roadsOn} onClick={() => setOverlay('rail', !roadsOn)}>Real roads</Chip>
         <Button quiet onClick={() => void exportPoster()} disabled={!!ml.busy.value}>Poster</Button>

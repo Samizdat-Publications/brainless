@@ -90,6 +90,23 @@ try {
   await waitFor(page, () => window.__MAPLAB__.ml.preview.value?.id?.startsWith('at-'), null, 30000, 'custom window preview');
   step('custom window', { title: await page.evaluate(() => window.__MAPLAB__.ml.preview.value.title), towns: await page.evaluate(() => window.__MAPLAB__.ml.preview.value.nodes.length) });
   await page.screenshot({ path: `${OUT}/maplab-custom.png` });
+  // Stencils (toy box, Sandbox): a word as food, then a word as light.
+  await page.evaluate(() => window.__APP__.startSandbox());
+  await waitFor(page, () => window.__APP__.mode.value === 'sandbox' && !window.__APP__.loading.value.visible, null, 300000, 'sandbox');
+  await sleep(800);
+  if (!(await page.locator('.bl-toy-word').count())) await page.locator('.bl-toy-lid').click();
+  await page.locator('.bl-toy-word').fill('SLIME');
+  const food0 = await page.evaluate(() => window.__APP__.getLook().sim.food.length);
+  await page.locator('.bl-toy-stencil .bl-chip', { hasText: 'Lay the word' }).click();
+  await waitFor(page, (n) => window.__APP__.getLook().sim.food.length > n + 20, food0, 20000, 'stencil oats');
+  await page.locator('.bl-toy-stencil .bl-chip', { hasText: 'As light' }).click();
+  await page.locator('.bl-toy-word').fill('HI');
+  await page.locator('.bl-toy-stencil .bl-chip', { hasText: 'Lay the word' }).click();
+  await waitFor(page, () => /lit from below/.test(window.__APP__.hud.toast.value ?? ''), null, 20000, 'stencil light');
+  await page.evaluate(() => { window.__APP__.hud.speed.value = '100x'; });
+  await sleep(6000);
+  await page.screenshot({ path: `${OUT}/stencil-sandbox.png` });
+  step('stencils', { oats: (await page.evaluate(() => window.__APP__.getLook().sim.food.length)) - food0, path: `${OUT}/stencil-sandbox.png` });
   out.ok = errors.length === 0;
 } catch (e) {
   step('FAIL', { error: e instanceof Error ? e.message : String(e) });

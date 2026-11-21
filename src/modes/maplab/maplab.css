@@ -25,7 +25,7 @@
 .bl-ml-foot { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; border-top: 1px solid var(--ink-15); padding-top: 0.7rem; }
 .bl-ml-preview { font: 400 0.95rem/1.3rem var(--serif); color: var(--ink-80); }
 
-.bl-ml-panel { position: absolute; right: 1.6rem; top: 5.2rem; width: 19.5rem; padding: 0.9rem 1.1rem 1rem; pointer-events: auto; transform: rotate(0.6deg); }
+.bl-ml-panel { position: absolute; right: 1.6rem; top: 13.4rem; width: 19.5rem; padding: 0.9rem 1.1rem 1rem; pointer-events: auto; transform: rotate(0.6deg); }
 .bl-ml-panel-head { display: flex; align-items: center; justify-content: space-between; height: 1.5rem; }
 .bl-ml-panel-t { margin: 0.2rem 0 0.4rem; font: 700 1.25rem/1.5rem var(--serif); }
 .bl-ml-score { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.5rem; }

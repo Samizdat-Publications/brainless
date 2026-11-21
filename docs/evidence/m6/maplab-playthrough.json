@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-21T19:38:56.476Z",
+  "date": "2026-11-21T19:48:40.992Z",
   "size": [
     2560,
     1440
@@ -17,13 +17,13 @@
     },
     {
       "name": "judged",
-      "realSeconds": 13,
+      "realSeconds": 16,
       "hours": 26,
-      "road": 0.5862068965517241,
-      "overlap": 0.6092133338026415,
-      "tl": 1.8240983053820317,
-      "md": 0.8822148422701303,
-      "ft": 0.875,
+      "road": 0.5357142857142857,
+      "overlap": 0.5195320777785487,
+      "tl": 2.0139972068278005,
+      "md": 0.878698645203626,
+      "ft": 0.8372093023255813,
       "reached": 16,
       "towns": 16
     },
@@ -36,7 +36,7 @@
       "path": "qa/shots/m6/poster-ohio.png",
       "width": 3600,
       "height": 4800,
-      "bytes": 1915057
+      "bytes": 1915177
     },
     {
       "name": "stl",
@@ -49,7 +49,7 @@
       "flippedEdges": 0,
       "degenerate": 0,
       "euler": 2,
-      "volumeMm3": 46651.57488516774,
+      "volumeMm3": 46699.53069397893,
       "size": [
         150,
         150,
@@ -61,6 +61,11 @@
       "name": "custom window",
       "title": "Around Paris",
       "towns": 20
+    },
+    {
+      "name": "stencils",
+      "oats": 110,
+      "path": "qa/shots/m6/stencil-sandbox.png"
     }
   ],
   "ok": true,
