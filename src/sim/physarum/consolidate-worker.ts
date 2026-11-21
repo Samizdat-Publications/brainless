@@ -5,6 +5,7 @@
 // same thickness grid the way detector D3 does (results panel).
 
 import { Consolidator } from './consolidate.ts';
+import { computeDyeFlow } from './dye-flow.ts';
 import { d3Options, measureD3 } from './detectors/d3.ts';
 import { d2Options, measureD2 } from './detectors/d2.ts';
 import { highwaysOptions, measureHighways } from './detectors/highways.ts';
@@ -58,6 +59,18 @@ scope.onmessage = (ev: MessageEvent<ConsolidateWorkerRequest>): void => {
     return;
   }
   if (msg.type === 'reset') { cons?.reset(); return; }
+  if (msg.type === 'dye') {
+    // Dye tracer: needs no consolidator (the Sandbox has none), only the visible network.
+    try {
+      const t0 = performance.now();
+      const g = extractNetwork(msg.grid, msg.w, msg.w, msg.foods, msg.extract);
+      const f = computeDyeFlow(g, msg.x, msg.y, { size: msg.size });
+      scope.postMessage({ id: msg.id, ok: true, dye: { vx: f.vx, vy: f.vy, source: f.source, sinks: f.sinks, tubes: g.edges.length, ms: performance.now() - t0 } }, [f.vx.buffer, f.vy.buffer]);
+    } catch (err) {
+      scope.postMessage({ id: msg.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+    return;
+  }
   try {
     if (!cons) throw new Error('consolidate worker: not initialised');
     weights.length = 0;

@@ -356,6 +356,19 @@ Numbers on the card (shuttle streaming about 2 minutes, peak flow about 1 mm/s, 
 
 ---
 
+## Dye tracer: Taylor dispersion by shuttle streaming (Sandbox, D-018)
+
+**Source:** Alim K, Amselem G, Peaudecerf F, Brenner MP, Pringle A (2013). Random network peristalsis in *Physarum polycephalum* organizes fluid flows across an individual. *PNAS* 110(33):13306-13311. Not re-read for this pass; the summary is from the paper's abstract as remembered, to verify before a card quotes numbers.
+
+**In plain English:** the tubes contract in a slow peristaltic wave, so the cytoplasm inside sloshes back and forth (shuttle streaming) with a period of about two minutes. Each slosh drags fluid fast down the middle of a tube and slowly along its walls, so a dye front is smeared out along the tube far faster than molecular diffusion would spread it (Taylor dispersion), and the small net drift on top carries it across the whole organism.
+
+### What the game builds (M5, `src/sim/physarum/dye.ts`, `dye-flow.ts`, all approximate)
+- Flow field: the visible network is extracted from the gel, the tube under the drop is split at the drop point, and the Tero solver's Hagen-Poiseuille flows from there to every oat on the same network are summed (no oat reached: the three leaves farthest from the drop). Conductivity from tube thickness, D = thickness^4 (thickness taken as proportional to the radius: approximate). Mean speed in a tube is |Q| / sqrt(D) (lumen area goes as sqrt(D)), normalised so the fastest tube is 1, and rasterized along each tube with the solver raster's footprint. Recomputed every 5 sim minutes while dye is present.
+- Transport: u = speed x `dyeSpeed` (0.8 half-res cells per step in the fastest tube) x (`dyeNet` 0.3 + cos(2 pi t / `oscPeriod`)), so the dye sloshes with the shuttle period (120 sim s) and drifts net toward the oats. Finite-volume upwind, mass conserving; no flux into bare agar; dye in a cell the organism leaves goes to its organism neighbours. Diffusion `dyeDiff` 0.04 per step; photobleaching `dyeDecay` 0.0006 per step (half-life about 38 sim minutes). All of these are game choices tuned to read on screen, not measured values: the real shuttle speeds (around 1 mm/s at the peak) would carry dye across a dish in minutes.
+- Check (`npm run qa:dye`, `qa/results/dye.json`): after 300 steps (10 sim minutes) the dye's mass-weighted spread with flow is several times its spread with `dyeSpeed` 0 (diffusion only), and over 95% of the dye mass sits on organism cells.
+
+---
+
 ## Data sources
 
 | Data | Source | Licence | Used in |

@@ -13,7 +13,7 @@ import { createGpu } from '../core/gpu/device.ts';
 import { TimestampProfiler } from '../core/gpu/timestamps.ts';
 import { PhysarumSim } from '../sim/physarum/sim.ts';
 import { PhysarumRun } from '../sim/physarum/run.ts';
-import { ConsolidateClient, type ConsolidateReply } from '../sim/physarum/consolidate-client.ts';
+import { ConsolidateClient, DyeFlowClient, type ConsolidateReply } from '../sim/physarum/consolidate-client.ts';
 import { PARAM_INDEX, type ParamKey } from '../sim/physarum/params.ts';
 import { GelField } from './gelfield.ts';
 import { World, type ViewName } from './world.ts';
@@ -88,6 +88,10 @@ export interface LookApi {
   fruiting: FruitingLayer;
   /** Dev: plants up to n fruiting bodies where a sporulation would (fruitingPoints: network junctions first). Query flag fruit=N does this after warm-up. */
   devFruit(n: number): Promise<number>;
+  /** Dye tracer (M5 task 9): drops food colouring at p (dish units, radius r) and starts its flow field. */
+  dropDye(x: number, y: number, r: number): void;
+  /** The dye flow worker (last flow: source, sinks, tubes). */
+  dyeFlow: DyeFlowClient;
 }
 
 export interface LookOptions {
@@ -133,6 +137,11 @@ export interface LookShellApi {
 }
 
 declare global { interface Window { __LOOK__?: LookApi & LookShellApi } }
+
+/** Sim steps between dye flow refreshes while dye is present (150 steps = 5 sim minutes). */
+const DYE_FLOW_EVERY = 150;
+/** The dye flows along the network the player sees (the gel coverage, the live extraction's thresholds). */
+const DYE_EXTRACT = { threshold: 0.3, thresholdLow: 0.15 };
 
 function wrapTexture(tex: GPUTexture, mips: number): THREE.ExternalTexture {
   const ext = new THREE.ExternalTexture(tex);
@@ -185,7 +194,10 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const w = num('w', Math.round(canvas.clientWidth * devicePixelRatio) || 1920);
   const h = num('h', Math.round(canvas.clientHeight * devicePixelRatio) || 1080);
   canvas.width = w; canvas.height = h;
-  const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size });
+  // Dye tracer render texture (half-res, R = dye; written by sim.dye.encodeExport only while dye is present).
+  const dyeTex = device.createTexture({ label: 'dye', size: [size / 2, size / 2], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
+  const dyeFlow = new DyeFlowClient();
+  const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size, dyeTex: wrapTexture(dyeTex, 1) });
   await world.init();
   progress('assets', 0.45);
   await world.bench.ready.catch((e: unknown) => console.warn('bench props failed to load', e));
@@ -349,6 +361,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       disposed = true;
       for (const [t, type, fn] of listeners) t.removeEventListener(type, fn);
       consolidation?.dispose();
+      dyeFlow.dispose();
       analysis?.dispose();
       results?.root.remove();
       overlay.group.removeFromParent();
@@ -356,6 +369,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       void device.queue.onSubmittedWorkDone().then(() => {
         world.renderer.dispose();
         gel.destroy();
+        dyeTex.destroy();
         if (run) run.destroy(); else sim.destroy();
         device.destroy();
       });
@@ -472,6 +486,11 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       return { size: [canvas.width, canvas.height], zoom: world.zoom, pan, zoom_: zoom, static: { ours: staticOurs, noEma: staticNoEma, frozen } };
     },
     overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(), run, consolidation, fruiting, devFruit,
+    dyeFlow,
+    dropDye(x, y, r) {
+      sim.dropDye(x, y, r, gel.texture);
+      void dyeFlow.refresh(sim, readGel, DYE_EXTRACT).catch((e: unknown) => { if (!disposed) console.warn('dye flow failed', e); });
+    },
   };
   const ovQuery = q.get('ov') ?? (preset.level === 'tokyo' ? 'rail' : '');
   for (const name of ovQuery.split(',').filter(Boolean)) if ((OVERLAY_NAMES as string[]).includes(name)) setOverlay(name as OverlayName, true);
@@ -502,11 +521,15 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     const enc = device.createCommandEncoder();
     if (!api.paused && steps > 0) sim.encodeSteps(enc, steps, prof);
     sim.encodeExport(enc, prof);
+    const dye = sim.dye;
+    if (dye && (dye.active || dye.exportDirty)) dye.encodeExport(enc, dyeTex);
     gel.encode(enc, drawDt, prof?.writes('gel'));
     device.queue.submit([enc.finish()]);
     if (!api.paused && !api.externalStepping && frameNo % 10 === 0) void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); }).catch((e: unknown) => { if (!disposed) console.warn('colony update failed', e); });
     // Consolidation on the scenario's schedule, readbacks async and the solver in the worker, so no frame waits for it.
     if (!api.paused && !api.externalStepping && consolidation?.due(sim)) void consolidation.start(sim).catch((e: unknown) => { if (!disposed) console.warn('consolidation failed', e); });
+    // Dye flow follows the network: recomputed every DYE_FLOW_EVERY sim steps while dye is present (worker, async).
+    if (dye?.active && !dyeFlow.busy && sim.stepIndex - dyeFlow.lastStep >= DYE_FLOW_EVERY) void dyeFlow.refresh(sim, readGel, DYE_EXTRACT).catch((e: unknown) => { if (!disposed) console.warn('dye flow failed', e); });
     world.floor.uniforms.time.value += dt;
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
     world.update(dt);

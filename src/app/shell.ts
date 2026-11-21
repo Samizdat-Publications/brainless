@@ -4,9 +4,10 @@
 import { effect } from '@preact/signals';
 import type { Look } from './tools.ts';
 import { ToolApplier, screenToDish, type DishPoint } from './tools.ts';
-import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
+import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, SANDBOX_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
 import { AchievedMeter, adaptStepCap, simRateFor, type SpeedId } from './speed.ts';
 import { sfx } from './sfx.ts';
+import type { AttackKind } from './stress.ts';
 import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
 
 // ---------- experiments registry (the level flow registers real levels over these) ----------
@@ -189,7 +190,7 @@ export async function startExperiment(levelId: string): Promise<boolean> {
   const l = await loadDish(`preset=${def.preset}&view=macro${def.query ? `&${def.query}` : ''}`, `Experiment ${def.number}: ${def.title}`);
   if (!l) return false;
   currentExperiment = def.id;
-  hud.toolsAllowed.value = def.tools ?? ALL_TOOLS;
+  hud.toolsAllowed.value = def.tools ?? ALL_TOOLS.filter((t) => !SANDBOX_TOOLS.has(t));
   hud.tool.value = null;
   hud.guidanceOverride.value = null;
   hud.view.value = 'macro'; hud.lightBox.value = false;
@@ -298,8 +299,30 @@ let toolHook: ((tool: ToolId, p: DishPoint) => boolean) | null = null;
 /** Level scripts: handle a tool click on the dish (return true to skip the tool's default effect). */
 export function setToolHook(fn: ((tool: ToolId, p: DishPoint) => boolean) | null): void { toolHook = fn; }
 
-const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel', y: 'tablets', u: 'bridge', i: 'fuse', o: 'env', p: 'strain' };
-export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T', tablets: 'Y', bridge: 'U', fuse: 'I', env: 'O', strain: 'P' };
+const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel', y: 'tablets', u: 'bridge', i: 'fuse', o: 'env', p: 'strain', a: 'dye' };
+export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T', tablets: 'Y', bridge: 'U', fuse: 'I', env: 'O', strain: 'P', dye: 'A' };
+
+// ---------- live stress test (M5 task 9): the panel hears every attack made with the tools ----------
+const attackCbs = new Set<(kind: AttackKind, simSeconds: number) => void>();
+/** The stress test panel listens here: scalpel cuts, salt crystals and light strokes on the dish. */
+export function onAttack(cb: (kind: AttackKind, simSeconds: number) => void): () => void { attackCbs.add(cb); return () => attackCbs.delete(cb); }
+function attack(kind: AttackKind): void { const t = look?.sim.simSeconds ?? 0; for (const cb of attackCbs) cb(kind, t); }
+
+/** Toast when a dye drop missed the plasmodium (bare agar takes no dye: it is masked away). */
+async function checkDyeLanding(l: Look, p: DishPoint): Promise<void> {
+  const { grid, w } = await l.gelGrid();
+  const r = Math.max(1, Math.round(0.008 * w));
+  const cx = Math.floor(p.x * w); const cy = Math.floor(p.y * w);
+  let cov = 0;
+  for (let y = Math.max(0, cy - r); y <= Math.min(w - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(w - 1, cx + r); x++) cov = Math.max(cov, grid[y * w + x] ?? 0);
+  if (cov < 0.15) showToast('The dye soaked into bare agar. Drop it on the mold to watch it stream.');
+}
+let toastTimer = 0;
+export function showToast(text: string): void {
+  hud.toast.value = text;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { hud.toast.value = null; }, 3200);
+}
 
 let pulseHook: ((s: PulseSchedule | null) => boolean) | null = null;
 /** Level scripts: take the environment controller's schedule instead of the sim (return true when handled). */
@@ -334,6 +357,9 @@ function installInput(): void {
     if (!LINE_TOOLS.has(tool)) {
       applier.tabletIndex = hud.tabletRatio.value;
       applier.begin(tool, p);
+      if (tool === 'dye') void checkDyeLanding(look, p).catch(() => {});
+      else if (tool === 'salt') attack('salt');
+      else if (tool === 'projector') attack('light');
       if ((tool === 'tweezers' || tool === 'tablets') && Object.entries(hud.overlays.value).some(([k, v]) => v && k !== 'light' && k !== 'rail' && k !== 'labels')) look.refreshProximity();
       sfx(tool === 'tweezers' || tool === 'tablets' ? 'drop' : 'paint');
       hud.toolUses.value++;
@@ -354,7 +380,7 @@ function installInput(): void {
     if (!active || e.pointerId !== active.id) return;
     if (LINE_TOOLS.has(active.tool) && look && applier && canvas) {
       const p = screenToDish(look, canvas, e.clientX, e.clientY);
-      if (p) { applier.line(active.tool, active.start, p); sfx(active.tool === 'scalpel' ? 'cut' : 'paint'); hud.toolUses.value++; fx('flash', e.clientX, e.clientY); }
+      if (p) { applier.line(active.tool, active.start, p); if (active.tool === 'scalpel') attack('cut'); sfx(active.tool === 'scalpel' ? 'cut' : 'paint'); hud.toolUses.value++; fx('flash', e.clientX, e.clientY); }
       fx('cut', 0, 0, null);
     }
     active = null;

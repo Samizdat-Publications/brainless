@@ -1,5 +1,6 @@
 // Messages between the look build and the consolidation worker (consolidate-worker.ts).
 import type { Graph } from '../../analysis/graph';
+import type { ExtractParams, FoodSource } from '../../analysis/extract';
 import type { NetworkScore } from '../../analysis/metrics';
 import type { Similarity } from '../../analysis/proximity';
 import type { ConsolidateInput, ConsolidateOptions, ConsolidateStats } from './consolidate.ts';
@@ -7,7 +8,9 @@ import type { ConsolidateInput, ConsolidateOptions, ConsolidateStats } from './c
 export type ConsolidateWorkerRequest =
   | { type: 'init'; opts: ConsolidateOptions; seed: number; params: Record<string, unknown> }
   | { type: 'reset' }
-  | { type: 'run'; id: number; input: ConsolidateInput; foodWeights: number[]; measure: MeasureKind | null };
+  | { type: 'run'; id: number; input: ConsolidateInput; foodWeights: number[]; measure: MeasureKind | null }
+  /** Dye tracer flow field (dye-flow.ts) from a thickness grid: the drop point in dish units, the half-res raster size. */
+  | { type: 'dye'; id: number; grid: Float32Array; w: number; foods: FoodSource[]; x: number; y: number; size: number; extract: ExtractParams };
 
 /** Which detector-style measurement the worker runs on every consolidation's thickness grid. */
 export type MeasureKind = 'd2' | 'd3' | 'highways';
@@ -27,4 +30,8 @@ export type LiveMeasure = LiveNetworkMeasure | LiveMazeMeasure;
 
 export type ConsolidateWorkerReply =
   | { id: number; ok: true; stats: ConsolidateStats; visible: Graph; field: { guide: Float32Array; keep: Float32Array } | null; measure: LiveMeasure | null }
+  | { id: number; ok: true; dye: DyeFlowReply }
   | { id: number; ok: false; error: string };
+
+/** Dye flow field reply (half-res velocity, fastest tube = 1). */
+export interface DyeFlowReply { vx: Float32Array; vy: Float32Array; source: number; sinks: number[]; tubes: number; ms: number }

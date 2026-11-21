@@ -59,6 +59,9 @@ export interface FloorUniforms {
   levelMask: THREE.TextureNode;
   /** Strength of the light pool from the mask's R channel (0 = off). */
   lightPool: UF;
+  /** Dye tracer texture (half-res, R = dye amount; sim dye.ts) and its absorption strength. */
+  dyeTex: THREE.TextureNode;
+  dyeStrength: UF;
 }
 
 /** A 1x1 black mask: no light, no plastic. */
@@ -69,7 +72,7 @@ function blankMask(): THREE.DataTexture {
   return t;
 }
 
-export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THREE.Mesh; uniforms: FloorUniforms; material: THREE.MeshPhysicalNodeMaterial } {
+export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THREE.Texture): { mesh: THREE.Mesh; uniforms: FloorUniforms; material: THREE.MeshPhysicalNodeMaterial } {
   const U: FloorUniforms = {
     lightBox: uniform(0),
     height: uniform(0.003),
@@ -88,6 +91,8 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     lodBias: uniform(0.0),
     levelMask: texture(blankMask()),
     lightPool: uniform(0),
+    dyeTex: texture(dyeTex ?? blankMask()),
+    dyeStrength: uniform(2.2),
   };
   const N = float(fieldSize);
   const texel = float(1 / fieldSize);
@@ -191,7 +196,17 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     const agar = mix(agarCol, agarCol.mul(vec3(0.97, 0.985, 1.0)), mx_noise_float(vec3(fuv.mul(9.0), 3.1)).mul(0.5).add(0.5));
     const agarSlimed = mix(agar, agar.mul(slimeTint), clamp(slime.mul(0.6), 0.0, 0.6));
     const through = agarSlimed.mul(T);
-    const albedoGel = mix(through, body, opacity);
+    // Dye tracer: blue food colouring (absorbs red and green) by Beer-Lambert along the gel's optical
+    // depth, so dyed thick tubes read darker than thin ones. The yellow pigment passes almost no blue, so a
+    // pure transmission filter would only darken it to olive: the ink also scatters, so the dyed body
+    // blends toward the ink's own colour by the same optical depth. Exactly unchanged where there is no dye.
+    const dyeC = clamp(U.dyeTex.sample(fuv).r, 0.0, 4.0);
+    const sigmaDye = vec3(1.9, 1.25, 0.12);
+    const dyeOd = dyeC.mul(od.add(0.25)).mul(U.dyeStrength);
+    const Tdye = exp(sigmaDye.mul(dyeOd).negate());
+    const inkAmt = float(1).sub(exp(dyeOd.mul(-1.6)));
+    const ink = vec3(...lin(0x2a58d0).toArray()).mul(exp(od.mul(-0.45)));
+    const albedoGel = mix(mix(through, body, opacity).mul(mix(vec3(1.0), Tdye, 0.5)), ink, inkAmt.mul(gelAmt));
     // Flat plastic film: milky, a little lighter than the agar it covers.
     const albedo = mix(albedoGel, agarCol.mul(vec3(1.22, 1.25, 1.25)), plastic.mul(0.55));
 
@@ -208,9 +223,9 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number): { mesh: THR
     // Light box: backlight through agar, then through the gel. Thick tubes go deep orange.
     // Backlit path length is longer (light crosses the whole gel), so absorption is stronger.
     const Tb = exp(sigma.mul(od).mul(9.0).negate());
-    const back = agarLit.mul(Tb.mul(gelAmt).add(float(1).sub(gelAmt))).mul(U.backlight).mul(U.lightBox);
+    const back = agarLit.mul(Tb.mul(Tdye).mul(Tdye).mul(Tdye).mul(gelAmt).add(float(1).sub(gelAmt))).mul(U.backlight).mul(U.lightBox);
     // A soft inner glow in thick gel even under the lamp (subsurface stand-in).
-    const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox));
+    const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox)).mul(float(1).sub(inkAmt));
 
     // Wet glint: the lamp reflected in the gel's skin. Exponent drops where the normal varies
     // within the pixel footprint so thin ridges do not sparkle.

@@ -10,7 +10,7 @@ export interface ParamDef {
   min: number;
   max: number;
   step?: number;
-  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env' | 'diet' | 'learning' | 'stress';
+  group: 'movement' | 'sensing' | 'trail' | 'chemo' | 'slime' | 'growth' | 'guide' | 'mass' | 'oscillator' | 'sclerotium' | 'env' | 'diet' | 'learning' | 'stress' | 'dye';
   gpu: boolean;
   /** CPU-side parameter read per lane (food logic), so lane groups may override it like a GPU parameter. */
   perLane?: boolean;
@@ -203,6 +203,12 @@ export const PARAM_DEFS = [
   { key: 'anticMinMin', value: 10, min: 1, max: 600, step: 1, group: 'oscillator', gpu: false, note: 'shortest oscillator period in the bank (sim minutes)' },
   { key: 'anticMaxMin', value: 180, min: 2, max: 2000, step: 1, group: 'oscillator', gpu: false, note: 'longest oscillator period in the bank (sim minutes)' },
   { key: 'anticStress', value: 0.2, min: 0.01, max: 1, step: 0.01, group: 'oscillator', gpu: false, note: 'stress = max((0.5 - temperature), (humidityRef - humidity)) / anticStress, clamped 0..1; an onset is a rise through 0.5' },
+  // Dye tracer (M5 task 9, D-018; dye.ts): Taylor dispersion by shuttle streaming (Alim et al. 2013). Inert until a drop.
+  // All values are game choices tuned to read on screen; approximate (SCIENCE_NOTES, dye tracer).
+  { key: 'dyeSpeed', value: 0.8, min: 0, max: 1.2, step: 0.05, group: 'dye', gpu: false, note: 'peak shuttle speed in the fastest tube (half-res cells per step; 0 = diffusion only; the scheme caps it at 1.2)' },
+  { key: 'dyeNet', value: 0.3, min: 0, max: 1, step: 0.05, group: 'dye', gpu: false, note: 'net drift toward the sinks as a fraction of the oscillation amplitude (u = dyeSpeed x (dyeNet + cos(2 pi t / oscPeriod)))' },
+  { key: 'dyeDiff', value: 0.04, min: 0, max: 0.15, step: 0.01, group: 'dye', gpu: false, note: 'isotropic dye diffusion per step (face exchange coefficient, half-res cells)' },
+  { key: 'dyeDecay', value: 0.0006, min: 0, max: 0.05, step: 0.0001, group: 'dye', gpu: false, note: 'photobleaching: fraction of the dye lost per step (0.0006 is a half-life of about 38 sim min at 2 s per step)' },
 ] as const satisfies readonly ParamDef[];
 
 export type ParamKey = (typeof PARAM_DEFS)[number]['key'];
