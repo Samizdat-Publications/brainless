@@ -1,0 +1,160 @@
+<title>Making of BRAINLESS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap">
+<style>
+/* Layout: one notebook column on dark agar; a dish track for milestones, a detector board, then dated entries newest first. Single dark theme by choice (the game's night bench). */
+:root {
+  --agar: #0f0d0a;
+  --bench: #18150f;
+  --rule: #2e281e;
+  --ink: #ede5d3;
+  --muted: #a69c87;
+  --gel: #f0b232;
+  --lemon: #f7e7a1;
+  --pass: #a9cf8e;
+  --work: #f0b232;
+  --todo: #6d6556;
+  --display: "Literata", Georgia, "Times New Roman", serif;
+  --body: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--agar); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.55; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 44px; }
+.eyebrow, .label, .date, .chip-id, .num-label, .cap { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(34px, 7vw, 54px); line-height: 1.05; margin: 8px 0 14px; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--gel); }
+h2 { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0; text-wrap: balance; }
+.pitch { font-size: 20px; color: var(--lemon); max-width: 62ch; margin: 0 0 10px; }
+.credit { color: var(--muted); margin: 0; max-width: 65ch; font-size: 15px; }
+section { display: grid; gap: 16px; }
+.status { background: var(--bench); border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px; display: grid; gap: 8px; }
+.status p { margin: 0; max-width: 65ch; }
+.track { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+.dish { display: grid; justify-items: center; gap: 6px; width: 76px; text-align: center; }
+.dish .ring { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--todo); position: relative; }
+.dish.done .ring { border-color: var(--gel); background: radial-gradient(circle at 40% 38%, var(--lemon), var(--gel) 55%, #b9761a); }
+.dish.active .ring { border-color: var(--gel); background: radial-gradient(circle at 50% 50%, rgba(240,178,50,.55), rgba(240,178,50,0) 70%); }
+.dish.active .ring::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid var(--gel); opacity: .6; animation: pulse 2.4s ease-in-out infinite; }
+.dish .mid { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+.dish .mname { font-size: 12px; line-height: 1.25; color: var(--muted); }
+@keyframes pulse { 50% { transform: scale(1.12); opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .dish.active .ring::after { animation: none; } }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.chip { display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; align-items: baseline; padding: 10px 12px; border-left: 3px solid var(--todo); background: var(--bench); border-radius: 0 4px 4px 0; min-width: 0; }
+.chip.pass { border-left-color: var(--pass); }
+.chip.work { border-left-color: var(--work); }
+.chip-id { color: var(--ink); grid-row: span 2; }
+.chip .cn { font-size: 15px; }
+.chip .note { font-family: var(--mono); font-size: 12px; color: var(--muted); grid-column: 2; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px; }
+.num-value { font-family: var(--display); font-size: 26px; font-weight: 600; color: var(--lemon); font-variant-numeric: tabular-nums; }
+.num-note { font-size: 13px; color: var(--muted); }
+.entry { display: grid; gap: 12px; padding-top: 28px; border-top: 1px solid var(--rule); }
+.entry p { margin: 0; max-width: 65ch; }
+.entry ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 65ch; }
+.entry li::marker { color: var(--gel); }
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.shot { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.shot button { padding: 0; border: 1px solid var(--rule); border-radius: 4px; background: var(--bench); cursor: zoom-in; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; }
+.shot button:focus-visible, .close:focus-visible { outline: 2px solid var(--gel); outline-offset: 2px; }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cap { text-transform: none; letter-spacing: 0.02em; font-size: 12px; line-height: 1.4; }
+.lightbox { position: fixed; inset: 0; background: rgba(8,7,5,.94); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); z-index: 20; }
+.lightbox figure { margin: 0; display: grid; gap: 10px; max-width: 100%; }
+.lightbox img { max-height: 82vh; width: auto; max-width: 100%; border-radius: 4px; }
+.close { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); background: var(--bench); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; font-family: var(--mono); font-size: 13px; padding: 8px 12px; cursor: pointer; }
+footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--rule); padding-top: 18px; }
+@media (max-width: 560px) { .shots { grid-template-columns: 1fr; } .dish { width: 64px; } body { font-size: 16px; } }
+</style>
+
+<div class="wrap" id="app">
+  <header>
+    <div class="eyebrow">Lab notebook &middot; Physarum polycephalum</div>
+    <h1>The Making of <em>BRAINLESS</em></h1>
+    <p class="pitch" id="pitch"></p>
+    <p class="credit" id="credit"></p>
+  </header>
+  <section aria-labelledby="now">
+    <div class="label" id="now">Where it stands &middot; <span id="updated"></span></div>
+    <div class="status"><p id="status"></p></div>
+    <div class="track" id="track" aria-label="Milestones"></div>
+  </section>
+  <section aria-labelledby="sci">
+    <div class="label" id="sci">Science detectors &middot; 5 seeds each, 4 must pass</div>
+    <div class="board" id="board"></div>
+  </section>
+  <section aria-labelledby="nums">
+    <div class="label" id="nums">By the numbers</div>
+    <div class="numbers" id="numbers"></div>
+  </section>
+  <section aria-labelledby="log">
+    <div class="label" id="log">Build log &middot; newest first</div>
+    <div id="entries" style="display:grid;gap:36px"></div>
+  </section>
+  <footer>This page is rebuilt from <code>docs/making-of/timeline.json</code> in the repository at every milestone checkpoint.</footer>
+</div>
+<div class="lightbox" id="lb" hidden>
+  <button class="close" id="lbClose" type="button">Close</button>
+  <figure><img id="lbImg" alt=""><figcaption class="cap" id="lbCap"></figcaption></figure>
+</div>
+
+<script>
+const T = {"title":"The Making of BRAINLESS","pitch":"It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.","credit":"Designed and directed by Stewart Gregerson. Built with Claude Opus 5.5, with Fable 5.2 consults and Sonnet 5.5 helpers.","updated":"2026-11-20","status":"M0 to M4 done: the living organism, the gel look, the network science, and levels 1 to 4 playable with medals and Beat the Mold. M5 (levels 5 to 9, the toy box) is being built now.","milestones":[{"id":"M0","name":"Setup and spike","state":"done"},{"id":"M1","name":"Living core","state":"done"},{"id":"M2","name":"The Look","state":"done"},{"id":"M3","name":"Networks and science","state":"done"},{"id":"M4","name":"Campaign 1 to 4","state":"done"},{"id":"M5","name":"Campaign 5 to 9","state":"active"},{"id":"M6","name":"Map Lab","state":"todo"},{"id":"M7","name":"The Blob","state":"todo"},{"id":"M8","name":"Polish","state":"todo"},{"id":"M9","name":"Ship","state":"todo"}],"detectors":[{"id":"D1","name":"Network formed","state":"pass","note":"5 of 5"},{"id":"D2","name":"Maze solved","state":"pass","note":"5 of 5, always the alpha2 route"},{"id":"D3","name":"Tokyo replicated","state":"pass","note":"about 85% of seeds"},{"id":"D4","name":"External memory","state":"pass","note":"5 of 5"},{"id":"D5","name":"Nutrient balance","state":"pass","note":"4 of 5"},{"id":"D6","name":"Habituation and transfer","state":"work","note":"fix from a Fable consult being applied"},{"id":"D7","name":"Anticipation","state":"pass","note":"5 of 5"},{"id":"D8","name":"Speed vs accuracy","state":"pass","note":"5 of 5 and 4 of 5"},{"id":"D9","name":"Sclerotium cycle","state":"pass","note":"5 of 5"},{"id":"D10","name":"Sporulation","state":"pass","note":"5 of 5, never in 20 control runs"},{"id":"D11","name":"Split and fuse","state":"pass","note":"5 of 5"},{"id":"D12","name":"Map Lab sanity","state":"todo","note":"M6"}],"numbers":[{"label":"Agents simulated","value":"1 to 4 million","note":"on the GPU, under 1 ms per step"},{"label":"Frame time at 1440p","value":"10.6 ms","note":"p95, budget 16.6 ms"},{"label":"Unit tests","value":"310","note":"all passing at M4"},{"label":"Cash spent","value":"about $2.40","note":"Gemini images and critic"}],"chapters":[{"id":"m4","date":"2026-11-20","title":"M4: The campaign opens","summary":"The game became a game: a lab-notebook menu over the live bench, levels 1 to 4 playable start to finish with medals, results plates that set your run beside the paper, and Beat the Mold.","bullets":["App shell in Preact: loading screen with real progress, notebook UI kit (paper, index cards, tape, stamps), settings with persisted volume sliders, credits with every licence.","Levels 1 to 4: First Contact, The Maze, Tokyo (36 towns, live cost, efficiency and fault tolerance against the paper's rail) and Highways (UK, USA, Germany, Italy, Spain against the real motorways).","Beat the Mold: draw your own network on Tokyo with a pen and get scored against the mold and the real rail.","Results plate critic scores: main menu about 4.4, Tokyo results about 4.6 of 5.","A voice for the PI was designed and recorded for the level 1 to 4 briefs and reactions."],"images":[["img/m4-S9-main-menu.jpg","Main menu: the lab notebook over the live bench"],["img/m4-S10-tokyo-results.jpg","Tokyo results plate: your network beside the paper"],["img/m4-beat-1-drawing.jpg","Beat the Mold: drawing a network by hand"],["img/m4-beat-2-results.jpg","Beat the Mold: human versus brainless"]]},{"id":"m3","date":"2026-11-20","title":"M3: The science checks out","summary":"The two famous experiments reproduce on the network the player actually sees: the maze picks the shortest route and Tokyo lands in the paper's bands for cost, efficiency and fault tolerance.","bullets":["Network extraction from the live gel: thinning to a skeleton, a graph, spur pruning, food snapping, in about 22 ms per readback.","Tero et al. 2010 metrics (cost against the minimum spanning tree, transport efficiency, fault tolerance) and comparison graphs (MST, Gabriel, relative neighbourhood, Delaunay).","The Tero current-reinforcement solver feeds back into the agents, so tubes carrying flow thicken and idle ones fade.","Maze (Nakagaki 2000): always the shortest alpha2 route, 95 to 100% of dead ends retracted. Tokyo: per-seed cost 1.54 to 1.88, efficiency 0.81 to 0.86, fault tolerance 0.80 to 0.89, nothing crosses the sea."],"images":[["img/m3-S4-tokyo-rail-results.jpg","Tokyo: the mold's network against the real rail"],["img/m3-S5-maze.jpg","The maze, after the dead ends retracted"]]},{"id":"m2","date":"2026-11-20","title":"M2: The look","summary":"The simulation got its body: a glossy, translucent gel on dark agar in a glass dish, with a fan-shaped front of radiating veins that converge into trunks.","bullets":["Eight style frames drafted and critic-graded, then an art bible: palette, lighting, materials, camera and type.","One shader for gel and agar: Beer-Lambert colour (lemon where thin, amber where thick), clearcoat, wet glints, the shuttle-streaming pulse and a stained-glass light box.","The front read as gold foam after two passes; a Fable consult prototyped a vein-guide field from the colony's arrival times, which gave the fan its radiating veins.","Dish glass, lid condensation, oat flakes, a night bench with rain on the window; depth of field, bloom and a film grade.","Critic 4.0 of 5 on all three sign-off shots, flicker within 1.1 times a supersampled reference, 10.6 ms p95 per frame at 1440p."],"images":[["img/m2-S2-macro-front.jpg","Macro: the advancing fan front"],["img/m2-S3-lightbox-network.jpg","Light box: the network like stained glass"],["img/m2-S1-bench.jpg","The bench at night"]]},{"id":"m1","date":"2026-11-20","title":"M1: It's alive","summary":"A living plasmodium on the GPU: it forages, links food with tubes, prunes the extras, retracts when food runs out, avoids light, dries into a sclerotium and revives with water, and can be cut in two and fuse again.","bullets":["Reusable simulation core (fields, painters, agents with GPU birth and death, multi-dish lanes, test harness), frozen as version 1.0.0 for two sibling games.","The first versions collapsed into one worm, then into dashed beads; a soft one-agent-per-cell rule, front behaviour and starvation that culls thin tubes first fixed both.","Detectors for network formation, the sclerotium cycle, and split and fuse each pass 5 of 5 seeds.","A developer debug page exposes every parameter with sliders, painting tools and GPU timings."],"images":[["img/m1-m1-tune-2-network.png","Tubes reach the oats (placeholder shading)"],["img/m1-m1-tune-3-optimized.png","Redundant loops pruned, main routes thickened"],["img/m1-m1-tune-4-retract.png","Food gone: retraction with slime residue"],["img/m1-m1-tune-6-light-dieoff.png","Light on the centre: the network re-forms around it"]]},{"id":"m0","date":"2026-11-19","title":"M0: Planning and the engine spike","summary":"A full plan, the papers read into science notes, and a test of whether three.js can share the GPU with custom compute code. It can.","bullets":["Tero et al. 2010 (with its supplement) and Nakagaki et al. 2000 read into science notes with the exact metrics, numbers and pass bands; the maze rule tightened to 1.05 times optimal.","Engine spike: 1M agents plus a glass dish, gel, depth of field and bloom at 1440p in about 3 ms of GPU time; frames showed no lag between simulation and picture; a 10-minute soak with quality swaps had zero errors.","An independent review caught a random-number bug and an undercounting timer; both were fixed and re-measured.","The starting model for the build was Claude Opus 5.5."],"images":[["img/m0-network-600-steps.png","First networks from the raw engine"],["img/m0-network-3000-steps-sa22.png","The network coarsening over time"]]}]};
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+$('pitch').textContent = T.pitch;
+$('credit').textContent = T.credit;
+$('status').textContent = T.status;
+$('updated').textContent = 'updated ' + T.updated;
+for (const m of T.milestones) {
+  const d = el('div', 'dish ' + m.state);
+  d.title = m.id + ' ' + m.name + ' (' + m.state + ')';
+  d.append(el('div', 'ring'), el('div', 'mid', m.id), el('div', 'mname', m.name));
+  $('track').append(d);
+}
+for (const c of T.detectors) {
+  const d = el('div', 'chip ' + c.state);
+  d.append(el('div', 'chip-id', c.id), el('div', 'cn', c.name), el('div', 'note', c.note));
+  $('board').append(d);
+}
+for (const n of T.numbers) {
+  const d = el('div');
+  d.append(el('div', 'num-label', n.label), el('div', 'num-value', n.value), el('div', 'num-note', n.note));
+  $('numbers').append(d);
+}
+const lb = $('lb');
+const openLb = (src, cap) => { $('lbImg').src = src; $('lbImg').alt = cap; $('lbCap').textContent = cap; lb.hidden = false; $('lbClose').focus(); };
+const closeLb = () => { lb.hidden = true; $('lbImg').src = ''; };
+$('lbClose').addEventListener('click', closeLb);
+lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !lb.hidden) closeLb(); });
+for (const ch of T.chapters) {
+  const a = el('article', 'entry');
+  a.id = ch.id;
+  a.append(el('div', 'date', ch.date), el('h2', null, ch.title), el('p', null, ch.summary));
+  const ul = el('ul');
+  for (const b of ch.bullets) ul.append(el('li', null, b));
+  a.append(ul);
+  if (ch.images.length) {
+    const g = el('div', 'shots');
+    for (const [src, cap] of ch.images) {
+      const f = el('figure', 'shot');
+      const btn = el('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', 'Enlarge: ' + cap);
+      const img = el('img');
+      img.src = src; img.alt = cap; img.loading = 'lazy';
+      btn.append(img);
+      btn.addEventListener('click', () => openLb(src, cap));
+      f.append(btn, el('figcaption', 'cap', cap));
+      g.append(f);
+    }
+    a.append(g);
+  }
+  $('entries').append(a);
+}
+</script>

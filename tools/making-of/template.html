@@ -1,0 +1,160 @@
+<title>Making of BRAINLESS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap">
+<style>
+/* Layout: one notebook column on dark agar; a dish track for milestones, a detector board, then dated entries newest first. Single dark theme by choice (the game's night bench). */
+:root {
+  --agar: #0f0d0a;
+  --bench: #18150f;
+  --rule: #2e281e;
+  --ink: #ede5d3;
+  --muted: #a69c87;
+  --gel: #f0b232;
+  --lemon: #f7e7a1;
+  --pass: #a9cf8e;
+  --work: #f0b232;
+  --todo: #6d6556;
+  --display: "Literata", Georgia, "Times New Roman", serif;
+  --body: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--agar); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.55; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 44px; }
+.eyebrow, .label, .date, .chip-id, .num-label, .cap { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(34px, 7vw, 54px); line-height: 1.05; margin: 8px 0 14px; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--gel); }
+h2 { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0; text-wrap: balance; }
+.pitch { font-size: 20px; color: var(--lemon); max-width: 62ch; margin: 0 0 10px; }
+.credit { color: var(--muted); margin: 0; max-width: 65ch; font-size: 15px; }
+section { display: grid; gap: 16px; }
+.status { background: var(--bench); border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px; display: grid; gap: 8px; }
+.status p { margin: 0; max-width: 65ch; }
+.track { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+.dish { display: grid; justify-items: center; gap: 6px; width: 76px; text-align: center; }
+.dish .ring { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--todo); position: relative; }
+.dish.done .ring { border-color: var(--gel); background: radial-gradient(circle at 40% 38%, var(--lemon), var(--gel) 55%, #b9761a); }
+.dish.active .ring { border-color: var(--gel); background: radial-gradient(circle at 50% 50%, rgba(240,178,50,.55), rgba(240,178,50,0) 70%); }
+.dish.active .ring::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid var(--gel); opacity: .6; animation: pulse 2.4s ease-in-out infinite; }
+.dish .mid { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+.dish .mname { font-size: 12px; line-height: 1.25; color: var(--muted); }
+@keyframes pulse { 50% { transform: scale(1.12); opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .dish.active .ring::after { animation: none; } }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.chip { display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; align-items: baseline; padding: 10px 12px; border-left: 3px solid var(--todo); background: var(--bench); border-radius: 0 4px 4px 0; min-width: 0; }
+.chip.pass { border-left-color: var(--pass); }
+.chip.work { border-left-color: var(--work); }
+.chip-id { color: var(--ink); grid-row: span 2; }
+.chip .cn { font-size: 15px; }
+.chip .note { font-family: var(--mono); font-size: 12px; color: var(--muted); grid-column: 2; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px; }
+.num-value { font-family: var(--display); font-size: 26px; font-weight: 600; color: var(--lemon); font-variant-numeric: tabular-nums; }
+.num-note { font-size: 13px; color: var(--muted); }
+.entry { display: grid; gap: 12px; padding-top: 28px; border-top: 1px solid var(--rule); }
+.entry p { margin: 0; max-width: 65ch; }
+.entry ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 65ch; }
+.entry li::marker { color: var(--gel); }
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.shot { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.shot button { padding: 0; border: 1px solid var(--rule); border-radius: 4px; background: var(--bench); cursor: zoom-in; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; }
+.shot button:focus-visible, .close:focus-visible { outline: 2px solid var(--gel); outline-offset: 2px; }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cap { text-transform: none; letter-spacing: 0.02em; font-size: 12px; line-height: 1.4; }
+.lightbox { position: fixed; inset: 0; background: rgba(8,7,5,.94); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); z-index: 20; }
+.lightbox figure { margin: 0; display: grid; gap: 10px; max-width: 100%; }
+.lightbox img { max-height: 82vh; width: auto; max-width: 100%; border-radius: 4px; }
+.close { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); background: var(--bench); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; font-family: var(--mono); font-size: 13px; padding: 8px 12px; cursor: pointer; }
+footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--rule); padding-top: 18px; }
+@media (max-width: 560px) { .shots { grid-template-columns: 1fr; } .dish { width: 64px; } body { font-size: 16px; } }
+</style>
+
+<div class="wrap" id="app">
+  <header>
+    <div class="eyebrow">Lab notebook &middot; Physarum polycephalum</div>
+    <h1>The Making of <em>BRAINLESS</em></h1>
+    <p class="pitch" id="pitch"></p>
+    <p class="credit" id="credit"></p>
+  </header>
+  <section aria-labelledby="now">
+    <div class="label" id="now">Where it stands &middot; <span id="updated"></span></div>
+    <div class="status"><p id="status"></p></div>
+    <div class="track" id="track" aria-label="Milestones"></div>
+  </section>
+  <section aria-labelledby="sci">
+    <div class="label" id="sci">Science detectors &middot; 5 seeds each, 4 must pass</div>
+    <div class="board" id="board"></div>
+  </section>
+  <section aria-labelledby="nums">
+    <div class="label" id="nums">By the numbers</div>
+    <div class="numbers" id="numbers"></div>
+  </section>
+  <section aria-labelledby="log">
+    <div class="label" id="log">Build log &middot; newest first</div>
+    <div id="entries" style="display:grid;gap:36px"></div>
+  </section>
+  <footer>This page is rebuilt from <code>docs/making-of/timeline.json</code> in the repository at every milestone checkpoint.</footer>
+</div>
+<div class="lightbox" id="lb" hidden>
+  <button class="close" id="lbClose" type="button">Close</button>
+  <figure><img id="lbImg" alt=""><figcaption class="cap" id="lbCap"></figcaption></figure>
+</div>
+
+<script>
+const T = /*__DATA__*/null;
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+$('pitch').textContent = T.pitch;
+$('credit').textContent = T.credit;
+$('status').textContent = T.status;
+$('updated').textContent = 'updated ' + T.updated;
+for (const m of T.milestones) {
+  const d = el('div', 'dish ' + m.state);
+  d.title = m.id + ' ' + m.name + ' (' + m.state + ')';
+  d.append(el('div', 'ring'), el('div', 'mid', m.id), el('div', 'mname', m.name));
+  $('track').append(d);
+}
+for (const c of T.detectors) {
+  const d = el('div', 'chip ' + c.state);
+  d.append(el('div', 'chip-id', c.id), el('div', 'cn', c.name), el('div', 'note', c.note));
+  $('board').append(d);
+}
+for (const n of T.numbers) {
+  const d = el('div');
+  d.append(el('div', 'num-label', n.label), el('div', 'num-value', n.value), el('div', 'num-note', n.note));
+  $('numbers').append(d);
+}
+const lb = $('lb');
+const openLb = (src, cap) => { $('lbImg').src = src; $('lbImg').alt = cap; $('lbCap').textContent = cap; lb.hidden = false; $('lbClose').focus(); };
+const closeLb = () => { lb.hidden = true; $('lbImg').src = ''; };
+$('lbClose').addEventListener('click', closeLb);
+lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !lb.hidden) closeLb(); });
+for (const ch of T.chapters) {
+  const a = el('article', 'entry');
+  a.id = ch.id;
+  a.append(el('div', 'date', ch.date), el('h2', null, ch.title), el('p', null, ch.summary));
+  const ul = el('ul');
+  for (const b of ch.bullets) ul.append(el('li', null, b));
+  a.append(ul);
+  if (ch.images.length) {
+    const g = el('div', 'shots');
+    for (const [src, cap] of ch.images) {
+      const f = el('figure', 'shot');
+      const btn = el('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', 'Enlarge: ' + cap);
+      const img = el('img');
+      img.src = src; img.alt = cap; img.loading = 'lazy';
+      btn.append(img);
+      btn.addEventListener('click', () => openLb(src, cap));
+      f.append(btn, el('figcaption', 'cap', cap));
+      g.append(f);
+    }
+    a.append(g);
+  }
+  $('entries').append(a);
+}
+</script>

@@ -23,3 +23,4 @@ You are building **BRAINLESS**, a polished, scientifically faithful slime mold l
 - Keep `src/core` generic. It will be reused by SUPERORGANISM and ACCESSION.
 - Science accuracy: in-game summaries of papers are written fresh in plain English with citations. Unverified numbers are marked approximate and logged in `docs/SCIENCE_NOTES.md`.
 - Every generated or downloaded asset goes in `ASSET_LEDGER.md`.
+- Making-of: at every milestone checkpoint, add a chapter to `docs/making-of/timeline.json`, rebuild and republish the private progress page (steps in `docs/making-of/README.md`, link https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK).

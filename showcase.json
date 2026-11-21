@@ -1,0 +1,15 @@
+{
+  "name": "BRAINLESS",
+  "repo": "brainless",
+  "pitch": "It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.",
+  "status": "prototype",
+  "version": "0.5.0",
+  "kind": "game",
+  "started": "2026-11-19",
+  "updated": "2026-11-20",
+  "tech": ["TypeScript", "Vite", "WebGPU", "WGSL", "Three.js", "Preact", "Blender", "Web Audio"],
+  "models": [],
+  "links": { "landing": "", "play": "", "devlog": "https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK" },
+  "hero": { "gif": "", "poster": "docs/evidence/m2/S2-macro-front.jpg", "clip": "" },
+  "credits": []
+}
