@@ -54,8 +54,12 @@ export interface LookApi {
   world: World;
   paused: boolean;
   spf: number;
-  /** Runs n sim steps in watchdog-safe chunks (no rendering), then resets the gel history. */
-  runSteps(n: number, opts?: { keepHistory?: boolean }): Promise<void>;
+  /**
+   * Runs n sim steps in watchdog-safe chunks (no rendering), then resets the gel history. `chunk` caps the
+   * steps between colony updates (default 100; the lab levels pass about the harness's GPU chunk), and
+   * `onUpdate` runs after every colony update (the lab levels record the detector meta there).
+   */
+  runSteps(n: number, opts?: { keepHistory?: boolean; chunk?: number; onUpdate?: () => void }): Promise<void>;
   /** Renders n frames of `dt` real seconds each (sim stepping only if not paused), awaiting the GPU. */
   frames(n: number, dt?: number): Promise<void>;
   setView(v: ViewName, snap?: boolean): void;
@@ -360,25 +364,31 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       // Harness order (scenario.ts step and update): events on their exact tick, sim.update, then a
       // consolidation when due (awaited), then setH events.
       await consolidation?.settle();
-      const target = sim.stepIndex + n;
-      let shown = sim.stepIndex;
-      while (sim.stepIndex < target) {
-        run?.applyDueGpuEvents();
-        let k = Math.min(100, target - sim.stepIndex);
-        if (run) k = Math.min(k, run.stepsToNextEvent());
-        // Stop at the next consolidation (0 while none can run yet, e.g. before the maze has food: no clamp then).
-        if (consolidation) { const u = consolidation.stepsUntilDue(sim); if (u > 0) k = Math.min(k, u); }
-        k = Math.max(1, k);
-        const enc = device.createCommandEncoder();
-        sim.encodeSteps(enc, k);
-        device.queue.submit([enc.finish()]);
-        await device.queue.onSubmittedWorkDone();
-        await sim.update({ labelEverySteps: labelEvery });
-        if (consolidation?.due(sim)) await consolidation.start(sim);
-        run?.applyDueCpuEvents();
-        if (statusEl && sim.stepIndex - shown >= 500) { shown = sim.stepIndex; statusEl.textContent = `growing: step ${sim.stepIndex}`; }
-        if (warmTarget > warmStart) progress('warm', 0.6 + 0.38 * Math.min(1, (sim.stepIndex - warmStart) / (warmTarget - warmStart)));
-      }
+      stepping++;
+      try {
+        const target = sim.stepIndex + n;
+        let shown = sim.stepIndex;
+        while (sim.stepIndex < target) {
+          run?.applyDueGpuEvents();
+          // With a chunk, updates land on its multiples.
+          const chunk = ro.chunk ? Math.max(1, Math.round(ro.chunk)) : 0;
+          let k = Math.min(chunk ? chunk - (sim.stepIndex % chunk) : 100, target - sim.stepIndex);
+          if (run) k = Math.min(k, run.stepsToNextEvent());
+          // Stop at the next consolidation (0 while none can run yet, e.g. before the maze has food: no clamp then).
+          if (consolidation) { const u = consolidation.stepsUntilDue(sim); if (u > 0) k = Math.min(k, u); }
+          k = Math.max(1, k);
+          const enc = device.createCommandEncoder();
+          sim.encodeSteps(enc, k);
+          device.queue.submit([enc.finish()]);
+          await device.queue.onSubmittedWorkDone();
+          await sim.update({ labelEverySteps: labelEvery });
+          if (consolidation?.due(sim)) await consolidation.start(sim);
+          run?.applyDueCpuEvents();
+          ro.onUpdate?.();
+          if (statusEl && sim.stepIndex - shown >= 500) { shown = sim.stepIndex; statusEl.textContent = `growing: step ${sim.stepIndex}`; }
+          if (warmTarget > warmStart) progress('warm', 0.6 + 0.38 * Math.min(1, (sim.stepIndex - warmStart) / (warmTarget - warmStart)));
+        }
+      } finally { stepping--; }
       if (!ro.keepHistory) gel.resetHistory();
       syncCpu();
       if (statusEl) statusEl.textContent = '';
@@ -465,7 +475,16 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   for (const name of ovQuery.split(',').filter(Boolean)) if ((OVERLAY_NAMES as string[]).includes(name)) setOverlay(name as OverlayName, true);
 
   let frameNo = 0;
+  /** runSteps in flight, and real seconds since the last drawn frame while it is (see frame()). */
+  let stepping = 0;
+  let sinceDraw = 0;
   function frame(dt: number, prof?: TimestampProfiler): void {
+    // While a level steps the sim in harness order, every colony update waits for the GPU queue, and a
+    // full frame (export, gel, scene) on a 2048 field sits in that queue: the lab levels (2048, many
+    // updates) stepped about 25 times slower than the harness. Draw at most 5 times a second then.
+    sinceDraw += dt;
+    if (api.externalStepping && stepping > 0 && sinceDraw < 0.2) { frameNo++; api.onFrame?.(dt); return; }
+    const drawDt = sinceDraw; sinceDraw = 0;
     // Level presets: scenario events land on their exact tick (the frame's steps stop short of them).
     if (!api.paused && !api.externalStepping) run?.applyDueGpuEvents();
     let want = api.spf;
@@ -481,11 +500,11 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     const enc = device.createCommandEncoder();
     if (!api.paused && steps > 0) sim.encodeSteps(enc, steps, prof);
     sim.encodeExport(enc, prof);
-    gel.encode(enc, dt, prof?.writes('gel'));
+    gel.encode(enc, drawDt, prof?.writes('gel'));
     device.queue.submit([enc.finish()]);
     if (!api.paused && !api.externalStepping && frameNo % 10 === 0) void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); }).catch((e: unknown) => { if (!disposed) console.warn('colony update failed', e); });
     // Consolidation on the scenario's schedule, readbacks async and the solver in the worker, so no frame waits for it.
-    if (!api.paused && !api.externalStepping && consolidation?.due(sim)) void consolidation.start(sim);
+    if (!api.paused && !api.externalStepping && consolidation?.due(sim)) void consolidation.start(sim).catch((e: unknown) => { if (!disposed) console.warn('consolidation failed', e); });
     world.floor.uniforms.time.value += dt;
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
     world.update(dt);

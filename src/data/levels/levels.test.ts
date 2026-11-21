@@ -7,6 +7,7 @@ import { D3_BANDS, D3_ID } from '../../sim/physarum/detectors/d3';
 import { HIGHWAY_COUNTRIES } from '../maps/index';
 import { TOKYO } from '../tokyo';
 import { LEVELS, levelById, validateLevel } from './index';
+import { LAB_KINDS, LAB_LEVEL, labDetectorParams, labScenarioParams } from './lab-params';
 
 const ROOT = resolve(__dirname, '..', '..', '..');
 const DASHES = new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}]`);
@@ -39,8 +40,8 @@ describe('campaign levels 1 to 9', () => {
   it('setups point at real scenarios and maps, and success uses the right detectors', () => {
     for (const l of LEVELS) {
       const scen = l.setup.kind === 'scenario' ? l.setup.scenario : l.setup.baseScenario;
-      // Pending levels (5 to 9) name scenarios the behavior work is still writing.
-      if (!l.pending) expect(existsSync(resolve(ROOT, scen)), scen).toBe(true);
+      expect(l.pending, l.id).toBeUndefined();
+      expect(existsSync(resolve(ROOT, scen)), scen).toBe(true);
     }
     expect(levelById('level1')!.success.detectors[0]!.id).toBe(D1_ID);
     expect(levelById('level2')!.setup).toMatchObject({ kind: 'scenario', scenario: 'qa/scenarios/d2-maze.json' });
@@ -87,7 +88,7 @@ describe('campaign levels 1 to 9', () => {
     }
   });
 
-  it('levels 5 to 9 are pending, use the D4 to D8 detectors, and unlock the DESIGN section 5 equipment', () => {
+  it('levels 5 to 9 are playable, use the D4 to D8 detectors, and unlock the DESIGN section 5 equipment', () => {
     const want: [string, string, string[]][] = [
       ['level5', 'physarum.d4', ['slimeView']],
       ['level6', 'physarum.d5', ['foodTablets']],
@@ -97,10 +98,10 @@ describe('campaign levels 1 to 9', () => {
     ];
     for (const [id, det, unlocks] of want) {
       const l = levelById(id)!;
-      expect(l.pending, id).toBe(true);
+      expect(l.pending, id).toBeUndefined();
       expect(l.setup.kind).toBe('scenario');
       expect(l.success.detectors.map((d) => d.id)).toEqual([det]);
-      expect(l.success.detectors.every((d) => d.pending === true)).toBe(true);
+      expect(l.success.detectors.every((d) => d.pending === undefined)).toBe(true);
       expect(l.unlocks).toEqual(expect.arrayContaining(unlocks));
       // Every number on the card says whether it is approximate, and approximate ones say "about".
       for (const n of l.card.numbers) if (n.approximate) expect(n.value, `${id} ${n.label}`).toMatch(/about/);
@@ -122,9 +123,30 @@ describe('campaign levels 1 to 9', () => {
 
   it('a detector marked pending needs a pending level', () => {
     const bad = JSON.parse(JSON.stringify(levelById('level5'))) as Record<string, unknown>;
-    delete bad.pending;
+    (bad.success as { detectors: Record<string, unknown>[] }).detectors[0]!.pending = true;
     expect(validateLevel(bad).some((e) => e.includes('pending'))).toBe(true);
+    bad.pending = true;
+    expect(validateLevel(bad)).toEqual([]);
     bad.pending = 'yes';
     expect(validateLevel(bad)).toContain('pending must be a boolean');
+  });
+
+  it('lab levels map their detector params onto the scenario keys the detectors read', () => {
+    expect(labDetectorParams('memory', { minRatio: 2 })).toEqual({ d4MinRatio: 2 });
+    expect(labDetectorParams('diet', { targetPC: 2, tolerance: 0.5 })).toEqual({ d5Target: 2, d5Tol: 0.5 });
+    expect(labDetectorParams('ignore', { minDays: 3, fusedTolerance: 0.25 })).toEqual({ d6MinDays: 3, d6FusedTol: 0.25 });
+    expect(labDetectorParams('anticipate', { pulses: 3, window: 0.2 })).toEqual({ d7Window: 0.2 });
+    expect(labDetectorParams('haste', { difficulty: 'hard', maxTimeRatio: 0.9, requireAccuracy: false })).toEqual({ maxTimeRatio: 0.9, requireAccuracy: false });
+    for (const k of LAB_KINDS) {
+      const p = labScenarioParams(k);
+      const det = LAB_LEVEL[k].success.detectors[0]!.params ?? {};
+      for (const [key, v] of Object.entries(labDetectorParams(k, det))) expect(p[key], `${k} ${key}`).toBe(v);
+      expect(typeof p.labTicks).toBe('number');
+      expect(p.labUpdateEvery).toBe(4);
+    }
+    // Level 8: the environment controller starts the pulse train; the one-shot recall pulse stays scheduled.
+    const ev = labScenarioParams('anticipate').events as { tick: number; action: string }[];
+    expect(ev.filter((e) => e.action === 'pulses').map((e) => e.tick)).toEqual([16200]);
+    expect(labScenarioParams('ignore').d6FusedTol).toBe(0.25);
   });
 });

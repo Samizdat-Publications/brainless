@@ -9,6 +9,7 @@ import LEVEL1 from '../data/levels/level1.json';
 import LEVEL4 from '../data/levels/level4.json';
 import type { Graph } from '../analysis/graph.ts';
 import type { MeasureKind } from '../sim/physarum/consolidate-protocol.ts';
+import { labScenarioParams } from '../data/levels/lab-params.ts';
 import { HIGHWAY_COUNTRIES, highwayMaskPainters, loadHighwayMap, type HighwayCountryId, type Vec2 } from '../data/maps/index.ts';
 
 export type LevelId = 'maze' | 'tokyo' | 'highways';
@@ -81,6 +82,15 @@ export const PRESETS = {
     warm: 0, spf: 4, inoculum: [], food: [], oatScale: 1,
     scenario: { ...D1_NETWORK.params, ...(LEVEL1.setup.overrides as Record<string, unknown>) },
   },
+  /**
+   * Levels 5 to 9 (lab levels): the D4 to D8 scenarios' multi-lane dishes exactly, with the level's
+   * detector params mapped on and the player-triggered events left out (src/data/levels/lab-params.ts).
+   */
+  memory: { warm: 0, spf: 4, inoculum: [], food: [], scenario: labScenarioParams('memory') },
+  diet: { warm: 0, spf: 4, inoculum: [], food: [], scenario: labScenarioParams('diet') },
+  ignore: { warm: 0, spf: 4, inoculum: [], food: [], scenario: labScenarioParams('ignore') },
+  anticipate: { warm: 0, spf: 4, inoculum: [], food: [], scenario: labScenarioParams('anticipate') },
+  haste: { warm: 0, spf: 4, inoculum: [], food: [], scenario: labScenarioParams('haste') },
 } satisfies Record<string, Preset>;
 
 /** Level 4 sim settings (level4.json setup.params) over the Tokyo scenario's (its base scenario). */

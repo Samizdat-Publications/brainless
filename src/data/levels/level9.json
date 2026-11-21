@@ -1,7 +1,6 @@
 {
   "id": "level9",
   "number": 9,
-  "pending": true,
   "title": "Haste Makes Waste",
   "basedOn": "Latty and Beekman (2011), Proc R Soc B, speed and accuracy trade-offs in foraging decisions",
   "setup": {
@@ -16,7 +15,7 @@
     { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "The stressed molds chose sooner. Check which disc they chose." }
   ],
   "success": {
-    "detectors": [{ "id": "physarum.d8", "mode": "final", "pending": true, "params": { "difficulty": "hard", "maxTimeRatio": 0.9 } }],
+    "detectors": [{ "id": "physarum.d8", "mode": "final", "params": { "difficulty": "hard", "maxTimeRatio": 0.9, "requireAccuracy": false } }],
     "description": "On the hard choice, molds under light reach a decision (the first disc they commit to) in at most 90% of the time calm molds take, across the trial set (D8)."
   },
   "medals": {

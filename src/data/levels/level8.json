@@ -1,7 +1,6 @@
 {
   "id": "level8",
   "number": 8,
-  "pending": true,
   "title": "It Saw That Coming",
   "basedOn": "Saigusa, Tero, Nakagaki and Kuramoto (2008), Physical Review Letters, amoebae anticipate periodic events",
   "setup": {
@@ -18,7 +17,7 @@
     { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "No pulse came, and it slowed anyway, right on schedule. It kept time." }
   ],
   "success": {
-    "detectors": [{ "id": "physarum.d7", "mode": "final", "pending": true, "params": { "pulses": 3, "window": 0.2 } }],
+    "detectors": [{ "id": "physarum.d7", "mode": "final", "params": { "pulses": 3, "window": 0.2 } }],
     "description": "After three pulses at the chosen interval stop, the front slows on its own within 20% of an interval of the time the next pulse would have come (D7)."
   },
   "medals": {

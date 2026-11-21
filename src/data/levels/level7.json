@@ -1,7 +1,6 @@
 {
   "id": "level7",
   "number": 7,
-  "pending": true,
   "title": "Learning to Ignore",
   "basedOn": "Boisseau, Vogel and Dussutour (2016), Proc R Soc B, habituation; Vogel and Dussutour (2016), Proc R Soc B, learning passed on by fusion",
   "setup": {
@@ -14,12 +13,12 @@
     { "at": { "moment": "start" }, "action": "prompt", "text": "Food on the far side, and a narrow agar bridge laced with quinine in between. The mold hates the taste. Watch how long it hesitates at the edge.", "tool": "bitterBridge" },
     { "at": { "moment": "start" }, "action": "pauseUntil", "tool": "bitterBridge" },
     { "at": { "moment": "firstToolUse" }, "action": "prompt", "text": "Day one. The clock skips the nights: each morning the mold goes back to the start and crosses again." },
-    { "at": { "tick": 9000 }, "action": "prompt", "text": "Three days in. Is the hesitation shrinking? Now cut a piece from a naive mold that has never met the bridge, and fuse the two.", "tool": "scalpel" },
-    { "at": { "tick": 9000 }, "action": "pauseUntil", "tool": "fuse" },
+    { "at": { "tick": 12000 }, "action": "prompt", "text": "Two days in. Is the hesitation shrinking? Now cut a piece from a naive mold that has never met the bridge, and fuse the two.", "tool": "scalpel" },
+    { "at": { "tick": 12000 }, "action": "pauseUntil", "tool": "fuse" },
     { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "The fused mold crosses like the trained one. Nothing was taught. Something in the cytoplasm flowed across once a vein joined them." }
   ],
   "success": {
-    "detectors": [{ "id": "physarum.d6", "mode": "final", "pending": true, "params": { "minDays": 3, "fusedTolerance": 0.25 } }],
+    "detectors": [{ "id": "physarum.d6", "mode": "final", "params": { "minDays": 3, "fusedTolerance": 0.25 } }],
     "description": "The trained mold's crossing delay falls across at least 3 training days, and after fusion the naive partner crosses with a delay within 25% of the trained mold's (D6)."
   },
   "medals": {

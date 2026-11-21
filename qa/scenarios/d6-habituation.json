@@ -1,7 +1,7 @@
 {
   "name": "d6-habituation",
   "kind": "physarum",
-  "description": "D6 Habituation and transfer by fusion (Boisseau, Vogel and Dussutour 2016; Vogel and Dussutour 2016): 4 lanes (2 x 2), each a 90 mm dish split by a wall with one agar bridge 13 mm long and 15 mm wide, the inoculum on one side and an oat (2:1) just past the bridge. Every 6000 steps (200 sim minutes) is a day: each lane is reset (resetLane: the mold goes back to the start, the food is refilled, its habituation h carried over after 20 rest hours). Lanes 0 and 3 (trained) cross a quinine bridge every day; lane 1 (fused) trains the same way, and on day 3 starts as a trained piece and a naive piece (h 1) that fuse before they reach the bridge; lane 2 (naive) crosses a plain bridge on days 1 and 2 and meets the quinine bridge on day 3. The crossing delay is first contact with the bridge to first bite. Pass: every trained lane's delay falls each day over 3 days, and the fused lane's day 3 delay is within 20% of the trained lanes'. Sensing aversion is off (wRepel 0): the bridge acts by slowing the mold on it (repelSlow), so the delay grades with h. Metabolism is low and exploration long, as in D4, so an unfed plasmodium keeps advancing, and chemotaxis is raised (wChemo 10) so the oat draws it to the bridge.",
+  "description": "D6 Habituation and transfer by fusion (Boisseau, Vogel and Dussutour 2016; Vogel and Dussutour 2016): 4 lanes (2 x 2), each a 90 mm dish split by a wall with one agar bridge 13 mm long and 15 mm wide, the inoculum on one side and an oat (2:1) just past the bridge. Every 6000 steps (200 sim minutes) is a day: each lane is reset (resetLane: the mold goes back to the start, the food is refilled, its habituation h carried over after 20 rest hours). Lanes 0 and 3 (trained) cross a quinine bridge every day; lane 1 (fused) trains the same way, and on day 3 starts as a trained piece and a naive piece (h 1) that fuse before they reach the bridge; lane 2 (naive) crosses a plain bridge on days 1 and 2 and meets the quinine bridge on day 3. The crossing delay is first contact with the bridge to first bite. Pass: every trained lane's delay falls each day over 3 days, and the fused lane's day 3 delay is within 20% of the trained lanes'. Sensing aversion is off (wRepel 0): the bridge acts by slowing the mold's clock on it (repelSlow 4: an agent on quinine acts on one step in 1 + 4 x repel x h), so the delay grades with h. The fused mold takes the trained parent's h (fuseBias 1: in Vogel and Dussutour 2016 a merged entity with a habituated share above 0.4 responded like a fully habituated one). Metabolism is low and exploration long, as in D4, so an unfed plasmodium keeps advancing, and chemotaxis is raised (wChemo 10) so the oat draws it to the bridge.",
   "ticks": 18000,
   "seeds": [
     1,
@@ -25,7 +25,9 @@
       "metabolicPerHour": 0.1,
       "exploreHours": 200,
       "wRepel": 0,
-      "wChemo": 10
+      "wChemo": 10,
+      "repelSlow": 4,
+      "fuseBias": 1
     },
     "laneTemplate": {
       "inoculum": {

@@ -172,10 +172,28 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // Front-ness: 1 on freshly colonized agar, 0 once a cell is older than frontAge steps.
   // The front senses at a shorter offset (finer mesh) and is where division happens.
   let col0 = F[L.oColonized + here];
-  // On repellent agar the mold's clock runs slow (habituation-scaled time dilation, repelSlow): it moves, pushes and
-  // divides slower, and its fresh margin stays front for longer, so a bitter bridge delays the crossing in proportion
-  // to 1 + repelSlow * repel * h instead of stranding the front.
+  // On repellent agar the mold's clock runs slow (habituation-scaled time dilation, repelSlow): an agent there acts
+  // on one step in dil = 1 + repelSlow * repel * h (a stochastic clock) and holds its place on the others, still
+  // counted, depositing and exposed. Its path, growth and death are the plain ones in slowed time, and its fresh
+  // margin stays front dil times longer, so the front crosses a bitter bridge as on plain agar, dil times slower.
   let dil = 1.0 + P(lane, P_repelSlow) * aver;
+  if (dil > 1.0 && rnd() * dil >= 1.0) {
+    atomicAdd(&U[L.oCount + here], 1u);
+    atomicAdd(&U[L.oDep + here], u32(P(lane, P_deposit) * FX));
+    if (P(lane, P_measureSpeed) > 0.5) { atomicAdd(&S[S_LANE_STEPS + (lane & 127u)], 1u); }
+    if (repHere >= max(P(lane, P_habContactMin), 1e-6)) {
+      atomicAdd(&S[S_REPEL_SLOT + eff], 1u);
+      atomicMin(&S[S_LANE_CONTACT + (lane & 127u)], step + 1u);
+    }
+    // A held agent is still lit: same light-dose accumulation as the acting path (separate hash, own stream untouched).
+    let lightHeld = F[L.oLight + cell(p, 2u)];
+    if (lightHeld > 1e-4) {
+      let u = f32(pcg((i * 2654435761u) ^ (step + 0x9e3779b9u))) / 4294967295.0;
+      let q = u32(lightHeld * LIGHT_FX + u);
+      if (q > 0u) { atomicAdd(&S[S_LIGHT_SLOT + eff], q); }
+    }
+    return eff + 1u;
+  }
   let age = select(0.0, f32(step + 1u) - col0, col0 > 0.0) / dil;
   let front = 1.0 - clamp(age / max(P(lane, P_frontAge), 1.0), 0.0, 1.0);
   let SO = P(lane, P_SO) * mix(1.0, P(lane, P_frontSO), front);
@@ -214,8 +232,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // stable, porous-medium-like front) instead of running out along its own trail as fingers. An agent
   // whose own density is below frontPushDens has run ahead of the sheet onto empty agar and is not
   // pushed further. Behind the front the plain Jones rules (and crowding death) turn the sheet into a mesh.
-  let push = P(lane, P_frontPush) * front * clamp(F[L.oDensity + here] / max(P(lane, P_frontPushDens), 1e-3), 0.0, 1.0)
-           / dil;
+  let push = P(lane, P_frontPush) * front * clamp(F[L.oDensity + here] / max(P(lane, P_frontPushDens), 1e-3), 0.0, 1.0);
   if (cstate == 0u && push > 0.0) {
     let R = P(lane, P_frontPushR);
     var g = vec2f(0.0);
@@ -243,7 +260,6 @@ fn agentStep(i: u32, step: u32) -> u32 {
   // Dry pulse (D7) and the colony's anticipatory slowdown (CPU, per slot after the food preferences; 0 = none).
   spd = spd * max(0.1, 1.0 - P(lane, P_drySpeed) * max(0.0, P(lane, P_humidityRef) - hum));
   spd = spd * (1.0 - clamp(colony[L.oFoodBal + ${MAX_FOOD}u + eff], 0.0, 0.95));
-  spd = spd / dil;
   // Light stress: the mold hurries under light.
   spd = spd * (1.0 + P(lane, P_lightSpeed) * lightHere);
   // The margin advances by growth more than by running: front agents move slower, so mass piles
@@ -348,8 +364,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
       pdie = pdie + P(lane, P_starveRate) * excess * f32(ge) * clamp(P(lane, P_densityRef) / max(sur, 0.01), 0.25, 4.0)
            * (1.0 - P(lane, P_frontSpare) * front * fed) * (1.0 - P(lane, P_guideSpare) * smoothstep(0.0, 0.5, G));
     }
-    // Time dilation on repellent agar applies to dying too, so a slow probe across a bitter bridge is not culled first.
-    if (rnd() * dil < pdie) {
+    if (rnd() < pdie) {
       state[i] = st & ~1u;
       agentKill(i);
       return 0u;
@@ -359,7 +374,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
     // behind it (thin, old parts first): mass moves from the back to the front.
     // Veins keep a division floor (guideDiv * G) so trunks refill as they carry mass.
     let pdiv = P(lane, P_divProb) * max(max(room * mix(P(lane, P_divBehind), 1.0, front), P(lane, P_turnover) * fed * front), P(lane, P_guideDiv) * G)
-             / (dil + P(lane, P_repelDiv) * aver);
+             / (1.0 + P(lane, P_repelDiv) * aver);
     let divLimit = mix(P(lane, P_divMaxDensity), P(lane, P_frontDivMaxDensity), front) * gLim;
     if ((cstate == 0u || cstate == 3u) && dens < divLimit && rnd() < pdiv) {
       let ja = a + (rnd() - 0.5) * 1.2;

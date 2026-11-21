@@ -9,10 +9,14 @@
 // step in harness order through look.runSteps (look.externalStepping), so the result does not depend
 // on the clock speed the player picks.
 import { hud, type Guidance, type ToolId } from '../../app/state.ts';
-import { selectTool, setOverlay, setSpeed, setToolHook } from '../../app/shell.ts';
+import { selectTool, setOverlay, setPulseHook, setSpeed, setToolHook } from '../../app/shell.ts';
+import type { PulseSchedule } from '../../app/state.ts';
 import type { Look } from '../../app/tools.ts';
 import { simRateFor, type SpeedId } from '../../app/speed.ts';
 import type { LevelDef } from '../../data/levels/index.ts';
+import { LAB_KINDS, labPulseCount, type LabKind } from '../../data/levels/lab-params.ts';
+import { MetaRecorder } from '../../sim/physarum/meta-recorder.ts';
+import { judgeLab, labPanels, labStatus } from './labs.ts';
 import type { HighwayMap } from '../../data/maps/index.ts';
 import { MAZE } from '../../data/maze.ts';
 import { ColonyState } from '../../sim/physarum/colonies/tracker.ts';
@@ -25,7 +29,11 @@ import type { Graph } from '../../analysis/graph.ts';
 import { awardMedal, type Refs, type RunMetrics } from './medals.ts';
 import type { RunRecord } from './plates.ts';
 
-export type Kind = 'first-contact' | 'maze' | 'tokyo' | 'highways';
+export type Kind = 'first-contact' | 'maze' | 'tokyo' | 'highways' | LabKind;
+export const isLab = (k: Kind): k is LabKind => (LAB_KINDS as readonly string[]).includes(k);
+
+/** A lab level stop: the clock holds at `step` until the player uses `tool` (the scenario then does the setup). */
+interface Hold { step: number; tool: ToolId; released: boolean }
 
 export interface RunEnv {
   kind: Kind;
@@ -74,6 +82,14 @@ export class LevelRun {
   mazeLive: { ratio: number; retracted: number; connected: boolean } | null = null;
   // Levels 3 and 4.
   live: { tl: number; md: number; ft: number; reached: number; water: number; f1?: number } | null = null;
+  // Levels 5 to 9 (lab levels).
+  private readonly recorder: MetaRecorder | null = null;
+  private readonly chunk: number = 0;
+  readonly holds: Hold[] = [];
+  waitingHold: Hold | null = null;
+  private speedBeforeHold: SpeedId = '10x';
+  /** Level 8: the schedule the player started (sim minutes), once started. */
+  pulses: { intervalMin: number; durationMin: number; count: number } | null = null;
 
   constructor(env: RunEnv) {
     this.kind = env.kind; this.level = env.level; this.look = env.look; this.map = env.map; this.onDone = env.onDone;
@@ -85,7 +101,7 @@ export class LevelRun {
     }
     this.startStep = env.look.sim.stepIndex;
     const overrides = env.level.setup.kind === 'scenario' ? env.level.setup.overrides ?? {} : {};
-    this.budget = num(overrides.ticks, 6000);
+    this.budget = isLab(this.kind) ? num(this.params.labTicks, 6000) : num(overrides.ticks, 6000);
     this.foodStep = this.kind === 'maze' ? 2000 : 0;
     // Scenario levels step in harness order (look.runSteps), driven from frame() at the clock's rate.
     env.look.externalStepping = this.kind !== 'first-contact';
@@ -99,12 +115,34 @@ export class LevelRun {
       setToolHook((tool, p) => this.mazeTool(tool, p));
       this.disposers.push(() => setToolHook(null));
     }
+    if (isLab(this.kind) && run) {
+      this.recorder = new MetaRecorder(run);
+      this.chunk = Math.max(1, Math.round(num(this.params.labUpdateEvery, 4)));
+      if (this.kind === 'diet') this.holds.push({ step: 0, tool: 'tablets', released: false });
+      if (this.kind === 'ignore') {
+        this.holds.push({ step: 0, tool: 'bridge', released: false });
+        // Day 3 starts the fused lane as a trained piece and a naive piece (the resetLane with two inocula).
+        const evs = Array.isArray(this.params.events) ? (this.params.events as Record<string, unknown>[]) : [];
+        const ev = evs.find((e) => e.action === 'resetLane' && Array.isArray(e.inoculum) && e.inoculum.length > 1);
+        if (ev && typeof ev.tick === 'number') this.holds.push({ step: ev.tick, tool: 'fuse', released: false });
+      }
+      if (this.kind === 'anticipate') {
+        this.holds.push({ step: 0, tool: 'env', released: false });
+        setPulseHook((s) => this.labPulses(s));
+        this.disposers.push(() => setPulseHook(null));
+      }
+      setToolHook((tool) => this.labTool(tool));
+      this.disposers.push(() => setToolHook(null));
+    }
   }
 
   dispose(): void {
     for (const d of this.disposers) d();
     this.disposers = [];
     this.look.externalStepping = false;
+    // The dish is being left: keep its own frame loop from resuming colony updates or consolidations whose
+    // GPU readbacks would still be pending when the next dish destroys this one.
+    this.look.paused = true;
     if (this.phase !== 'done') this.phase = 'done';
   }
 
@@ -132,7 +170,7 @@ export class LevelRun {
     } else {
       setSpeed('10x');
     }
-    if (this.kind === 'tokyo' || this.kind === 'highways') setOverlay('light', true);
+    if (this.kind === 'tokyo' || this.kind === 'highways' || this.kind === 'haste') setOverlay('light', true);
   }
 
   // ---------- per frame ----------
@@ -159,6 +197,17 @@ export class LevelRun {
       setSpeed('pause');
       selectTool('tweezers');
     }
+    if (isLab(this.kind) && !this.waitingHold) {
+      const h = this.holds.find((x) => !x.released && x.step <= sim.stepIndex);
+      if (h) {
+        // The clock holds until the player uses the tool the setup needs.
+        this.waitingHold = h;
+        this.speedBeforeHold = hud.speed.value === 'pause' ? '10x' : hud.speed.value;
+        look.paused = true;
+        setSpeed('pause');
+        selectTool(h.tool);
+      }
+    }
     if (this.look.externalStepping) this.pump(dt);
     if (steps >= this.budget && this.phase === 'run' && !this.pumping) void this.finish();
   }
@@ -170,16 +219,27 @@ export class LevelRun {
     const sim = this.look.sim;
     const sps = sim.params[0]?.secondsPerStep ?? 2;
     const speed = hud.speed.value;
-    if (speed === 'pause' || this.waitingFood) { this.stepDebt = 0; return; }
-    this.stepDebt = Math.min(PUMP_MAX, this.stepDebt + (simRateFor(speed) * dt) / sps);
+    if (speed === 'pause' || this.waitingFood || this.waitingHold) { this.stepDebt = 0; return; }
+    this.stepDebt = Math.min(Math.max(PUMP_MAX, this.chunk), this.stepDebt + (simRateFor(speed) * dt) / sps);
     if (this.pumping) return;
     let n = Math.floor(this.stepDebt);
-    n = Math.min(n, this.startStep + this.budget - sim.stepIndex);
+    const left = this.startStep + this.budget - sim.stepIndex;
+    n = Math.min(n, left);
     if (this.kind === 'maze' && this.blocksPlaced.size < MAZE.foodBlocks.length && sim.stepIndex < this.foodStep) n = Math.min(n, this.foodStep - sim.stepIndex);
+    const hold = this.holds.find((x) => !x.released && x.step > sim.stepIndex);
+    if (hold) n = Math.min(n, hold.step - sim.stepIndex);
+    if (this.chunk > 1 && n < left && (!hold || n < hold.step - sim.stepIndex)) {
+      // Lab levels step whole update intervals (labUpdateEvery, about the harness's GPU chunk).
+      const toNext = this.chunk - (sim.stepIndex % this.chunk);
+      if (n < toNext) return;
+      n = toNext + Math.floor((n - toNext) / this.chunk) * this.chunk;
+    }
     if (n <= 0) return;
     this.stepDebt -= n;
     this.pumping = true;
-    void this.look.runSteps(n, { keepHistory: true }).catch((e: unknown) => console.warn('level stepping failed', e)).finally(() => { this.pumping = false; });
+    const rec = this.recorder;
+    const opts = rec ? { keepHistory: true, chunk: this.chunk, onUpdate: () => rec.push() } : { keepHistory: true };
+    void this.look.runSteps(n, opts).catch((e: unknown) => console.warn('level stepping failed', e)).finally(() => { this.pumping = false; });
   }
 
   // ---------- level 1: D1 on the density readback ----------
@@ -241,6 +301,59 @@ export class LevelRun {
   /** The paper's placement, if the player would rather not (the level's autoAction). */
   placeAllBlocks(): void { for (const b of MAZE.foodBlocks) this.placeBlock(b.id); }
 
+  // ---------- lab levels: setup tools ----------
+  /** The tool the waiting stop needs releases it (the scenario lays out its own setup); other tools act as usual. */
+  private labTool(tool: ToolId): boolean {
+    const h = this.waitingHold;
+    if (!h || tool !== h.tool || tool === 'env') return false;
+    this.release(h);
+    return true;
+  }
+
+  private release(h: Hold): void {
+    h.released = true;
+    if (this.waitingHold === h) {
+      this.waitingHold = null;
+      if (h.tool === 'tablets') this.markTablets();
+      selectTool(null);
+      setSpeed(this.speedBeforeHold);
+    }
+  }
+
+  /** The paper's setup, if the player would rather not (the guidance card's button). */
+  releaseHold(): void {
+    const h = this.waitingHold;
+    if (!h) return;
+    if (h.tool === 'env') { this.labPulses({ intervalMin: 60, durationMin: 10, kind: 'both', count: labPulseCount(this.level), running: true }); return; }
+    this.release(h);
+  }
+
+  /** Level 6: the scenario's foods are the tablets the player set out. */
+  private markTablets(): void {
+    for (const f of this.look.sim.food) this.look.foodKinds.set(f.id, 'tablet');
+    this.look.syncFood();
+  }
+
+  /**
+   * Level 8: the environment controller's schedule goes to the trained lanes only (the control lanes are the
+   * comparison), with the level's pulse count, the first pulse one interval in, at an interval of 30 to 90 min
+   * (the paper's range). Taken once, while the clock waits; later changes do not reach the dish.
+   */
+  private labPulses(s: PulseSchedule | null): boolean {
+    const h = this.waitingHold;
+    if (!s || !h || h.tool !== 'env' || this.pulses) return true;
+    const run = this.look.run;
+    const trainedName = typeof this.params.d7Trained === 'string' ? this.params.d7Trained : 'trained';
+    const lanes = run?.laneGroups.find((g) => g.name === trainedName)?.lanes ?? [];
+    const intervalMin = Math.min(90, Math.max(30, s.intervalMin));
+    const durationMin = Math.min(15, Math.max(5, s.durationMin));
+    const count = labPulseCount(this.level);
+    this.look.sim.setPulseSchedule({ interval: intervalMin * 60, duration: durationMin * 60, kind: s.kind, count, start: intervalMin * 60, lanes });
+    this.pulses = { intervalMin, durationMin, count };
+    this.release(h);
+    return true;
+  }
+
   // ---------- consolidations (levels 2 to 4) ----------
   private onConsolidation(r: ConsolidateReply): void {
     const m = r.measure;
@@ -266,7 +379,14 @@ export class LevelRun {
     const steps = sim.stepIndex - this.startStep;
     const h = hours(look, steps);
     const end = { label: 'End the run and see the results', run: endNow };
-    if (this.phase === 'judging' || this.phase === 'done') return { phase: 'MEASURING', line: 'Reading the network off the dish and scoring it the way the paper did.' };
+    if (this.phase === 'judging' || this.phase === 'done') return { phase: 'MEASURING', line: isLab(this.kind) ? 'Reading every trial off the dish and scoring it the way the paper did.' : 'Reading the network off the dish and scoring it the way the paper did.' };
+    if (isLab(this.kind)) {
+      const st = labStatus(this.kind, look.sim, look.run?.laneGroups ?? [], this.params, steps);
+      const w = this.waitingHold;
+      if (w) return { phase: st.waitPhase ?? 'SET UP', line: st.waitLine ?? 'The clock waits for the setup.', action: { label: st.waitAction ?? 'Set it up as in the paper', run: () => this.releaseHold() } };
+      if (this.kind === 'anticipate' && this.pulses) st.line = st.line.replace('{interval}', String(this.pulses.intervalMin));
+      return { phase: st.phase, line: st.line, action: end };
+    }
     switch (this.kind) {
       case 'first-contact': {
         const c = sim.tracker.colonies[0];
@@ -326,6 +446,13 @@ export class LevelRun {
         metrics = { pass, oatsReached: pass ? 5 : this.oatsReached, budgetFraction: pass ? (this.passStep! - this.startStep) / this.budget : used, 'net.tl': tl, 'net.connected': live?.score.connected ?? false };
         rec.oatsReached = pass ? 5 : this.oatsReached;
         if (pass) rec.joinedHour = hours(look, this.passStep! - this.startStep);
+      } else if (isLab(this.kind)) {
+        const meta = this.recorder!.meta();
+        const j = judgeLab(this.kind, meta, this.params);
+        metrics = j.metrics;
+        const live = await look.analyzeNow().catch(() => null);
+        rec.lab = { ...j.lab, panels: labPanels(j.lab.lanes, meta, live?.graph ?? null) };
+        console.info(`[level] ${this.kind}`, j.lab.detail);
       } else {
         const run = look.run!;
         const th = await sim.readThickness(run.readbackDiv, run.readbackMax);

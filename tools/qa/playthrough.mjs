@@ -1,11 +1,14 @@
-// Automated playthrough of the Experiments campaign, levels 1 to 4 (PLAN M4 task 9).
-//   npm run qa:play                       all four levels, one browser session, through the menus
-//   npm run qa:play -- --only maze,tokyo  some of them (first-contact, maze, tokyo, highways)
+// Automated playthrough of the Experiments campaign, levels 1 to 9 (PLAN M4 task 9, M5).
+//   npm run qa:play                       all nine levels, one browser session, through the menus
+//   npm run qa:play -- --only maze,tokyo  some of them (first-contact, maze, tokyo, highways, memory,
+//                                         diet, ignore, anticipate, haste)
 //   npm run qa:play -- --country italy    the Highways country to pick (default uk)
 //   npm run qa:play -- --shots DIR        save the brief and results screens as PNGs
 // For each level it does what a player does: opens the notebook, picks the experiment, reads the
 // brief (picks a country for Highways), begins, performs the setup (waters the sclerotium with the
-// pipette, places the maze's two food blocks with the tweezers), sets the clock to its top speed,
+// pipette, places the maze's two food blocks with the tweezers; levels 5 to 9: at each setup stop
+// clicks the dish with the tool in hand, or starts the environment controller's pulses on its card),
+// sets the clock to its top speed,
 // waits for the results plate, and asserts a medal was awarded and the console stayed clean.
 // Writes qa/results/playthrough.json. Exit code 1 on any failure.
 import { createServer } from 'vite';
@@ -14,12 +17,16 @@ import { launchChrome, openPage, assertAdapter } from './browser.mjs';
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const ALL = ['first-contact', 'maze', 'tokyo', 'highways'];
+const ALL = ['first-contact', 'maze', 'tokyo', 'highways', 'memory', 'diet', 'ignore', 'anticipate', 'haste'];
+const LABS = new Set(['memory', 'diet', 'ignore', 'anticipate', 'haste']);
 const only = arg('--only', null)?.split(',') ?? ALL;
 const country = arg('--country', 'uk');
 const shotsDir = arg('--shots', null);
 const W = Number(arg('--w', 1920)); const H = Number(arg('--h', 1080));
-const TITLES = { 'first-contact': 'First Contact', maze: 'The Maze', tokyo: 'Tokyo', highways: 'Highways' };
+const TITLES = {
+  'first-contact': 'First Contact', maze: 'The Maze', tokyo: 'Tokyo', highways: 'Highways',
+  memory: 'Memory Without a Brain', diet: 'The Balanced Diet', ignore: 'Learning to Ignore', anticipate: 'It Saw That Coming', haste: 'Haste Makes Waste',
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(`[play ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -98,6 +105,30 @@ async function playLevel(page, id) {
     log('placed the food blocks at', JSON.stringify(exits));
     const speed = await page.evaluate(() => window.__APP__.hud.speed.value);
     if (speed !== '1000x') await top.click();
+  } else if (LABS.has(id)) {
+    // Lab levels: run at top speed; at each setup stop use the tool the clock waits for.
+    await top.click();
+    for (;;) {
+      const f = await waitFor(page, () => { const s = window.__LEVEL__.flow(); return s.phase === 'results' || s.waitingTool ? s : null; }, null, 1500000, `${id} setup stop or results`);
+      if (f.phase === 'results') break;
+      const tool = f.waitingTool;
+      await sleep(400);
+      await shot(page, `${id}-stop-${tool}`);
+      if (tool === 'env') {
+        await page.getByRole('button', { name: 'Start the pulses' }).click();
+      } else {
+        const c = await page.evaluate(() => window.__LEVEL__.screenOf(0.5, 0.5));
+        if (!c) throw new Error('dish centre is off screen');
+        const held = await page.evaluate(() => window.__APP__.hud.tool.value);
+        if (held !== tool) throw new Error(`the stop selected ${held}, expected ${tool}`);
+        await page.mouse.click(c.x, c.y);
+      }
+      await waitFor(page, (t) => window.__LEVEL__.flow().waitingTool !== t || window.__LEVEL__.flow().phase === 'results', tool, 15000, `${id} ${tool} stop released`);
+      log(`${id}: used ${tool} at step ${f.step}`);
+      await sleep(300);
+      const speed = await page.evaluate(() => window.__APP__.hud.speed.value);
+      if (speed !== '1000x' && (await flow(page)).phase !== 'results') await top.click();
+    }
   } else {
     await top.click();
   }
@@ -106,9 +137,13 @@ async function playLevel(page, id) {
   await sleep(1200);
   await shot(page, `${id}-results`);
   const plate = await page.locator('.bl-plate').count();
+  // The PI's reaction: a tape card that plays on its own when the recording exists, else the transcript.
+  const deck = page.locator('.bl-res-memo .bl-deck-btn');
+  const tape = (await deck.count()) ? await deck.first().getAttribute('aria-label') : 'transcript only';
   const secs = Math.round((Date.now() - t0) / 1000);
   log(`${id}: medal ${res.medal ?? 'none'}, pass ${res.pass}, ${secs} s, metrics ${JSON.stringify(res.metrics)}`);
-  return { id, medal: res.medal, pass: res.pass, metrics: res.metrics, seconds: secs, plate: plate > 0, country: id === 'highways' ? res.country : undefined };
+  log(`${id}: reaction tape: ${tape}`);
+  return { id, medal: res.medal, pass: res.pass, metrics: res.metrics, seconds: secs, plate: plate > 0, tape, country: id === 'highways' ? res.country : undefined };
 }
 
 const server = await createServer({ server: { port: 5209, strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });

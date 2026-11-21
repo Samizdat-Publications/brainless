@@ -8,6 +8,7 @@ import { MAZE } from '../../data/maze.ts';
 import { TOKYO } from '../../data/tokyo.ts';
 import type { PlateAxis, PlateData, PlateMap, Vec2 } from '../../ui/results/plate.tsx';
 import type { MedalTier, RunMetrics } from './medals.ts';
+import type { LabRecord } from './labs.ts';
 
 export interface RunRecord {
   levelId: string;
@@ -26,6 +27,8 @@ export interface RunRecord {
   reached?: number;
   water?: number;
   similarity?: number;
+  /** Levels 5 to 9: the detector's numbers and the two lanes Fig. 1 shows. */
+  lab?: LabRecord;
 }
 
 const TIER_WORD: Record<MedalTier, string> = { gold: 'Gold medal', silver: 'Silver medal', bronze: 'Bronze medal' };
@@ -47,6 +50,121 @@ function lines(polys: readonly (readonly Vec2[])[]): Graph {
     g.edges.push({ a, b, length: 0, path: p.map((q) => [q[0], q[1]] as [number, number]) });
   }
   return g;
+}
+
+const LAB_LEVELS = new Set(['level5', 'level6', 'level7', 'level8', 'level9']);
+const clampTo = (v: number, lo: number, hi: number): number => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : Number.NaN);
+const hrs = (v: number): string => (Number.isFinite(v) ? `hour ${v.toFixed(1)}` : 'none');
+const mins = (v: number): string => (Number.isFinite(v) ? `${v.toFixed(0)} min` : 'n/a');
+
+/** Levels 5 to 9: two lanes of the multi-trial dish in Fig. 1, the detector's numbers in Fig. 2. */
+function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], finding: string, citation: string, hour: string): PlateData {
+  const v = run.lab?.values ?? {};
+  const val = (k: string): number => v[k] ?? Number.NaN;
+  const pan = run.lab?.panels ?? [];
+  const lanes = run.lab?.lanes ?? [0, 1];
+  const map = (i: 0 | 1, title: string): PlateMap => ({ title, graph: pan[i]?.graph ?? null, nodes: pan[i]?.nodes ?? [], yours: true });
+  const n = (i: 0 | 1): number => (lanes[i] ?? i) + 1;
+  const common = { citation, finding, stamp, footnote: 'Every trial runs side by side on one dish, scored by the same detector the QA harness runs.' };
+  switch (level.id) {
+    case 'level5': return {
+      plate: 5, title: 'Memory Without a Brain: the slime trail', subtitle: `Your run, ${hour}. U-shaped traps, half of them on agar coated in old slime.`,
+      maps: [map(0, `Fresh agar (trial ${n(0)})`), map(1, `Slime-coated agar (trial ${n(1)})`)],
+      caption: 'A trap on fresh agar (a) and one on coated agar (b), the food beyond each. On fresh agar the mold avoids its own trail, so it backs out and goes round.',
+      axes: [
+        { id: 'fresh', label: 'Fresh', note: 'trials that reached the food', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.96, label: 'paper' }, you: val('fresh'), fmt: 'pct' },
+        { id: 'coated', label: 'Coated', note: 'trials that reached the food', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.33, label: 'paper' }, you: val('coated'), fmt: 'pct' },
+        { id: 'ratio', label: 'Ratio', note: 'fresh over coated', min: 0, max: 4, ticks: [0, 1, 2, 3, 4], limit: { value: 2, label: 'pass 2x' }, ref: { value: 2.9, label: 'paper' }, you: clampTo(val('ratio'), 0, 4), fmt: 'x1' },
+      ],
+      stats: [
+        { label: 'Fresh escaped', value: Number.isFinite(val('freshN')) ? `${val('freshN')} of ${val('freshOf')}` : 'n/a' },
+        { label: 'Coated escaped', value: Number.isFinite(val('coatedN')) ? `${val('coatedN')} of ${val('coatedOf')}` : 'n/a' },
+        { label: 'Median escape', value: hrs(val('freshHours')) },
+      ],
+      ...common,
+    };
+    case 'level6': {
+      const target = Number.isFinite(val('target')) ? val('target') : 2; const tol = Number.isFinite(val('tol')) ? val('tol') : 0.5;
+      return {
+        plate: 6, title: 'The Balanced Diet: mixing its own meal', subtitle: `Your run, ${hour}. Two unbalanced foods per dish, with and without nutrient balancing.`,
+        maps: [map(0, `Balancing mold (dish ${n(0)})`), map(1, `Control, no balancing (dish ${n(1)})`)],
+        caption: 'A balancing mold (a) and a control that eats both foods alike (b). The balancing mold spreads over the two foods in the share that brings its intake near 2 to 1.',
+        axes: [
+          { id: 'pc', label: 'P:C', note: 'protein per carbohydrate eaten', min: 0.5, max: 4, ticks: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], band: { lo: target - tol, hi: target + tol, label: 'pass' }, ref: { value: 2, label: 'paper' }, you: clampTo(val('ratio'), 0.5, 4), fmt: 'x2' },
+          { id: 'control', label: 'Control', note: 'P:C without balancing', min: 0.5, max: 4, ticks: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], ref: { value: 2, label: 'target' }, you: clampTo(val('control'), 0.5, 4), fmt: 'x2' },
+          { id: 'drift', label: 'Drift', note: 'P:C range over the last quarter', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], limit: { value: Math.min(1, 2 * tol), label: 'band' }, you: clampTo(val('drift'), 0, 1), fmt: 'x2' },
+        ],
+        stats: [
+          { label: 'Balanced P:C', value: Number.isFinite(val('ratio')) ? val('ratio').toFixed(2) : 'n/a' },
+          { label: 'Control P:C', value: Number.isFinite(val('control')) ? val('control').toFixed(2) : 'n/a' },
+          { label: 'A 2:1 food offered', value: val('mixed') === 1 ? 'no' : val('mixed') === 0 ? 'yes' : 'n/a' },
+        ],
+        ...common,
+      };
+    }
+    case 'level7': {
+      const tol = Number.isFinite(val('tol')) ? val('tol') : 0.25;
+      const hi = Math.max(Number.isFinite(val('first')) ? val('first') : 0, Number.isFinite(val('last')) ? val('last') : 0);
+      const top = Math.min(180, Math.max(60, Math.ceil(hi / 30) * 30));
+      const step = top <= 90 ? 15 : 30;
+      const ticks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
+      return {
+        plate: 7, title: 'Learning to Ignore: the bitter bridge', subtitle: `Your run, ${hour}. Three days across a quinine bridge, then a trained piece fused with a naive one.`,
+        maps: [map(0, `Trained mold (dish ${n(0)})`), map(1, `Fused trained and naive (dish ${n(1)})`)],
+        caption: 'A trained mold (a) and the fused pair (b) on day 3, the quinine bridge between the start and the oat. The fused mold crosses like the trained one.',
+        axes: [
+          { id: 'first', label: 'Day 1', note: 'crossing delay, sim minutes', min: 0, max: top, ticks, you: clampTo(val('first'), 0, top), fmt: 'int' },
+          { id: 'last', label: 'Last day', note: 'crossing delay, sim minutes', min: 0, max: top, ticks, you: clampTo(val('last'), 0, top), fmt: 'int' },
+          { id: 'fused', label: 'Fused', note: 'fused delay over trained', min: 0, max: 2, ticks: [0, 0.5, 1, 1.5, 2], band: { lo: 1 - tol, hi: 1 + tol, label: 'pass' }, ref: { value: 1, label: 'trained' }, you: clampTo(val('fusedRatio'), 0, 2), fmt: 'x2' },
+        ],
+        stats: [
+          { label: 'Delay drop', value: pct(val('drop')) },
+          { label: 'Training days', value: Number.isFinite(val('days')) ? String(val('days')) : 'n/a' },
+          { label: 'Fused delay', value: mins(val('fused')) },
+        ],
+        ...common,
+      };
+    }
+    case 'level8': {
+      const minDip = Number.isFinite(val('minDip')) ? val('minDip') : 0.15;
+      return {
+        plate: 8, title: 'It Saw That Coming: keeping time', subtitle: `Your run, ${hour}. Three cold, dry pulses on the trained lanes, then none.`,
+        maps: [map(0, `Pulsed lane (lane ${n(0)})`), map(1, `Control lane (lane ${n(1)})`)],
+        caption: 'A pulsed lane (a) and a control lane that never felt a pulse (b). After the pulses stopped, the pulsed mold slowed on its own when the next one was due.',
+        axes: [
+          { id: 'hits', label: 'On time', note: 'expected times with a slowdown', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], limit: { value: 0.5, label: 'silver' }, you: val('hitRate'), fmt: 'pct' },
+          { id: 'dip', label: 'Slowdown', note: 'largest unprompted slowdown', min: 0, max: 0.6, ticks: [0, 0.15, 0.3, 0.45, 0.6], limit: { value: minDip, label: 'pass' }, you: clampTo(val('bestDip'), 0, 0.6), fmt: 'pct' },
+          { id: 'recall', label: 'Recall', note: 'slowdown after one new pulse', min: 0, max: 0.6, ticks: [0, 0.15, 0.3, 0.45, 0.6], limit: { value: minDip, label: 'gold' }, you: clampTo(val('recall'), 0, 0.6), fmt: 'pct' },
+        ],
+        stats: [
+          { label: 'Interval', value: mins(val('intervalMin')) },
+          { label: 'Control slowdown', value: pct(val('controlDip')) },
+          { label: 'One-shot recall', value: run.metrics['anticipate.recall'] === true ? 'yes' : 'no' },
+        ],
+        ...common,
+      };
+    }
+    default: {
+      const maxRatio = Number.isFinite(val('maxRatio')) ? val('maxRatio') : 0.9;
+      const gap = val('calmAcc') - val('stressedAcc');
+      return {
+        plate: 9, title: 'Haste Makes Waste: speed against accuracy', subtitle: `Your run, ${hour}. Three oatmeal discs close in quality, half the dishes under a lamp.`,
+        maps: [map(0, `Calm, in the dark (dish ${n(0)})`), map(1, `Stressed, under light (dish ${n(1)})`)],
+        caption: 'A calm mold (a) and a stressed one (b) choosing between discs of 10, 8 and 6 percent oatmeal. Light lowers the evidence it waits for before it commits.',
+        axes: [
+          { id: 'time', label: 'Time', note: 'stressed over calm decision time', min: 0, max: 1.5, ticks: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], limit: { value: maxRatio, label: 'pass' }, ref: { value: 1, label: 'same' }, you: clampTo(val('timeRatio'), 0, 1.5), fmt: 'x2' },
+          { id: 'calm', label: 'Calm', note: 'chose the richest disc', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.54, label: 'paper' }, you: val('calmAcc'), fmt: 'pct' },
+          { id: 'stressed', label: 'Stressed', note: 'chose the richest disc', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.54, label: 'paper' }, you: val('stressedAcc'), fmt: 'pct' },
+        ],
+        stats: [
+          { label: 'Calm decided', value: hrs(val('calmHours')) },
+          { label: 'Stressed decided', value: hrs(val('stressedHours')) },
+          { label: 'Accuracy gap', value: Number.isFinite(gap) ? `${Math.round(gap * 100)} points` : 'n/a' },
+        ],
+        ...common,
+      };
+    }
+  }
 }
 
 const footnote = 'Your network is the tube network extracted from the gel you see, scored by the same detector the QA harness runs.';
@@ -128,6 +246,8 @@ export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | n
       citation, finding, stamp, footnote: `${footnote} The rail graph keeps private lines, so its own length runs above the paper's 1.8.`,
     };
   }
+
+  if (LAB_LEVELS.has(level.id)) return labPlate(level, run, stamp, finding, citation, hour);
 
   // Level 4, Highways.
   const mp = map!;

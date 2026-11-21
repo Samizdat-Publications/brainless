@@ -1,7 +1,6 @@
 {
   "id": "level6",
   "number": 6,
-  "pending": true,
   "title": "The Balanced Diet",
   "basedOn": "Dussutour, Latty, Beekman and Simpson (2010), PNAS, nutrient balancing in an amoeboid organism",
   "setup": {
@@ -17,7 +16,7 @@
     { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "Look at what it ate, not where it sat. It split itself across tablets so the total came out near two parts protein to one part carbohydrate." }
   ],
   "success": {
-    "detectors": [{ "id": "physarum.d5", "mode": "final", "pending": true, "params": { "targetPC": 2, "tolerance": 0.5 } }],
+    "detectors": [{ "id": "physarum.d5", "mode": "final", "params": { "targetPC": 2, "tolerance": 0.5 } }],
     "description": "The protein to carbohydrate ratio of everything the mold has eaten converges to between 1.5 and 2.5 (target 2 to 1) and stays there through the end of the run (D5)."
   },
   "medals": {

@@ -1,7 +1,6 @@
 {
   "id": "level5",
   "number": 5,
-  "pending": true,
   "title": "Memory Without a Brain",
   "basedOn": "Reid, Latty, Dussutour and Beekman (2012), PNAS, the slime trail as an external spatial memory",
   "setup": {
@@ -17,7 +16,7 @@
     { "at": { "moment": "detectorPass" }, "action": "prompt", "text": "Count the escapes on each side. On coated agar every patch already smells explored, so the trail cannot help it." }
   ],
   "success": {
-    "detectors": [{ "id": "physarum.d4", "mode": "final", "pending": true, "params": { "minRatio": 2 } }],
+    "detectors": [{ "id": "physarum.d4", "mode": "final", "params": { "minRatio": 2 } }],
     "description": "Traps on fresh agar and traps on slime-coated agar run side by side. The run passes when molds on fresh agar reach the food at least twice as often as molds on coated agar, within the budget (D4)."
   },
   "medals": {

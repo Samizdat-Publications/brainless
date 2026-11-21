@@ -1,9 +1,10 @@
-// The Experiments campaign, levels 1 to 4 (PLAN M4 tasks 2, 5 and 9). Registers the levels with the
+// The Experiments campaign, levels 1 to 9 (PLAN M4 tasks 2, 5 and 9; levels 5 to 9 in M5). Registers the levels with the
 // app shell's notebook index and runs the flow for each one:
 //   brief    the paper card (ink illustration, plain-English setup, citation) and the PI's memo as a
 //            microcassette transcript (no audio yet); level 4 adds the country picker
-//   run      setup actions (water the sclerotium, place the maze's food blocks), the clock, the
-//            guidance card narrating the science, the level's detector live (runner.ts)
+//   run      setup actions (water the sclerotium, place the maze's food blocks, set out the tablets,
+//            lay the bitter bridge, fuse, start the pulses), the clock, the guidance card narrating the
+//            science, the level's detector live or on the final meta (runner.ts, labs.ts)
 //   results  the journal plate (src/ui/results/plate.tsx), the medal, the PI's reaction, unlocks,
 //            progress saved (progress.ts)
 import './experiments.css';
@@ -32,8 +33,15 @@ const SPECS: Record<string, ExpSpec> = {
   maze: { kind: 'maze', level: 'level2', preset: 'maze', seed: 1, tools: ['tweezers', 'pipette'] },
   tokyo: { kind: 'tokyo', level: 'level3', preset: 'tokyo', seed: 2, tools: ['pipette'] },
   highways: { kind: 'highways', level: 'level4', preset: 'highways', seed: 1, tools: ['pipette', 'projector'] },
+  // Levels 5 to 9 run the D4 to D8 scenarios' multi-trial dishes (src/data/levels/lab-params.ts). The tool a
+  // setup stop needs is on the tray (tablets, bridge and fuse, the environment controller).
+  memory: { kind: 'memory', level: 'level5', preset: 'memory', seed: 1, tools: ['pipette'] },
+  diet: { kind: 'diet', level: 'level6', preset: 'diet', seed: 2, tools: ['tablets', 'pipette'] },
+  ignore: { kind: 'ignore', level: 'level7', preset: 'ignore', seed: 1, tools: ['bridge', 'scalpel', 'fuse', 'pipette', 'tweezers'] },
+  anticipate: { kind: 'anticipate', level: 'level8', preset: 'anticipate', seed: 1, tools: ['env', 'pipette'] },
+  haste: { kind: 'haste', level: 'level9', preset: 'haste', seed: 1, tools: ['projector', 'pipette'] },
 };
-const ORDER = ['first-contact', 'maze', 'tokyo', 'highways'];
+const ORDER = ['first-contact', 'maze', 'tokyo', 'highways', 'memory', 'diet', 'ignore', 'anticipate', 'haste'];
 
 export interface FlowState {
   phase: 'idle' | 'brief' | 'run' | 'results';
@@ -131,7 +139,7 @@ async function restart(expId: string): Promise<void> {
 
 /** Debug and playthrough hooks (tools/qa/playthrough.mjs). */
 export interface LevelDebug {
-  flow: () => { phase: FlowState['phase']; expId: string | null; country: string; medal: string | null; pass: boolean | null; metrics: Record<string, unknown> | null; levelPhase: string | null; waitingFood: boolean; watered: boolean };
+  flow: () => { phase: FlowState['phase']; expId: string | null; country: string; medal: string | null; pass: boolean | null; metrics: Record<string, unknown> | null; levelPhase: string | null; waitingFood: boolean; watered: boolean; waitingTool: string | null; step: number | null };
   screenOf: (x: number, y: number) => { x: number; y: number } | null;
   sclerotium: () => { x: number; y: number } | null;
   exits: () => { x: number; y: number }[];
@@ -155,6 +163,7 @@ export function installExperiments(): void {
         phase: f.phase, expId: f.expId ?? currentExperimentId(), country: f.country, medal: f.rec?.medal ?? null, pass: f.rec ? f.rec.pass : null,
         metrics: f.rec ? (f.rec.metrics as Record<string, unknown>) : null, levelPhase: current?.phase ?? null,
         waitingFood: current?.waitingFood ?? false, watered: current?.watered ?? false,
+        waitingTool: current?.waitingHold?.tool ?? null, step: getLook()?.sim.stepIndex ?? null,
       };
     },
     screenOf: (x, y) => { const l = getLook(); const c = document.querySelector('canvas'); return l && c ? dishToScreen(l, c, { x, y }) : null; },

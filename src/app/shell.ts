@@ -4,7 +4,7 @@
 import { effect } from '@preact/signals';
 import type { Look } from './tools.ts';
 import { ToolApplier, screenToDish, type DishPoint } from './tools.ts';
-import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type ToolId, type ViewId } from './state.ts';
+import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
 import { AchievedMeter, adaptStepCap, simRateFor, type SpeedId } from './speed.ts';
 import { sfx } from './sfx.ts';
 import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
@@ -301,9 +301,14 @@ export function setToolHook(fn: ((tool: ToolId, p: DishPoint) => boolean) | null
 const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel', y: 'tablets', u: 'bridge', i: 'fuse', o: 'env', p: 'strain' };
 export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T', tablets: 'Y', bridge: 'U', fuse: 'I', env: 'O', strain: 'P' };
 
+let pulseHook: ((s: PulseSchedule | null) => boolean) | null = null;
+/** Level scripts: take the environment controller's schedule instead of the sim (return true when handled). */
+export function setPulseHook(fn: ((s: PulseSchedule | null) => boolean) | null): void { pulseHook = fn; }
+
 /** Environment controller: sends the schedule to the sim. False when the sim has no pulse hook yet. */
 export function applyPulseSchedule(): boolean {
   const s = hud.pulse.value;
+  if (pulseHook?.(s.running ? s : null)) { hud.toolUses.value++; return true; }
   return applier?.setPulseSchedule(s.running ? s : null) ?? false;
 }
 /** Strain selector: switches the dish's strain. */

@@ -2,6 +2,8 @@
 // microcassette cards: the tape plays through the audio core's VO player when the line's file
 // exists, and the card shows the transcript only while it does not (ANTIGRAVITY_COMPARISON item 7).
 import type { ComponentChildren } from 'preact';
+import { useEffect } from 'preact/hooks';
+import { effect } from '@preact/signals';
 import { Button, Label, Pencil, Tape, cx } from '../../ui/kit/kit.tsx';
 import type { LevelDef } from '../../data/levels/index.ts';
 import { HIGHWAY_COUNTRIES, type HighwayCountryId, type HighwayMap } from '../../data/maps/index.ts';
@@ -16,8 +18,13 @@ import card1 from '../../../assets/art/cards/level1.jpg';
 import card2 from '../../../assets/art/cards/level2.jpg';
 import card3 from '../../../assets/art/cards/level3.jpg';
 import card4 from '../../../assets/art/cards/level4.jpg';
+import card5 from '../../../assets/art/cards/level5.jpg';
+import card6 from '../../../assets/art/cards/level6.jpg';
+import card7 from '../../../assets/art/cards/level7.jpg';
+import card8 from '../../../assets/art/cards/level8.jpg';
+import card9 from '../../../assets/art/cards/level9.jpg';
 
-const CARDS: Record<string, string> = { level1: card1, level2: card2, level3: card3, level4: card4 };
+const CARDS: Record<string, string> = { level1: card1, level2: card2, level3: card3, level4: card4, level5: card5, level6: card6, level7: card7, level8: card8, level9: card9 };
 const VO = parseVoScript(VO_MD);
 const COUNTRY_NAME: Record<HighwayCountryId, string> = { uk: 'Great Britain', usa: 'USA', germany: 'Germany', italy: 'Italy', spain: 'Spain' };
 
@@ -55,15 +62,15 @@ function TapeControls(p: { vo: VoPlayer }) {
   const dur = p.vo.duration.value;
   const playing = st === 'playing';
   return (
-    <div class="bl-tape">
-      <button type="button" class="bl-tape-btn" aria-label={playing ? 'Pause the tape' : 'Play the tape'}
+    <div class="bl-deck">
+      <button type="button" class="bl-deck-btn" aria-label={playing ? 'Pause the tape' : 'Play the tape'}
         onPointerEnter={() => sfx('tick')} onClick={() => { sfx('tap'); p.vo.toggle(); }}>
         <svg viewBox="0 0 16 16" aria-hidden="true">{playing ? <path d="M5 3.5 V12.5 M11 3.5 V12.5" /> : <path d="M5 3 L13 8 L5 13 Z" />}</svg>
       </button>
-      <input type="range" class="bl-tape-scrub" min={0} max={Math.max(0.01, dur)} step={0.05} value={p.vo.position.value}
+      <input type="range" class="bl-deck-scrub" min={0} max={Math.max(0.01, dur)} step={0.05} value={p.vo.position.value}
         aria-label="Tape position" disabled={dur <= 0}
         onInput={(e) => p.vo.seek(Number((e.currentTarget as HTMLInputElement).value))} />
-      <span class="bl-mono">{clock(p.vo.position.value)}</span>
+      <span class="bl-mono" aria-label="Elapsed and total length">{clock(p.vo.position.value)} / {dur > 0 ? clock(dur) : '-:--'}</span>
     </div>
   );
 }
@@ -159,6 +166,12 @@ function Unlocks(p: { level: LevelDef; medal: MedalTier | null }): ComponentChil
 export function ResultsView(p: { data: PlateData; level: LevelDef; medal: MedalTier | null; reaction: 'matched' | 'beat' | 'missed'; next: (() => void) | null; again: () => void; back: () => void }) {
   const vo = p.level.vo[p.reaction];
   const tape = useVoMemo(vo);
+  // The PI's reaction plays once on the voice bus as soon as its recording is loaded (levels without a
+  // recording show the transcript only); the tape card then pauses, replays and scrubs it.
+  useEffect(() => {
+    let played = false;
+    return effect(() => { if (!played && tape.state.value === 'ready') { played = true; tape.play(); } });
+  }, [tape]);
   return (
     <div class="bl-resview" data-flow="results" data-medal={p.medal ?? 'none'}>
       <div class="bl-plate-wrap bl-card"><ResultsPlate data={p.data} /></div>
