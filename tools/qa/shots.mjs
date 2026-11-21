@@ -31,6 +31,12 @@ const SHOTS = [
   { id: 'S5', name: 'maze', out: 'qa/shots/m3', query: 'preset=maze&seed=1', actions: [{ run: 6000 }, { zoom: 1.08, px: -0.06, py: 0.0, snap: true }, { frames: 40 }] },
 ];
 
+// M5. S8: fruiting bodies in Macro on a grown network (planted at network junctions, where sporulation.ts puts them;
+// the trigger itself is proven by D10). Grown for 7 s so the stalks and sporangia finish.
+const SHOTS_M5 = [
+  { id: 'S8', name: 'fruiting-bodies', out: 'qa/shots/m5', query: 'preset=growth&seed=3', actions: [{ run: 1600 }, { fruit: 80 }, { zoom: 6, px: -0.12, py: 0.03, snap: true }, { frames: 420, dt: 1 / 60 }] },
+];
+SHOTS.push(...SHOTS_M5);
 // M4. S9: the game's main menu (app shell over the live bench dish), whole page with the DOM UI.
 const APP_SHOTS = [
   { id: 'S9', name: 'main-menu', out: 'qa/shots/m4', state: 'menu' },

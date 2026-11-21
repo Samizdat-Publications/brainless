@@ -21,6 +21,7 @@ import { PRESETS, highwaysPreset, type Preset, type LevelId } from './presets.ts
 import { panTest, zoomTest, staticTest, type FlickerHooks } from './flicker.ts';
 import { buildLevel } from './level.ts';
 import { FruitingLayer } from './fruiting.ts';
+import { fruitingPoints } from '../sim/physarum/sporulation.ts';
 import type { FoodKind } from './food.ts';
 import { NetworkOverlay, OVERLAY_COLORS, type LayerStyle } from './overlay.ts';
 import { AnalysisClient } from '../analysis/client.ts';
@@ -85,7 +86,7 @@ export interface LookApi {
   consolidation: ConsolidateClient | null;
   /** Sporulation fruiting bodies (render/fruiting.ts): grow(points), clear(). */
   fruiting: FruitingLayer;
-  /** Dev: plants n fruiting bodies at random nodes of the live network (random gel cells if none). Query flag fruit=N does this after warm-up. */
+  /** Dev: plants up to n fruiting bodies where a sporulation would (fruitingPoints: network junctions first). Query flag fruit=N does this after warm-up. */
   devFruit(n: number): Promise<number>;
 }
 
@@ -297,12 +298,13 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       analysisBusy = false;
     }
   };
-  /** Dev shot for the fruiting bodies: n at random network nodes (or random well-covered gel cells). */
+  /** Dev shot for the fruiting bodies: the placement of a real sporulation (junctions, then nodes, midpoints, thick cells). */
   const devFruit = async (n: number): Promise<number> => {
     let rnd = (seed * 2654435761) >>> 0;
     const rand = () => { rnd = (Math.imul(rnd ^ (rnd >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0; return rnd / 4294967296; };
-    const live = await analyzeNow();
-    const pts = (live?.graph.nodes ?? []).map((p) => ({ x: p.x, y: p.y }));
+    // The placement a real sporulation uses (sim update: fruitingPoints on the N/4 thickness, junctions first).
+    const th = await sim.readThickness(4, true);
+    const pts = fruitingPoints(th.grid, th.w, () => true, n);
     if (pts.length < n) {
       const { grid, w } = await readGel();
       for (let i = 0; i < grid.length; i++) if (grid[i]! > 0.4) pts.push({ x: ((i % w) + 0.5) / w, y: (Math.floor(i / w) + 0.5) / w });

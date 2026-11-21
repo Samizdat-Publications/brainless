@@ -89,6 +89,8 @@ export interface LanesMeta {
   side: number;
   groups: { name: string; lanes: number[] }[];
   intake: { P: number; C: number }[];
+  /** Nutrient hunger per lane (0..1, D5 diagnostics). */
+  hunger?: number[];
 }
 
 /** Cumulative intake per lane at one CPU update (sampled every update, capped). */

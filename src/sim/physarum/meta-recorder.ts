@@ -67,7 +67,7 @@ export class MetaRecorder {
       id: f.id, x: f.x / sim.size, y: f.y / sim.size, remaining: (f.P + f.C) / Math.max(1e-9, f.P0 + f.C0),
       lane: f.lane, firstBite: f.firstBite, P0: f.P0, C0: f.C0, bal: f.bal, quality: f.quality,
     }));
-    const lanes = { side: sim.layout.side, groups: this.run.laneGroups, intake: sim.laneIntake.map((l) => ({ P: l.P, C: l.C })) };
+    const lanes = { side: sim.layout.side, groups: this.run.laneGroups, intake: sim.laneIntake.map((l) => ({ P: l.P, C: l.C })), hunger: Array.from(sim.laneHunger) };
     return {
       step: sim.stepIndex, simSeconds: sim.simSeconds, aliveTotal: sim.aliveTotal,
       colonies, food, history: this.history, merges, setH: this.run.setHLog,

@@ -1161,7 +1161,11 @@ export class PhysarumSim {
         const r = f.P0 / (f.P0 + f.C0);
         b = foodBalance(li.P, li.C, r, p.targetPC, p.nbGain, p.nbPrior);
         f.corrective = isCorrective(li.P, li.C, r, p.targetPC, p.nbPrior);
-        if (f.corrective) b += p.nbHunger * (this.laneHunger[f.lane] ?? 0);
+        // Hunger pulls both ways: the corrective food attracts more and a food that worsens the diet repels more
+        // (its emission drops, sensors avoid it, balKill thins the biomass on it), so mass moves across.
+        const hunger = p.nbHunger * (this.laneHunger[f.lane] ?? 0);
+        if (f.corrective) b += hunger;
+        else if (b < 0) b -= hunger;
       }
       if (p.choiceMode > 0.5) {
         const lane = this.food.filter((g) => g.lane === f.lane);
@@ -1209,8 +1213,13 @@ export class PhysarumSim {
       const deficit = Math.min(1, Math.abs(t - x) / Math.max(1e-6, p.hungerDev));
       const hasCorrective = this.food.some((f) => f.lane === l && f.corrective && f.P + f.C > 0);
       const h = this.laneHunger[l] ?? 0;
-      if (!hasCorrective || (corrective[l] ?? 0) > 0 || deficit <= 0) this.laneHunger[l] = h * Math.exp(-dtH / Math.max(1e-6, p.hungerFade));
-      else this.laneHunger[l] = Math.min(1, h + (dtH / Math.max(1e-6, p.hungerHours)) * deficit);
+      // The drive persists while the diet is clearly off target (deficit above half), whatever the lane nibbles: a
+      // few bites of the corrective food used to reset it while most intake still came from the wrong food, and the
+      // lane settled at 2.3 to 2.6. It fades once the cumulative intake is near the target.
+      void corrective;
+      const drive = 2 * deficit - 1;
+      if (!hasCorrective || drive <= 0) this.laneHunger[l] = h * Math.exp(-dtH / Math.max(1e-6, p.hungerFade));
+      else this.laneHunger[l] = Math.min(1, h + (dtH / Math.max(1e-6, p.hungerHours)) * drive);
     }
   }
 

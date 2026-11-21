@@ -69,7 +69,21 @@ export function detectD5(input: DetectorInput): DetectorResult {
     return `lane ${l} P:C ${f2(ratioOf(v[0], v[1]))}`;
   }).join(', ')}`);
   const passed = lanes.every((l) => l.passed);
-  const detail = `${groupName}: ${lanes.map(fmt).join(', ')}; target ${target} plus or minus ${tol}${others.length ? `; ${others.join('; ')}` : ''}`;
+  // Diagnostics for failing lanes: the cumulative ratio and amount eaten every eighth of the run, then each food's
+  // remaining share and preference, and the lane's hunger.
+  const trace = lanes.filter((l) => !l.passed).map((l) => {
+    const pts: string[] = [];
+    for (let k = 1; k <= 8; k++) {
+      const t = (meta.step * k) / 8;
+      let e: IntakeEntry | undefined;
+      for (const x of hist) { if (x.t <= t) e = x; else break; }
+      const v = e?.lanes[l.lane] ?? [0, 0];
+      pts.push(`${Math.round(t)}:${f2(ratioOf(v[0], v[1]))}/${f2(v[0] + v[1])}`);
+    }
+    const foods = (meta.food ?? []).filter((f) => (f.lane ?? 0) === l.lane).map((f) => `food ${f2((f.P0 ?? 0) / Math.max(1e-9, f.C0 ?? 0))} left ${f2(f.remaining)} b ${f2(f.bal ?? 0)}`);
+    return `[lane ${l.lane} trace ${pts.join(' ')}; ${foods.join(', ')}; hunger ${f2(meta.lanes?.hunger?.[l.lane] ?? Number.NaN)}]`;
+  });
+  const detail = `${groupName}: ${lanes.map(fmt).join(', ')}; target ${target} plus or minus ${tol}${others.length ? `; ${others.join('; ')}` : ''}${trace.length ? ` ${trace.join(' ')}` : ''}`;
   return { passed, value: worst, detail };
 }
 
