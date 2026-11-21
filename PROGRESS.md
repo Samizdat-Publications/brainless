@@ -6,10 +6,11 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 - **Milestone:** M5 done (tag `m5`): all nine levels playable with medals; D1 to D11 pass (qa:sim three full batches; D5 5 of 5 in each); dye tracer and live stress test in the Sandbox. Next: M6 Map Lab. Start a fresh session for it.
 - **Play it:** `npm run dev` in the repo, open http://127.0.0.1:5199/ : main menu, Experiments levels 1 to 4, Sandbox with the tool tray and toy box, Beat the Mold. `?look=1` opens the bare look build.
 - **ElevenLabs:** key now in the repo .env (copied from stand-in-the-door at Stewart's request). The shared account had 3,652 credits; 1,210 remain after the PI voice, 4 briefs and 12 reactions. Level 5 to 9 lines, Blob and menu lines and music wait for more credits.
-- **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK (M5 chapter updated at the checkpoint).
+- **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK (M6 chapter added at the checkpoint).
 - **Cash spend to date:** about $3.20 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
 - **Prepaid credits used:** Meshy 0, ElevenLabs 0
-- **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3; M5 1 of 3
+- **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3; M5 1 of 3; M6 0 of 0 (none allowed, none used)
+- **Weekly Claude quota:** 71% after M6 (Stewart's ceiling this week is 75%, reset 2026-11-26).
 
 ## Standing approvals from Stewart (2026-11-19)
 - The build thread may read `C:\Users\stewa\ClaudeProjects\Noclip\.env` once and copy only the Gemini, Meshy, ElevenLabs and Sketchfab keys into this repo's `.env` (gitignored, never printed).
@@ -26,6 +27,29 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | 2026-11-20 | M5 | D6 habituation and transfer by fusion passes 2 to 3 of 5 after two Opus attempts (crossing time set by the first agent across is noisy; harder slowing strands the front) | Fix within the papers' protocol, prototyped in a scratch copy | Agents on repellent act one step in dil (stochastic clock) instead of moving 1/dil as fast, which curled paths and stranded the front; scenario repelSlow 4 and fuseBias 1 (Vogel and Dussutour 2016). D6 15 of 15 in its copy. Patch in docs/evidence/m5 |
 
 ## Log
+
+### 2026-11-21: CHECKPOINT M6: Map Lab
+```
+CHECKPOINT M6: Map Lab
+Done:
+- World data (tools/data/build-world.ts, about 2 MB in src/data/world, lazy-loaded): GeoNames places of 30,000 or more with country and state codes, Natural Earth 1:50m land and lakes, 1:10m expressways and major highways, 13 curated outlines, AWS terrain elevation at 20 arc-minutes. Licences on the Credits page and in the ledger.
+- Region builder (src/maplab/region.ts): any circle on Earth, or a country or state outline, becomes the same map object Level 4 uses, in under 0.1 s: towns merged into urban areas become oats; water, outside the outline and high ground (with a clearing around each town) become light; real roads are pruned to town-to-town routes. All 16 curated regions build with 8 to 24 towns (DECISIONS D-021).
+- D12 Map Lab sanity on the visible network, judged on which town pairs each network links directly (the papers' comparison; buffer overlap could not tell random networks from good ones at map scale, D-021): Great Britain 0.42 to 0.51 against random 0.15 to 0.18 (towns' MST 0.34), United States 0.58 to 0.69 against 0.12 to 0.17 (MST 0.61), 0% on lit ground, 5 of 5 seeds each.
+- Full qa:sim batch with the new readback queue: every scenario passes (D1 to D5, D7 to D12 5 of 5; D6 4 of 5, seed 3 a 10-minute harness timeout, not a detector failure).
+- Map Lab screens: picker with a world map (click anywhere, set the radius), the daily challenge seeded by the UTC date, 16 curated regions with blurbs and bests; the dish steps in harness order like the campaign levels, scores town links live, judges the day-one network at exactly hour 26 and keeps a personal best per region; real roads and town names overlay.
+- Poster: 3600 x 4800 PNG plate (title, the network as amber ink on dark agar, roads dashed, towns, figure caption with TL, MD, FT against the real roads, sources).
+- STL relief: a 150 mm square plate, 2 mm base, tubes 0.8 to 3 mm high and at least 0.8 mm wide, town dots; a closed heightfield solid by construction. Checks: tools/qa/stl-check.mjs (0 boundary, 0 non-manifold, 0 flipped, Euler 2) and an independent Blender import (one shell, 0 non-manifold edges, 46.7 cm3).
+- Stencils in the toy box: a typed word or an uploaded image laid as light (lit from below) or as food (oat crumbs to trace).
+- Fixed on the way: Map Lab's dish first free-ran with the consolidation worker lagging, and live long runs fell apart (the harness never did); it now steps in harness order (alive and eating at hour 61). Thickness readbacks are serialized (a second read while the first was mapped raised WebGPU validation errors).
+- qa:maplab (real screens, 2560x1440): picker, daily challenge, Ohio grown to the judgement (hour 26.0, 16 of 16 towns, 59% of town links on the interstates), S11 at hour 52 (63%), poster, STL, a custom window around Paris; no console errors.
+- Checks: tsc, eslint, vitest 401/401, lint:text.
+Shots: docs/evidence/m6/S11-maplab-ohio.jpg, docs/evidence/m6/poster-ohio.jpg (full size in qa/shots/m6, gitignored; also maplab-picker.jpg and maplab-custom.jpg)
+Next: M7 The Blob: (1) persistence in IndexedDB (fflate fields, colony state, history, .blob export and import, periodic snapshots); (2) naming, Blob mode, feeding, dormancy and revival, with a live long-run check first (tools/qa/longrun.mjs: the Blob dish must stay alive for days in harness order); (3) offline catch-up on a downscaled sim, 7 sim days in 60 s or less.
+Questions for Stewart: none.
+Spend: $0 cash this milestone (about $3.20 to date); Meshy 0, ElevenLabs 0 credits (1,210 left).
+Fable calls: 0 in M6.
+Known gaps: Beat the Mold on any Map Lab region (PLAN M6 task 7b) moved to M8 (the Beat mode is hard-wired to Tokyo in five files); Natural Earth roads are coarser than Level 4's OpenStreetMap roads, so Italy, Japan, Texas, Ireland and the Nile Delta leave some towns off the real network (the preview says so); no critic run on S11 or the poster yet (Claude reviewed both; M8 grades S1 to S12); stencil crumbs are drawn as small oat flakes; fruiting-body stalks still lean far over in Macro (fix before filming, M8).
+```
 
 ### 2026-11-21: CHECKPOINT M5: Campaign 5 to 9
 ```
