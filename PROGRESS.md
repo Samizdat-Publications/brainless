@@ -3,10 +3,11 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Milestone:** M4 Campaign 1 to 4 done (tag `m4`); M5 Campaign 5 to 9 in progress (D4 5/5, D5 4/5, D7 5/5; D6 with Fable; D8, D10 being built; content, cards, VO script lines, fruiting bodies, toy box done)
+- **Milestone:** M4 done (tag `m4`); M5 nearly done, not tagged: all nine levels playable with medals (qa:play 9 of 9, no console errors); detectors D4, D6, D7, D8, D10 at 5/5; D5 2 to 4 of 5 (flaky: one lane sometimes settles at 2.4 to 2.6 instead of 2.0); toy box, fruiting bodies, level 5 to 9 content and the PI voice (level 1 to 4 briefs and reactions) are in. Left for M5: make D5 robust, then the dye tracer with live stress testing (M5 task 9), then the M5 checkpoint and tag. Start a fresh session for it.
 - **Play it:** `npm run dev` in the repo, open http://127.0.0.1:5199/ : main menu, Experiments levels 1 to 4, Sandbox with the tool tray and toy box, Beat the Mold. `?look=1` opens the bare look build.
-- **Blocked:** voice, VO lines and music wait for an ElevenLabs key in the repo .env (it is empty; reading the Noclip .env was blocked by the permission system).
-- **Cash spend to date:** about $2.40 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
+- **ElevenLabs:** key now in the repo .env (copied from stand-in-the-door at Stewart's request). The shared account had 3,652 credits; 1,210 remain after the PI voice, 4 briefs and 12 reactions. Level 5 to 9 lines, Blob and menu lines and music wait for more credits.
+- **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK (updated with an M5 progress chapter).
+- **Cash spend to date:** about $3.20 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
 - **Prepaid credits used:** Meshy 0, ElevenLabs 0
 - **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3; M5 1 of 3
 

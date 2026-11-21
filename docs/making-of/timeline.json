@@ -3,40 +3,187 @@
   "pitch": "It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.",
   "credit": "Designed and directed by Stewart Gregerson. Built with Claude Opus 5.5, with Fable 5.2 consults and Sonnet 5.5 helpers.",
   "updated": "2026-11-20",
-  "status": "M0 to M4 done: the living organism, the gel look, the network science, and levels 1 to 4 playable with medals and Beat the Mold. M5 (levels 5 to 9, the toy box) is being built now.",
+  "status": "M0 to M4 done; M5 nearly done: all nine levels playable start to finish with medals, every behavior detector passing except nutrient balance (flaky), the toy box and the PI voice in. Left in M5: make nutrient balance robust, and the dye tracer with live stress testing.",
   "milestones": [
-    { "id": "M0", "name": "Setup and spike", "state": "done" },
-    { "id": "M1", "name": "Living core", "state": "done" },
-    { "id": "M2", "name": "The Look", "state": "done" },
-    { "id": "M3", "name": "Networks and science", "state": "done" },
-    { "id": "M4", "name": "Campaign 1 to 4", "state": "done" },
-    { "id": "M5", "name": "Campaign 5 to 9", "state": "active" },
-    { "id": "M6", "name": "Map Lab", "state": "todo" },
-    { "id": "M7", "name": "The Blob", "state": "todo" },
-    { "id": "M8", "name": "Polish", "state": "todo" },
-    { "id": "M9", "name": "Ship", "state": "todo" }
+    {
+      "id": "M0",
+      "name": "Setup and spike",
+      "state": "done"
+    },
+    {
+      "id": "M1",
+      "name": "Living core",
+      "state": "done"
+    },
+    {
+      "id": "M2",
+      "name": "The Look",
+      "state": "done"
+    },
+    {
+      "id": "M3",
+      "name": "Networks and science",
+      "state": "done"
+    },
+    {
+      "id": "M4",
+      "name": "Campaign 1 to 4",
+      "state": "done"
+    },
+    {
+      "id": "M5",
+      "name": "Campaign 5 to 9",
+      "state": "active"
+    },
+    {
+      "id": "M6",
+      "name": "Map Lab",
+      "state": "todo"
+    },
+    {
+      "id": "M7",
+      "name": "The Blob",
+      "state": "todo"
+    },
+    {
+      "id": "M8",
+      "name": "Polish",
+      "state": "todo"
+    },
+    {
+      "id": "M9",
+      "name": "Ship",
+      "state": "todo"
+    }
   ],
   "detectors": [
-    { "id": "D1", "name": "Network formed", "state": "pass", "note": "5 of 5" },
-    { "id": "D2", "name": "Maze solved", "state": "pass", "note": "5 of 5, always the alpha2 route" },
-    { "id": "D3", "name": "Tokyo replicated", "state": "pass", "note": "about 85% of seeds" },
-    { "id": "D4", "name": "External memory", "state": "pass", "note": "5 of 5" },
-    { "id": "D5", "name": "Nutrient balance", "state": "pass", "note": "4 of 5" },
-    { "id": "D6", "name": "Habituation and transfer", "state": "work", "note": "fix from a Fable consult being applied" },
-    { "id": "D7", "name": "Anticipation", "state": "pass", "note": "5 of 5" },
-    { "id": "D8", "name": "Speed vs accuracy", "state": "pass", "note": "5 of 5 and 4 of 5" },
-    { "id": "D9", "name": "Sclerotium cycle", "state": "pass", "note": "5 of 5" },
-    { "id": "D10", "name": "Sporulation", "state": "pass", "note": "5 of 5, never in 20 control runs" },
-    { "id": "D11", "name": "Split and fuse", "state": "pass", "note": "5 of 5" },
-    { "id": "D12", "name": "Map Lab sanity", "state": "todo", "note": "M6" }
+    {
+      "id": "D1",
+      "name": "Network formed",
+      "state": "pass",
+      "note": "5 of 5"
+    },
+    {
+      "id": "D2",
+      "name": "Maze solved",
+      "state": "pass",
+      "note": "5 of 5, always the alpha2 route"
+    },
+    {
+      "id": "D3",
+      "name": "Tokyo replicated",
+      "state": "pass",
+      "note": "about 85% of seeds"
+    },
+    {
+      "id": "D4",
+      "name": "External memory",
+      "state": "pass",
+      "note": "5 of 5"
+    },
+    {
+      "id": "D5",
+      "name": "Nutrient balance",
+      "state": "work",
+      "note": "2 to 4 of 5 per batch: one lane sometimes settles at 2.4 instead of 2.0"
+    },
+    {
+      "id": "D6",
+      "name": "Habituation and transfer",
+      "state": "pass",
+      "note": "5 of 5 after the stochastic-clock fix"
+    },
+    {
+      "id": "D7",
+      "name": "Anticipation",
+      "state": "pass",
+      "note": "5 of 5"
+    },
+    {
+      "id": "D8",
+      "name": "Speed vs accuracy",
+      "state": "pass",
+      "note": "5 of 5"
+    },
+    {
+      "id": "D9",
+      "name": "Sclerotium cycle",
+      "state": "pass",
+      "note": "5 of 5"
+    },
+    {
+      "id": "D10",
+      "name": "Sporulation",
+      "state": "pass",
+      "note": "5 of 5, never in 20 control runs"
+    },
+    {
+      "id": "D11",
+      "name": "Split and fuse",
+      "state": "pass",
+      "note": "5 of 5"
+    },
+    {
+      "id": "D12",
+      "name": "Map Lab sanity",
+      "state": "todo",
+      "note": "M6"
+    }
   ],
   "numbers": [
-    { "label": "Agents simulated", "value": "1 to 4 million", "note": "on the GPU, under 1 ms per step" },
-    { "label": "Frame time at 1440p", "value": "10.6 ms", "note": "p95, budget 16.6 ms" },
-    { "label": "Unit tests", "value": "310", "note": "all passing at M4" },
-    { "label": "Cash spent", "value": "about $2.40", "note": "Gemini images and critic" }
+    {
+      "label": "Agents simulated",
+      "value": "1 to 4 million",
+      "note": "on the GPU, under 1 ms per step"
+    },
+    {
+      "label": "Frame time at 1440p",
+      "value": "10.6 ms",
+      "note": "p95, budget 16.6 ms"
+    },
+    {
+      "label": "Unit tests",
+      "value": "375",
+      "note": "all passing in M5"
+    },
+    {
+      "label": "Cash spent",
+      "value": "about $3.20",
+      "note": "Gemini images and critic; ElevenLabs credits for the PI voice"
+    }
   ],
   "chapters": [
+    {
+      "id": "m5",
+      "date": "2026-11-20",
+      "title": "M5 (in progress): Memory, appetite, learning and a toy box",
+      "summary": "Five more published experiments became behaviors the mold really has, each checked by a detector on what you can see in the dish, and all nine levels can now be played from the menu.",
+      "bullets": [
+        "External memory (Reid 2012): the mold avoids its own slime trail; in a U-shaped trap it escapes on fresh agar about 10 times in 10 and on slime-coated agar about once.",
+        "Nutrient balance (Dussutour 2010), habituation to a bitter bridge with learning passed on by fusion (Boisseau and Vogel 2016), anticipation of periodic cold (Saigusa 2008), and speed against accuracy under light (Latty and Beekman 2011); a second Fable consult fixed habituation by letting agents on the bridge pause instead of crawl, which took it from 2 in 5 runs to 15 in 15.",
+        "Sporulation: a starved, lit mold raises stalked fruiting bodies at its network junctions, and never does in 20 control runs.",
+        "A toy box for the Sandbox: laser pointer with colored filters, copper coin, glass beads, sugar, ice, toy bricks and tilt, each changing what the mold senses.",
+        "The lab director now speaks: a designed voice reads the briefs and reactions for levels 1 to 4 on a microcassette player."
+      ],
+      "images": [
+        [
+          "docs/evidence/m5/fruiting-zoom.jpg",
+          "Fruiting bodies rising from a starved network"
+        ],
+        [
+          "docs/evidence/m5/toybox-run-closeup.jpg",
+          "The mold flowing around a copper coin from the toy box"
+        ],
+        [
+          "docs/evidence/m5/memory-results.jpg",
+          "Level 5 results: memory without a brain"
+        ],
+        [
+          "docs/evidence/m5/ignore-fuse.jpg",
+          "Level 7: fusing a trained mold with a naive one"
+        ]
+      ]
+    },
     {
       "id": "m4",
       "date": "2026-11-20",
@@ -50,10 +197,22 @@
         "A voice for the PI was designed and recorded for the level 1 to 4 briefs and reactions."
       ],
       "images": [
-        ["docs/evidence/m4/S9-main-menu.jpg", "Main menu: the lab notebook over the live bench"],
-        ["docs/evidence/m4/S10-tokyo-results.jpg", "Tokyo results plate: your network beside the paper"],
-        ["docs/evidence/m4/beat-1-drawing.jpg", "Beat the Mold: drawing a network by hand"],
-        ["docs/evidence/m4/beat-2-results.jpg", "Beat the Mold: human versus brainless"]
+        [
+          "docs/evidence/m4/S9-main-menu.jpg",
+          "Main menu: the lab notebook over the live bench"
+        ],
+        [
+          "docs/evidence/m4/S10-tokyo-results.jpg",
+          "Tokyo results plate: your network beside the paper"
+        ],
+        [
+          "docs/evidence/m4/beat-1-drawing.jpg",
+          "Beat the Mold: drawing a network by hand"
+        ],
+        [
+          "docs/evidence/m4/beat-2-results.jpg",
+          "Beat the Mold: human versus brainless"
+        ]
       ]
     },
     {
@@ -68,8 +227,14 @@
         "Maze (Nakagaki 2000): always the shortest alpha2 route, 95 to 100% of dead ends retracted. Tokyo: per-seed cost 1.54 to 1.88, efficiency 0.81 to 0.86, fault tolerance 0.80 to 0.89, nothing crosses the sea."
       ],
       "images": [
-        ["docs/evidence/m3/S4-tokyo-rail-results.jpg", "Tokyo: the mold's network against the real rail"],
-        ["docs/evidence/m3/S5-maze.jpg", "The maze, after the dead ends retracted"]
+        [
+          "docs/evidence/m3/S4-tokyo-rail-results.jpg",
+          "Tokyo: the mold's network against the real rail"
+        ],
+        [
+          "docs/evidence/m3/S5-maze.jpg",
+          "The maze, after the dead ends retracted"
+        ]
       ]
     },
     {
@@ -85,9 +250,18 @@
         "Critic 4.0 of 5 on all three sign-off shots, flicker within 1.1 times a supersampled reference, 10.6 ms p95 per frame at 1440p."
       ],
       "images": [
-        ["docs/evidence/m2/S2-macro-front.jpg", "Macro: the advancing fan front"],
-        ["docs/evidence/m2/S3-lightbox-network.jpg", "Light box: the network like stained glass"],
-        ["docs/evidence/m2/S1-bench.jpg", "The bench at night"]
+        [
+          "docs/evidence/m2/S2-macro-front.jpg",
+          "Macro: the advancing fan front"
+        ],
+        [
+          "docs/evidence/m2/S3-lightbox-network.jpg",
+          "Light box: the network like stained glass"
+        ],
+        [
+          "docs/evidence/m2/S1-bench.jpg",
+          "The bench at night"
+        ]
       ]
     },
     {
@@ -102,10 +276,22 @@
         "A developer debug page exposes every parameter with sliders, painting tools and GPU timings."
       ],
       "images": [
-        ["docs/evidence/m1/m1-tune-2-network.png", "Tubes reach the oats (placeholder shading)"],
-        ["docs/evidence/m1/m1-tune-3-optimized.png", "Redundant loops pruned, main routes thickened"],
-        ["docs/evidence/m1/m1-tune-4-retract.png", "Food gone: retraction with slime residue"],
-        ["docs/evidence/m1/m1-tune-6-light-dieoff.png", "Light on the centre: the network re-forms around it"]
+        [
+          "docs/evidence/m1/m1-tune-2-network.png",
+          "Tubes reach the oats (placeholder shading)"
+        ],
+        [
+          "docs/evidence/m1/m1-tune-3-optimized.png",
+          "Redundant loops pruned, main routes thickened"
+        ],
+        [
+          "docs/evidence/m1/m1-tune-4-retract.png",
+          "Food gone: retraction with slime residue"
+        ],
+        [
+          "docs/evidence/m1/m1-tune-6-light-dieoff.png",
+          "Light on the centre: the network re-forms around it"
+        ]
       ]
     },
     {
@@ -120,8 +306,14 @@
         "The starting model for the build was Claude Opus 5.5."
       ],
       "images": [
-        ["docs/evidence/m0/network-600-steps.png", "First networks from the raw engine"],
-        ["docs/evidence/m0/network-3000-steps-sa22.png", "The network coarsening over time"]
+        [
+          "docs/evidence/m0/network-600-steps.png",
+          "First networks from the raw engine"
+        ],
+        [
+          "docs/evidence/m0/network-3000-steps-sa22.png",
+          "The network coarsening over time"
+        ]
       ]
     }
   ]
