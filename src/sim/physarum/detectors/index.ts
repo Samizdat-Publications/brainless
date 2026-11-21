@@ -13,6 +13,7 @@ import { D9_ID, detectD9 } from './d9';
 import { D10_ID, detectD10 } from './d10';
 import { D11_ID, detectD11 } from './d11';
 import { HIGHWAYS_ID, detectHighways } from './highways';
+import { D12_ID, detectD12 } from './d12';
 
 export { D1_ID, detectD1, measureD1 } from './d1';
 export { D2_ID, PROBE_D2_DEAD_ENDS, detectD2, measureD2, deadEndLengthMm, probeD2DeadEnds } from './d2';
@@ -26,6 +27,7 @@ export { D9_ID, detectD9, measureD9 } from './d9';
 export { D10_ID, detectD10, measureD10 } from './d10';
 export { D11_ID, detectD11, measureD11, blendH } from './d11';
 export { HIGHWAYS_ID, detectHighways, measureHighways, highwaysOptions, highwaysPassed, litMask } from './highways';
+export { D12_ID, detectD12, measureD12, randomNetwork } from './d12';
 export * from './meta';
 
 let registered = false;
@@ -46,5 +48,6 @@ export function registerPhysarumDetectors(): void {
   registerDetector(D10_ID, detectD10);
   registerDetector(D11_ID, detectD11);
   registerDetector(HIGHWAYS_ID, detectHighways);
+  registerDetector(D12_ID, detectD12);
   registerProbe(PROBE_D2_DEAD_ENDS, probeD2DeadEnds);
 }

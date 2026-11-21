@@ -1,0 +1,26 @@
+{
+  "name": "d12-uk",
+  "kind": "physarum",
+  "description": "D12 Map Lab sanity (Great Britain): the Map Lab region builder makes the region (towns from GeoNames, light from water, the outline and high ground, real roads from Natural Earth) and the dish runs the Level 4 settings (the Tokyo scenario schedule). The visible network at 26 sim hr must beat 40 random networks on the same towns in similarity to the real roads by a clear margin, with at most 2% of its length on lit ground.",
+  "ticks": 6000,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "readbackEveryTicks": 1000,
+  "timeoutMs": 900000,
+  "params": {
+    "maplab": "uk",
+    "fieldSize": 1024,
+    "capacity": 1000000
+  },
+  "detectors": [
+    {
+      "id": "physarum.d12",
+      "mode": "final"
+    }
+  ]
+}

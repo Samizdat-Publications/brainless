@@ -10,7 +10,7 @@ import LEVEL4 from '../data/levels/level4.json';
 import type { Graph } from '../analysis/graph.ts';
 import type { MeasureKind } from '../sim/physarum/consolidate-protocol.ts';
 import { labScenarioParams } from '../data/levels/lab-params.ts';
-import { HIGHWAY_COUNTRIES, highwayMaskPainters, loadHighwayMap, type HighwayCountryId, type Vec2 } from '../data/maps/index.ts';
+import { HIGHWAY_COUNTRIES, highwayMaskPainters, loadHighwayMap, type HighwayCountryId, type HighwayMap, type Vec2 } from '../data/maps/index.ts';
 
 export type LevelId = 'maze' | 'tokyo' | 'highways';
 
@@ -106,7 +106,23 @@ export const isHighwayCountry = (c: string | null): c is HighwayCountryId => !!c
  */
 export async function highwaysPreset(country: string | null): Promise<Preset> {
   const id: HighwayCountryId = isHighwayCountry(country) ? country : 'uk';
-  const map = await loadHighwayMap(id);
+  return presetFromMap(await loadHighwayMap(id));
+}
+
+/**
+ * Any HighwayMap (a Level 4 country or a Map Lab region) as a dish: the Tokyo scenario's sim settings
+ * with the map's urban areas as oats, its light mask painted, and the map riding along for scoring.
+ */
+export function presetFromMap(map: HighwayMap): Preset {
+  return {
+    warm: 0, spf: 4, inoculum: [], food: [], level: 'highways', scenario: mapScenarioParams(map), measure: 'highways', oatScale: 0.4,
+    maskPolygons: map.mask.polygons, realGraph: map.roads.graph,
+    places: map.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })),
+  };
+}
+
+/** Harness scenario params for a map (Level 4 and Map Lab dishes, and D12). */
+export function mapScenarioParams(map: HighwayMap): Record<string, unknown> {
   const { layout: _layout, ...base } = D3_TOKYO.params as Record<string, unknown>;
   const cap = map.nodes.find((n) => n.id === map.capital) ?? map.nodes[0]!;
   const tokyoCons = base.consolidate as Record<string, unknown>;
@@ -114,7 +130,7 @@ export async function highwaysPreset(country: string | null): Promise<Preset> {
     const hub = n.id === map.capital;
     return { x: n.x, y: n.y, radius: hub ? HW.capitalRadius : HW.oatRadius, P: hub ? 180 : 60, C: hub ? 90 : 30, weight: 1 };
   });
-  const scenario: Record<string, unknown> = {
+  return {
     ...base,
     inoculum: { x: cap.x, y: cap.y, radius: HW.inoculum.radius, agents: HW.inoculum.agents },
     food,
@@ -122,10 +138,5 @@ export async function highwaysPreset(country: string | null): Promise<Preset> {
     consolidate: { ...tokyoCons, ...HW.consolidate },
     foodNodes: map.foodNodes,
     highwayMap: map,
-  };
-  return {
-    warm: 0, spf: 4, inoculum: [], food: [], level: 'highways', scenario, measure: 'highways', oatScale: 0.4,
-    maskPolygons: map.mask.polygons, realGraph: map.roads.graph,
-    places: map.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })),
   };
 }

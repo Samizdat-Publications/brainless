@@ -17,7 +17,13 @@ import { ConsolidateClient, DyeFlowClient, type ConsolidateReply } from '../sim/
 import { PARAM_INDEX, type ParamKey } from '../sim/physarum/params.ts';
 import { GelField } from './gelfield.ts';
 import { World, type ViewName } from './world.ts';
-import { PRESETS, highwaysPreset, type Preset, type LevelId } from './presets.ts';
+import { PRESETS, highwaysPreset, presetFromMap, type Preset, type LevelId } from './presets.ts';
+import { mapForRegion } from '../maplab/regions.ts';
+
+/** Map Lab: the region (URL-encoded RegionSpec JSON or a curated id) as a dish. */
+async function maplabPreset(region: string | null): Promise<Preset> {
+  return presetFromMap(await mapForRegion(region ?? 'ohio'));
+}
 import { panTest, zoomTest, staticTest, type FlickerHooks } from './flicker.ts';
 import { buildLevel } from './level.ts';
 import { FruitingLayer } from './fruiting.ts';
@@ -165,7 +171,9 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const device = gpu.device;
   progress('sim', 0.15);
   const presetName = (q.get('preset') ?? 'growth') as keyof typeof PRESETS;
-  const preset: Preset = (presetName as string) === 'highways' ? await highwaysPreset(q.get('country')) : (PRESETS[presetName] ?? PRESETS.growth);
+  const preset: Preset = (presetName as string) === 'highways' ? await highwaysPreset(q.get('country'))
+    : (presetName as string) === 'maplab' ? await maplabPreset(q.get('region'))
+    : (PRESETS[presetName] ?? PRESETS.growth);
   const seed = num('seed', 1);
   // Level presets build the harness scenario's dish (run.ts); size and cap from the URL override it.
   const run = preset.scenario

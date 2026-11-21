@@ -273,7 +273,17 @@ let registered = false;
 export function registerPhysarumScenario(): void {
   if (registered) return;
   registered = true;
-  registerScenarioKind(PHYSARUM_KIND, (ctx) => new PhysarumScenario(ctx));
+  registerScenarioKind(PHYSARUM_KIND, async (ctx) => {
+    // Map Lab (D12): params.maplab names a region; its map and dish params are built before the run
+    // and merged into the params the detectors also read (scenario values win over the map's).
+    const region = ctx.config.params.maplab;
+    if (typeof region === 'string') {
+      const [{ mapForRegion }, { mapScenarioParams }] = await Promise.all([import('../../maplab/regions.ts'), import('../../render/presets.ts')]);
+      const own = { ...ctx.config.params };
+      Object.assign(ctx.config.params, mapScenarioParams(await mapForRegion(region)), own);
+    }
+    return new PhysarumScenario(ctx);
+  });
   registerPhysarumDetectors();
 }
 
