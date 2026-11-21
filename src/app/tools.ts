@@ -7,6 +7,9 @@
 // a persistent quinine strip (sim.addBitterBridge) plus a rendered agar slab (render/level.ts BridgeStrips); fuse = an attractant strip that
 // draws two plasmodia together (sim.fusePlasmodia); the environment controller and the strain selector act
 // through hooks (sim.setPulseSchedule; setStrain still falls back as noted at its hook).
+import { rasterToRects } from '../maplab/region.ts';
+/** Oat crumb radius for food stencils (dish units, drawn about 3 mm long): small enough that letters read. */
+const STENCIL_CRUMB_R = 0.0035;
 import * as THREE from 'three/webgpu';
 import { AGAR_TOP, DISH_R } from '../render/floor.ts';
 import type { LookApi, LookShellApi } from '../render/look.ts';
@@ -141,6 +144,16 @@ class LightMask {
     this.tex.needsUpdate = true;
   }
 
+  /** A lit raster (w x w over the dish square) into R (max blend), for stencils. */
+  paintGrid(lit: Uint8Array, w: number): void {
+    if (!this.ensure() || !this.data || !this.tex) return;
+    const n = this.size; const d = this.data;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      if (lit[Math.floor((y / n) * w) * w + Math.floor((x / n) * w)]) d[(y * n + x) * 4] = 255;
+    }
+    this.tex.needsUpdate = true;
+  }
+
   setVisible(on: boolean): void {
     const U = this.look.world.floor.uniforms;
     if (on) { if (U.lightPool.value <= 0) U.lightPool.value = this.pool; }
@@ -155,6 +168,23 @@ export class ToolApplier {
   /** Lane params before the first strain change (strains apply on top of these, not on each other). */
   private baseParams: Params[] | null = null;
   constructor(readonly look: Look) { this.light = new LightMask(look); }
+
+  /**
+   * Stencil (D-018): light over the lit raster (painted to the sim as merged rectangles and drawn on
+   * the agar), or oats at the given dish points. Returns how many painters or oats were laid.
+   */
+  stencil(lit: Uint8Array | null, w: number, oats: readonly { x: number; y: number }[]): number {
+    const sim = this.look.sim;
+    if (lit) {
+      const rects = rasterToRects(lit, w);
+      for (const polygon of rects) sim.paint({ channel: 'light', shape: { polygon }, value: 1, mode: 'max' });
+      this.light.paintGrid(lit, w);
+      return rects.length;
+    }
+    for (const p of oats) sim.addFood(p.x, p.y, STENCIL_CRUMB_R, 40, 20);
+    this.look.syncFood();
+    return oats.length;
+  }
 
   /** Single click or the start of a stroke. */
   begin(tool: ToolId, p: DishPoint): void {

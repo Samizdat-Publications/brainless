@@ -5,6 +5,7 @@ import './menu.css';
 import type { ComponentChildren } from 'preact';
 import { menuPage, mode, hud, settings, updateSettings, type MenuPage, type QualityTier } from '../../app/state.ts';
 import { listExperiments, openStub, startExperiment, startSandbox, goToMenu } from '../../app/shell.ts';
+import { openMapLab } from '../../modes/maplab/state.ts';
 import { clockParts } from '../../app/speed.ts';
 import { sfx } from '../../app/sfx.ts';
 import { Button, Label, Pencil, Segmented, Slider, Stamp, Tape, Toggle, cx, inkFlash } from '../kit/kit.tsx';
@@ -38,7 +39,7 @@ function Contents() {
       <ol class="bl-entries">
         <Entry n="I" title="Experiments" note="Nine published studies, set up on your bench" onClick={() => go('experiments')} />
         <Entry n="II" title="Sandbox" note="One living dish and every tool on the tray" onClick={() => void startSandbox()} />
-        <Entry n="III" title="Map Lab" note="Cities become oats, mountains and sea become light" later onClick={() => openStub('maplab')} />
+        <Entry n="III" title="Map Lab" note="Cities become oats, mountains and sea become light" onClick={() => void openMapLab()} />
         <Entry n="IV" title="The Blob" note="A culture of your own to feed and keep" later onClick={() => openStub('blob')} />
         <Entry n="V" title="Beat the Mold" note="Draw a rail network against it, same cities" onClick={() => void startBeat()} />
       </ol>
@@ -203,7 +204,7 @@ const STUBS: Record<'maplab' | 'blob' | 'beat', { title: string; body: string; n
 
 export function StubPage() {
   const m = mode.value;
-  if (m !== 'maplab' && m !== 'blob' && m !== 'beat') return null;
+  if (m !== 'blob' && m !== 'beat') return null;
   const s = STUBS[m];
   return (
     <div class="bl-stub">

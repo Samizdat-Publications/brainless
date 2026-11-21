@@ -23,7 +23,7 @@ function GuidanceCard() {
     <div class="bl-guide bl-card bl-paper bl-index">
       <span class="bl-tape bl-guide-tape" />
       <div class="bl-guide-head">
-        <Label>{exp ? `Experiment ${exp.number}: ${exp.title}` : 'Sandbox'}</Label>
+        <Label>{exp ? `Experiment ${exp.number}: ${exp.title}` : mode.value === 'mapgrow' ? 'Map Lab' : 'Sandbox'}</Label>
       </div>
       {g && (
         <div key={g.phase} class="bl-enter">

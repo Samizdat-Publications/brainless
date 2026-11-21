@@ -7,18 +7,21 @@ import { Hud, ResultsLayer } from '../ui/hud/Hud.tsx';
 import { Loading } from '../ui/Loading.tsx';
 import { cx } from '../ui/kit/kit.tsx';
 import { BeatLayer } from '../modes/beat/BeatLayer.tsx';
+import { MapLabPicker, MapLabPanel } from '../modes/maplab/MapLabLayer.tsx';
 
 export function App() {
   const m = mode.value;
   const run = isRunMode(m);
-  const stub = m === 'maplab' || m === 'blob';
+  const stub = m === 'blob';
   return (
     <>
-      <div class={cx('bl-layer', (m === 'menu' || stub) && 'is-on')}><div class="bl-dim" /></div>
+      <div class={cx('bl-layer', (m === 'menu' || stub || m === 'maplab') && 'is-on')}><div class="bl-dim" /></div>
       <div class={cx('bl-layer', m === 'menu' && 'is-on')} data-layer="menu"><MainMenu /></div>
       <div class={cx('bl-layer', stub && 'is-on')} data-layer="stub"><StubPage /></div>
       <div class={cx('bl-layer', run && 'is-on')} data-layer="hud"><Hud /></div>
       <div class={cx('bl-layer', m === 'beat' && 'is-on')} data-layer="beat"><BeatLayer /></div>
+      <div class={cx('bl-layer', m === 'maplab' && 'is-on')} data-layer="maplab"><MapLabPicker /></div>
+      <div class={cx('bl-layer', m === 'mapgrow' && 'is-on')} data-layer="mapgrow"><MapLabPanel /></div>
       <div class={cx('bl-layer', run && 'is-on')} data-layer="results"><ResultsLayer /></div>
       <div class={cx('bl-layer', loading.value.visible && 'is-on')} data-layer="loading"><Loading /></div>
     </>

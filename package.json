@@ -24,7 +24,9 @@
     "qa:shots": "node tools/qa/shots.mjs",
     "qa:perf": "node tools/qa/shots.mjs --perf-only",
     "qa:play": "node tools/qa/playthrough.mjs",
-    "qa:dye": "node tools/qa/dye.mjs"
+    "qa:dye": "node tools/qa/dye.mjs",
+    "qa:maplab": "node tools/qa/maplab.mjs",
+    "qa:stl": "node tools/qa/stl-check.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "node tools/hooks/pre-commit.mjs",

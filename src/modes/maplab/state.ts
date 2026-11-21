@@ -1,0 +1,175 @@
+// Map Lab (PLAN M6): mode state, the live score, personal bests, the daily challenge, and the poster
+// and STL exports. The dish is a HighwayMap built for the chosen window (src/maplab/regions.ts) and run
+// with the Level 4 settings; the score is measured on the visible network exactly as D12 reads it.
+import { signal } from '@preact/signals';
+import type { HighwayMap } from '../../data/maps/index.ts';
+import { hud, mode } from '../../app/state.ts';
+import { getLook, onDishFrame, showToast, startMapLabDish } from '../../app/shell.ts';
+import type { Look } from '../../app/tools.ts';
+import { highwaysOptions, measureHighways } from '../../sim/physarum/detectors/highways.ts';
+import { linkF1, townLinks } from '../../sim/physarum/detectors/d12.ts';
+import { customSpec, dailySpec, mapForRegion, utcDate } from '../../maplab/regions.ts';
+import { loadWorld } from '../../maplab/world.ts';
+import type { WorldData } from '../../maplab/region.ts';
+import D3_TOKYO from '../../../qa/scenarios/d3-tokyo.json';
+
+/** The network is judged at the Tokyo schedule's reading time (26 sim hours), as D12 does. */
+export const JUDGE_HOURS = (D3_TOKYO.ticks * D3_TOKYO.params.secondsPerStep) / 3600;
+
+export interface Score { hours: number; road: number; overlap: number; tl: number; md: number; ft: number; reached: number; towns: number }
+export interface Best { road: number; tl: number; md: number; ft: number; date: string }
+
+export const ml = {
+  world: signal<WorldData | null>(null),
+  /** Region token for the picker (curated id, daily-YYYY-MM-DD, or RegionSpec JSON). */
+  token: signal('ohio'),
+  preview: signal<HighwayMap | null>(null),
+  previewError: signal<string | null>(null),
+  /** Custom window from the world map (null until the player clicks the map). */
+  custom: signal<{ lat: number; lon: number; radiusKm: number } | null>(null),
+  /** The map on the dish. */
+  map: signal<HighwayMap | null>(null),
+  live: signal<Score | null>(null),
+  final: signal<Score | null>(null),
+  busy: signal<string | null>(null),
+  bests: signal<Record<string, Best>>({}),
+};
+
+const BESTS = 'brainless.maplab.bests.v1';
+function readBests(): Record<string, Best> {
+  try { const v = JSON.parse(window.localStorage.getItem(BESTS) ?? '{}') as unknown; return typeof v === 'object' && v ? v as Record<string, Best> : {}; } catch { return {}; }
+}
+function writeBests(b: Record<string, Best>): void { try { window.localStorage.setItem(BESTS, JSON.stringify(b)); } catch { /* blocked storage */ } }
+
+export const todayToken = (): string => `daily-${utcDate()}`;
+
+/** Opens the picker (loads the world data the first time). */
+export async function openMapLab(): Promise<void> {
+  ml.bests.value = readBests();
+  mode.value = 'maplab';
+  if (!ml.world.value) {
+    ml.busy.value = 'Unrolling the world map';
+    try { ml.world.value = await loadWorld(); } catch (e) { ml.previewError.value = String(e); }
+    ml.busy.value = null;
+  }
+  void choose(ml.token.value);
+}
+
+let previewTurn = 0;
+/** Picks a region in the picker and builds its preview (towns and real roads). */
+export async function choose(token: string): Promise<void> {
+  ml.token.value = token;
+  const turn = ++previewTurn;
+  try {
+    const m = await mapForRegion(token);
+    if (turn !== previewTurn) return;
+    ml.preview.value = m; ml.previewError.value = null;
+  } catch (e) {
+    if (turn !== previewTurn) return;
+    ml.preview.value = null; ml.previewError.value = e instanceof Error ? e.message : String(e);
+  }
+}
+
+let customTimer = 0;
+/** A window from the world map: centre and radius (debounced preview). */
+export function chooseCustom(lat: number, lon: number, radiusKm: number): void {
+  ml.custom.value = { lat, lon, radiusKm };
+  window.clearTimeout(customTimer);
+  customTimer = window.setTimeout(() => {
+    const w = ml.world.value;
+    if (w) void choose(JSON.stringify(customSpec(w, lat, lon, radiusKm)));
+  }, 180);
+}
+
+/** The daily challenge's spec for today (for its card). */
+export function todaySpecName(): string {
+  const w = ml.world.value;
+  return w ? dailySpec(w, utcDate()).name : '';
+}
+
+/** Grows the chosen region on a fresh dish. */
+export async function grow(): Promise<void> {
+  const token = ml.token.value;
+  const map = ml.preview.value ?? await mapForRegion(token).catch(() => null);
+  if (!map) return;
+  ml.map.value = map; ml.live.value = null; ml.final.value = null; speedBeforeJudge = null;
+  await startMapLabDish(token, map.title);
+}
+
+// ---------- live score (about once a second of real time while growing) ----------
+let busyScore = false; let clock = 0;
+async function scoreNow(l: Look, map: HighwayMap): Promise<Score | null> {
+  const run = l.run;
+  if (!run) return null;
+  const th = await l.sim.readThickness(run.readbackDiv, run.readbackMax);
+  const m = measureHighways(th.grid, map, highwaysOptions(run.params as Record<string, unknown>));
+  const road = linkF1(townLinks(m.graph), townLinks(map.roads.graph));
+  return { hours: l.sim.simSeconds / 3600, road, overlap: m.similarity.f1, tl: m.score.tl, md: m.score.md, ft: m.score.ft, reached: m.reached, towns: map.nodes.length };
+}
+let speedBeforeJudge: typeof hud.speed.value | null = null;
+onDishFrame((l, dt) => {
+  if (mode.value !== 'mapgrow' || !ml.map.value) return;
+  const hours = l.sim.simSeconds / 3600;
+  // Close to the judging hour the clock eases down to 100x so the reading lands within minutes of it.
+  const near = !ml.final.value && hours > JUDGE_HOURS - 2.5 && hours < JUDGE_HOURS;
+  if (near && speedBeforeJudge === null && hud.speed.value === '1000x') { speedBeforeJudge = hud.speed.value; hud.speed.value = '100x'; }
+  if (busyScore) return;
+  clock += dt;
+  if (clock < (near || (!ml.final.value && hours >= JUDGE_HOURS) ? 0.2 : 1)) return;
+  clock = 0; busyScore = true;
+  const map = ml.map.value;
+  void scoreNow(l, map).then((s) => {
+    if (!s || ml.map.value !== map) return;
+    ml.live.value = s;
+    if (!ml.final.value && s.hours >= JUDGE_HOURS) {
+      if (speedBeforeJudge !== null) { if (hud.speed.value === '100x') hud.speed.value = speedBeforeJudge; speedBeforeJudge = null; }
+      ml.final.value = s;
+      const prev = ml.bests.value[map.id];
+      if (!prev || s.road > prev.road) {
+        const next = { ...ml.bests.value, [map.id]: { road: s.road, tl: s.tl, md: s.md, ft: s.ft, date: utcDate() } };
+        ml.bests.value = next; writeBests(next);
+        showToast(prev ? 'A new personal best for this region.' : 'Day-one network recorded as your best for this region.');
+      } else showToast('Day-one network recorded. Your best for this region still stands.');
+    }
+  }).catch(() => {}).finally(() => { busyScore = false; });
+});
+
+// ---------- exports ----------
+function download(blob: Blob, name: string): void {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'region';
+
+export async function exportPoster(): Promise<void> {
+  const l = getLook(); const map = ml.map.value;
+  if (!l || !map || ml.busy.value) return;
+  ml.busy.value = 'Printing the poster';
+  try {
+    const [{ renderPoster }, gel] = await Promise.all([import('../../maplab/poster.ts'), l.gelGrid()]);
+    const s = ml.live.value ?? await scoreNow(l, map);
+    const blob = await renderPoster({ map, grid: gel.grid, w: gel.w, score: s, roads: hud.overlays.value.rail });
+    download(blob, `brainless-${slug(map.title)}-poster.png`);
+    showToast('Poster saved: a 3600 by 4800 pixel plate of this network.');
+  } finally { ml.busy.value = null; }
+}
+
+export async function exportStl(): Promise<void> {
+  const l = getLook(); const map = ml.map.value;
+  if (!l || !map || ml.busy.value) return;
+  ml.busy.value = 'Milling the relief';
+  try {
+    const [{ networkStl, checkStl }, gel] = await Promise.all([import('../../maplab/stl.ts'), l.gelGrid()]);
+    const buf = networkStl(gel.grid, gel.w, { towns: map.foodNodes });
+    const c = checkStl(buf);
+    if (!c.ok) { showToast('The relief did not close cleanly, so it was not saved.'); return; }
+    download(new Blob([buf], { type: 'model/stl' }), `brainless-${slug(map.title)}-relief.stl`);
+    showToast(`STL saved: ${c.size[0].toFixed(0)} by ${c.size[1].toFixed(0)} mm plate, watertight.`);
+  } finally { ml.busy.value = null; }
+}
+
+// QA hook (tools/qa/maplab.mjs drives the real screens and reads the score from here).
+declare global { interface Window { __MAPLAB__?: Record<string, unknown> } }
+if (typeof window !== 'undefined') window.__MAPLAB__ = { ml, choose, grow, openMapLab, exportPoster, exportStl };

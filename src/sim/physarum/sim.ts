@@ -914,7 +914,18 @@ export class PhysarumSim {
   }
 
   /** Reads the visible thickness back to the CPU (k x k block mean of the export's R channel). Await with the GPU free. */
-  async readThickness(k: number, useMax = false): Promise<ThicknessGrid> {
+  private thickQueue: Promise<unknown> = Promise.resolve();
+  /**
+   * Thickness readback, serialized: callers share one staging buffer per size, so a second read while
+   * the first is still mapped (the live consolidation plus a Map Lab or level score) waits its turn.
+   */
+  readThickness(k: number, useMax = false): Promise<ThicknessGrid> {
+    const run = this.thickQueue.then(() => this.readThicknessNow(k, useMax));
+    this.thickQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async readThicknessNow(k: number, useMax: boolean): Promise<ThicknessGrid> {
     const enc = this.device.createCommandEncoder({ label: 'phys-thick-read' });
     const d = this.encodeThicknessDown(enc, k, useMax);
     const td = this.thickDowns.get(`${Math.max(1, Math.round(k))}/${useMax ? 'max' : 'mean'}`)!;

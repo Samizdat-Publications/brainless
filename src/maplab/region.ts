@@ -58,6 +58,7 @@ export const CLIP_CC: Record<string, string> = {
   uk: 'GB', usa: 'US', germany: 'DE', italy: 'IT', spain: 'ES', japan: 'JP', france: 'FR', netherlands: 'NL', ireland: 'IE',
   ohio: 'US', pennsylvania: 'US', texas: 'US', california: 'US',
 };
+const STATE_CLIPS = new Set(['ohio', 'pennsylvania', 'texas', 'california']);
 const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 
 /** Lambert azimuthal equal-area about (lat0, lon0), km, y down (north up). */
@@ -337,9 +338,12 @@ export function buildRegionMap(spec: RegionSpec, world: WorldData): HighwayMap {
   type C = { name: string; lat: number; lon: number; pop: number; p: Vec2; merged: string[] };
   const chosen: C[] = [];
   const cc = spec.clip ? CLIP_CC[spec.clip] : undefined;
+  // Countries keep coastal towns a cell or two outside the simplified outline; states are strict, so
+  // a town across a border river (Huntington, West Virginia, for Ohio) stays out.
+  const tol = spec.clip && STATE_CLIPS.has(spec.clip) ? 0 : 2;
   const nearClip = (gx: number, gy: number): boolean => {
     if (!clipIn) return true;
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (clipIn[(gy + dy) * w + gx + dx]) return true;
+    for (let dy = -tol; dy <= tol; dy++) for (let dx = -tol; dx <= tol; dx++) if (clipIn[(gy + dy) * w + gx + dx]) return true;
     return false;
   };
   for (const [lo3, la3, pop, name, code] of world.cities) {

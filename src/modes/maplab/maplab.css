@@ -1,0 +1,41 @@
+/* Map Lab picker and live panel (notebook kit tokens from src/ui/kit/kit.css). */
+.bl-ml { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; padding: 2rem; }
+.bl-ml-card { width: min(78rem, 100%); max-height: calc(100vh - 4rem); padding: 1.3rem 2rem 1.4rem; pointer-events: auto; display: flex; flex-direction: column; gap: 0.7rem; transform: rotate(-0.3deg); }
+.bl-ml-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.bl-ml-lede { margin: 0; font: 400 1rem/1.4rem var(--serif); color: var(--ink-80); }
+.bl-ml-body { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(16rem, 1fr); gap: 1.4rem; min-height: 0; }
+.bl-ml-left { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.bl-ml-world { width: 100%; aspect-ratio: 2.5 / 1; display: block; border: 1px solid var(--ink-35); background: rgba(255, 252, 240, 0.55); cursor: crosshair; border-radius: 2px; }
+.bl-ml-wait { display: flex; align-items: center; justify-content: center; font: 400 1rem var(--serif); color: var(--ink-60); cursor: default; }
+.bl-ml-radius { display: flex; align-items: center; gap: 0.8rem; }
+.bl-ml-radius input { flex: 1; accent-color: #b06a14; }
+.bl-ml-mono { font: 500 0.85rem var(--mono); color: var(--ink-80); min-width: 9rem; text-align: right; }
+.bl-ml-right { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; }
+.bl-ml-daily, .bl-ml-item { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.15rem; padding: 0.5rem 0.7rem; border: 1px solid var(--ink-15); background: rgba(255, 252, 240, 0.6); cursor: pointer; transition: background 180ms ease, border-color 180ms ease, transform 180ms ease; }
+.bl-ml-daily:hover, .bl-ml-item:hover { background: rgba(255, 246, 214, 0.9); border-color: var(--ink-35); }
+.bl-ml-daily.is-on, .bl-ml-item.is-on { border-color: #b06a14; background: rgba(250, 226, 160, 0.55); }
+.bl-ml-daily { position: relative; padding-top: 0.6rem; }
+.bl-ml-daily .bl-stamp { position: absolute; right: 0.6rem; top: 0.4rem; }
+.bl-ml-daily-t, .bl-ml-item-t { font: 600 1rem/1.25rem var(--serif); color: var(--ink); padding-right: 4.5rem; }
+.bl-ml-item-t { padding-right: 0; }
+.bl-ml-daily-s, .bl-ml-item-s { font: 400 0.82rem/1.1rem var(--serif); color: var(--ink-60); }
+.bl-ml-best { font: 500 0.75rem var(--mono); color: #8a5210; }
+.bl-ml-list { display: flex; flex-direction: column; gap: 0.35rem; overflow-y: auto; max-height: 21rem; padding-right: 0.3rem; }
+.bl-ml-list:focus-visible, .bl-ml-item:focus-visible, .bl-ml-daily:focus-visible { outline: 2px solid #b06a14; }
+.bl-ml-foot { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; border-top: 1px solid var(--ink-15); padding-top: 0.7rem; }
+.bl-ml-preview { font: 400 0.95rem/1.3rem var(--serif); color: var(--ink-80); }
+
+.bl-ml-panel { position: absolute; right: 1.6rem; top: 5.2rem; width: 19.5rem; padding: 0.9rem 1.1rem 1rem; pointer-events: auto; transform: rotate(0.6deg); }
+.bl-ml-panel-head { display: flex; align-items: center; justify-content: space-between; height: 1.5rem; }
+.bl-ml-panel-t { margin: 0.2rem 0 0.4rem; font: 700 1.25rem/1.5rem var(--serif); }
+.bl-ml-score { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.5rem; }
+.bl-ml-big { font: 600 2.4rem/2.6rem var(--serif); color: #8a5210; }
+.bl-ml-big-l { font: 400 0.85rem/1.1rem var(--serif); color: var(--ink-80); }
+.bl-ml-table { width: 100%; border-collapse: collapse; font: 500 0.82rem var(--mono); }
+.bl-ml-table th { text-align: right; font-weight: 500; color: var(--ink-60); padding: 0.15rem 0.2rem; border-bottom: 1px solid var(--ink-15); }
+.bl-ml-table td { text-align: right; padding: 0.2rem; }
+.bl-ml-table td:first-child { text-align: left; font-family: var(--serif); }
+.bl-ml-table tr.is-real td { color: var(--ink-60); }
+.bl-ml-note { display: block; margin: 0.5rem 0 0.6rem; font-size: 0.9rem; }
+.bl-ml-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.bl-ml-busy { margin-top: 0.5rem; font: 400 0.85rem var(--serif); color: var(--ink-60); }

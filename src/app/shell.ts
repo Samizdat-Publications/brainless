@@ -124,7 +124,7 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
 // ---------- modes ----------
 /** Frame shift in Beat the Mold (negative moves the dish right). */
 export const BEAT_VIEW_SHIFT = -0.19;
-const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox', 'beat']);
+const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox', 'beat', 'mapgrow']);
 export const isRunMode = (m: Mode): boolean => RUN_MODES.has(m);
 
 function applyModeToLook(): void {
@@ -200,8 +200,30 @@ export async function startExperiment(levelId: string): Promise<boolean> {
   return true;
 }
 
-/** Map Lab, The Blob and Beat the Mold: notebook stubs over the dish until their milestones. */
-export function openStub(m: 'maplab' | 'blob' | 'beat'): void { mode.value = m; }
+/** The Blob and Beat the Mold: notebook stubs over the dish until their milestones. */
+export function openStub(m: 'blob' | 'beat'): void { mode.value = m; }
+
+/** Map Lab tools: light (to close a pass), salt and the scalpel for the stress test, tweezers for extra towns. */
+export const MAPLAB_TOOLS: readonly ToolId[] = ['tweezers', 'projector', 'salt', 'scalpel'];
+
+/**
+ * Map Lab (PLAN M6, src/modes/maplab): a fresh dish for the region token (src/maplab/regions.ts) with the
+ * Level 4 settings, in the 'mapgrow' run mode. Real roads and town names start on.
+ */
+export async function startMapLabDish(token: string, title: string): Promise<Look | null> {
+  const l = await loadDish(`preset=maplab&view=macro&seed=2&region=${encodeURIComponent(token)}`, `Map Lab: ${title}`);
+  if (!l) return null;
+  currentExperiment = null;
+  hud.toolsAllowed.value = MAPLAB_TOOLS;
+  hud.tool.value = null;
+  hud.guidanceOverride.value = null;
+  resultsSlot.value = null;
+  hud.view.value = 'macro'; hud.lightBox.value = false;
+  hud.speed.value = '100x';
+  hud.overlays.value = { ...hud.overlays.value, rail: true, labels: true };
+  mode.value = 'mapgrow';
+  return l;
+}
 
 /**
  * Beat the Mold (D-018, src/modes/beat): a fresh Tokyo dish (the Tokyo experiment's scenario) in the
@@ -333,6 +355,12 @@ export function applyPulseSchedule(): boolean {
   const s = hud.pulse.value;
   if (pulseHook?.(s.running ? s : null)) { hud.toolUses.value++; return true; }
   return applier?.setPulseSchedule(s.running ? s : null) ?? false;
+}
+/** Stencil from the toy box: light over the bright parts, or oats on them. Returns the count laid. */
+export function layStencil(lit: Uint8Array | null, w: number, oats: readonly { x: number; y: number }[]): number {
+  const n = applier?.stencil(lit, w, oats) ?? 0;
+  if (n > 0) { hud.toolUses.value++; if (lit) attack('light'); }
+  return n;
 }
 /** Strain selector: switches the dish's strain. */
 export function applyStrain(id: string): void {

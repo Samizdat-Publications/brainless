@@ -7,6 +7,9 @@ import { sfx } from '../app/sfx.ts';
 import { mode } from '../app/state.ts';
 import { Chip, Label, Tip, cx, inkFlash } from '../ui/kit/kit.tsx';
 import { clearToys, installToybox, setTilt } from './controller.ts';
+import { layStencil, showToast } from '../app/shell.ts';
+import { STENCIL_W, stencilFood, stencilFromFile, stencilFromText, stencilLight } from './stencil.ts';
+import { signal } from '@preact/signals';
 import { toybox } from './state.ts';
 import { TiltDrawing, ToyDrawing } from './ToyIcons.tsx';
 import { ACTION_SPECTRUM, PLACE_TOYS, TILT_CAPTION, TOY_INFO, type FilterId, type TiltDir, type ToyId } from './toys.ts';
@@ -20,6 +23,43 @@ const FILTERS: readonly { id: FilterId; label: string; color: string }[] = [
 const DIRS: readonly { id: TiltDir; label: string }[] = [
   { id: 'left', label: '←' }, { id: 'up', label: '↑' }, { id: 'down', label: '↓' }, { id: 'right', label: '→' },
 ];
+
+const stencil = { word: signal('BRAINLESS'), as: signal<'food' | 'light'>('food'), invert: signal(false) };
+
+async function lay(grey: Promise<Float32Array>): Promise<void> {
+  const g = await grey;
+  const inv = stencil.invert.value;
+  if (stencil.as.value === 'light') {
+    const n = layStencil(stencilLight(g, STENCIL_W, inv), STENCIL_W, []);
+    showToast(n ? 'The stencil is lit from below. It will keep to the dark parts.' : 'Nothing bright enough in that stencil to light.');
+  } else {
+    const n = layStencil(null, STENCIL_W, stencilFood(g, STENCIL_W, inv));
+    showToast(n ? `${n} oat crumbs laid along the stencil. Watch it trace them.` : 'Nothing bright enough in that stencil to feed it.');
+  }
+  sfx('drop');
+}
+
+function StencilCard() {
+  const as = stencil.as.value;
+  return (
+    <div class="bl-toy-stencil">
+      <span class="bl-toy-k">Stencil</span>
+      <input class="bl-toy-word" type="text" maxLength={14} value={stencil.word.value} aria-label="Word to lay as a stencil"
+        onInput={(e) => { stencil.word.value = (e.target as HTMLInputElement).value; }} />
+      <div class="bl-chips">
+        <Chip on={as === 'food'} onClick={() => { stencil.as.value = 'food'; sfx('tick'); }}>As food</Chip>
+        <Chip on={as === 'light'} onClick={() => { stencil.as.value = 'light'; sfx('tick'); }}>As light</Chip>
+        <Chip on={stencil.invert.value} onClick={() => { stencil.invert.value = !stencil.invert.value; sfx('tick'); }}>Invert</Chip>
+      </div>
+      <div class="bl-chips">
+        <Chip onClick={() => void lay(stencilFromText(stencil.word.value))}>Lay the word</Chip>
+        <label class="bl-chip bl-toy-upload">Upload an image
+          <input type="file" accept="image/*" onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void lay(stencilFromFile(f)).catch(() => showToast('That file could not be read as an image.')); (e.target as HTMLInputElement).value = ''; }} />
+        </label>
+      </div>
+    </div>
+  );
+}
 
 function pick(t: ToyId): void {
   toybox.toy.value = toybox.toy.value === t ? null : t;
@@ -92,6 +132,7 @@ export function ToyDrawer() {
                 </div>
               </div>
             </div>
+            <StencilCard />
             <button type="button" class="bl-toy-clear" disabled={count === 0 && tilt.strength === 0} onClick={() => { clearToys(); sfx('page'); }}>Clear the toys</button>
           </>
         )}

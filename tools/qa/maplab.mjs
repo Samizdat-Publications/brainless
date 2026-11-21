@@ -1,0 +1,98 @@
+// `npm run qa:maplab`: plays Map Lab through the real screens (PLAN M6) and captures its sign-off media.
+//   main menu > Map Lab > checks the daily challenge card > picks Ohio > Grow it > top speed until the
+//   day-one judgement (26 sim hours) > real roads and town names on > S11 screenshot > Poster (PNG
+//   download) > STL relief (download, then the manifold check) > Other region > a custom window from a
+//   click on the world map.
+//   Options: --region <token> (default ohio), --w 2560 --h 1440, --out qa/shots/m6
+// Writes qa/results/maplab.json. Exit 1 on any failure or console error.
+import { createServer } from 'vite';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tsImport } from 'tsx/esm/api';
+import { launchChrome, openPage, assertAdapter } from './browser.mjs';
+
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
+const REGION = arg('--region', 'ohio');
+const W = Number(arg('--w', 2560)); const H = Number(arg('--h', 1440));
+const OUT = arg('--out', 'qa/shots/m6');
+mkdirSync(OUT, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.log(`[maplab ${new Date().toISOString().slice(11, 19)}]`, ...a);
+async function waitFor(page, pred, a, timeout, what) {
+  const t0 = Date.now();
+  for (;;) {
+    const v = await page.evaluate(pred, a);
+    if (v) return v;
+    if (Date.now() - t0 > timeout) throw new Error(`timeout waiting for ${what}`);
+    await sleep(300);
+  }
+}
+const { checkStl } = await tsImport('../../src/maplab/stl.ts', import.meta.url);
+
+const server = await createServer({ server: { port: 5211, strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+await server.listen();
+const base = server.resolvedUrls.local[0].replace(/\/$/, '');
+const browser = await launchChrome();
+const out = { date: new Date().toISOString(), size: [W, H], region: REGION, steps: [], ok: false };
+const step = (name, info = {}) => { out.steps.push({ name, ...info }); log(name, JSON.stringify(info)); };
+let errors = [];
+try {
+  const o = await openPage(browser, `${base}/?w=${W}&h=${H}`, { width: W, height: H });
+  const page = o.page; errors = o.errors;
+  page.context().setDefaultTimeout(60000);
+  await assertAdapter(page);
+  await page.evaluate(() => { try { window.localStorage.removeItem('brainless.maplab.bests.v1'); } catch { /* ignore */ } });
+  await waitFor(page, () => window.__APP__?.mode?.value === 'menu' && !window.__APP__.loading.value.visible, null, 600000, 'main menu');
+  await page.locator('[data-layer="menu"]').getByText('Map Lab', { exact: true }).first().click();
+  await waitFor(page, () => window.__MAPLAB__?.ml.world.value && window.__MAPLAB__.ml.preview.value, null, 60000, 'world map and preview');
+  const daily = await page.locator('.bl-ml-daily-t').innerText();
+  step('picker', { daily });
+  await page.locator('.bl-ml-daily').click();
+  await waitFor(page, () => window.__MAPLAB__.ml.preview.value?.id?.startsWith('daily-'), null, 30000, 'daily preview');
+  step('daily preview', { title: await page.evaluate(() => window.__MAPLAB__.ml.preview.value.title), towns: await page.evaluate(() => window.__MAPLAB__.ml.preview.value.nodes.length) });
+  await page.screenshot({ path: `${OUT}/maplab-picker.png` });
+  await page.evaluate((t) => window.__MAPLAB__.choose(t), REGION);
+  await waitFor(page, (t) => window.__MAPLAB__.ml.preview.value?.id === t, REGION, 30000, 'region preview');
+  await page.getByRole('button', { name: 'Grow it' }).click();
+  await waitFor(page, () => window.__APP__.mode.value === 'mapgrow' && !window.__APP__.loading.value.visible, null, 300000, 'dish');
+  await page.evaluate(() => { window.__APP__.hud.speed.value = '1000x'; });
+  const t0 = Date.now();
+  const fin = await waitFor(page, () => window.__MAPLAB__.ml.final.value, null, 900000, 'day-one judgement');
+  step('judged', { realSeconds: Math.round((Date.now() - t0) / 1000), ...fin });
+  await page.evaluate(() => { window.__APP__.hud.speed.value = 'pause'; window.__APP__.hud.overlays.value = { ...window.__APP__.hud.overlays.value, rail: true, labels: true }; });
+  await sleep(2500);
+  await page.screenshot({ path: `${OUT}/S11-maplab-${REGION}-roads.png` });
+  step('S11', { path: `${OUT}/S11-maplab-${REGION}-roads.png` });
+  const [poster] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.getByRole('button', { name: 'Poster' }).click()]);
+  const posterPath = `${OUT}/poster-${REGION}.png`;
+  await poster.saveAs(posterPath);
+  const png = readFileSync(posterPath);
+  step('poster', { path: posterPath, width: png.readUInt32BE(16), height: png.readUInt32BE(20), bytes: png.length });
+  await sleep(800);
+  const [stl] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.getByRole('button', { name: 'STL relief' }).click()]);
+  const stlPath = `${OUT}/relief-${REGION}.stl`;
+  await stl.saveAs(stlPath);
+  const b = readFileSync(stlPath);
+  const c = checkStl(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  step('stl', { path: stlPath, ...c });
+  if (!c.ok) throw new Error('STL failed the manifold check');
+  await page.getByRole('button', { name: 'Other region' }).click();
+  await waitFor(page, () => window.__APP__.mode.value === 'maplab', null, 30000, 'picker again');
+  const box = await page.locator('.bl-ml-world').boundingBox();
+  // France: lon 2.5, lat 46.5 on the 84N to 60S equirectangular map
+  await page.mouse.click(box.x + ((2.5 + 180) / 360) * box.width, box.y + ((84 - 46.5) / 144) * box.height);
+  await waitFor(page, () => window.__MAPLAB__.ml.preview.value?.id?.startsWith('at-'), null, 30000, 'custom window preview');
+  step('custom window', { title: await page.evaluate(() => window.__MAPLAB__.ml.preview.value.title), towns: await page.evaluate(() => window.__MAPLAB__.ml.preview.value.nodes.length) });
+  await page.screenshot({ path: `${OUT}/maplab-custom.png` });
+  out.ok = errors.length === 0;
+} catch (e) {
+  step('FAIL', { error: e instanceof Error ? e.message : String(e) });
+} finally {
+  out.consoleErrors = errors;
+  await browser.close();
+  await server.close();
+}
+mkdirSync('qa/results', { recursive: true });
+writeFileSync('qa/results/maplab.json', JSON.stringify(out, null, 2));
+log(out.ok ? 'PASSED' : `FAILED${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
+process.exit(out.ok ? 0 : 1);

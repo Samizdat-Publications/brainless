@@ -17,7 +17,9 @@ export const CREDITS: readonly CreditGroup[] = [
     items: [
       { what: 'Rail lines, stations and lakes', who: '(c) OpenStreetMap contributors', licence: 'ODbL 1.0', url: 'openstreetmap.org/copyright' },
       { what: 'Coastlines and land', who: 'Natural Earth', licence: 'Public domain', url: 'naturalearthdata.com' },
-      { what: 'Town names and positions (matching)', who: 'GeoNames', licence: 'CC BY 4.0', url: 'geonames.org' },
+      { what: 'Town names and positions (Tokyo matching, Map Lab towns)', who: 'GeoNames', licence: 'CC BY 4.0', url: 'geonames.org' },
+      { what: 'Map Lab land, lakes, roads and outlines', who: 'Natural Earth', licence: 'Public domain', url: 'naturalearthdata.com' },
+      { what: 'Map Lab elevation', who: 'AWS Terrain Tiles (Mapzen; sources include SRTM, GMTED2010 and ETOPO1)', licence: 'Open data, attribution', url: 'registry.opendata.aws/terrain-tiles' },
     ],
   },
   {

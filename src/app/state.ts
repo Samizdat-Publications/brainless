@@ -4,7 +4,7 @@ import { signal, computed, effect } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import type { SpeedId } from './speed.ts';
 
-export type Mode = 'boot' | 'menu' | 'experiment' | 'sandbox' | 'maplab' | 'blob' | 'beat';
+export type Mode = 'boot' | 'menu' | 'experiment' | 'sandbox' | 'maplab' | 'mapgrow' | 'blob' | 'beat';
 export type MenuPage = 'home' | 'experiments' | 'settings' | 'credits';
 /**
  * Tray objects. M5 adds the food tablets (5 protein:carb ratios), the bitter bridge strip, the fuse,

@@ -41,3 +41,7 @@
 .bl-toy-caption-line { margin: 0; font: italic 400 0.9rem/1.35 var(--serif); color: var(--ink); }
 .bl-toy-caption-hint { margin: 0; font: 400 0.62rem/1.35 var(--mono); color: var(--ink-60); }
 .bl-toy-caption-hint .bl-key { color: var(--ink); }
+.bl-toy-stencil { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.45rem 0.2rem 0.2rem; border-top: 1px solid rgba(243, 238, 223, 0.15); }
+.bl-toy-word { font: 500 0.85rem var(--mono); padding: 0.25rem 0.45rem; border: 1px solid rgba(243, 238, 223, 0.35); background: rgba(243, 238, 223, 0.92); color: var(--ink); border-radius: 2px; }
+.bl-toy-upload { position: relative; cursor: pointer; }
+.bl-toy-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
