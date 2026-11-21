@@ -10,11 +10,13 @@ export type MenuPage = 'home' | 'experiments' | 'settings' | 'credits';
  * Tray objects. M5 adds the food tablets (5 protein:carb ratios), the bitter bridge strip, the fuse,
  * the environment controller (opens a pulse schedule card) and the strain selector (opens a strain card).
  */
-export type ToolId = 'tweezers' | 'pipette' | 'projector' | 'salt' | 'scalpel' | 'tablets' | 'bridge' | 'fuse' | 'env' | 'strain';
+export type ToolId = 'tweezers' | 'pipette' | 'projector' | 'salt' | 'scalpel' | 'tablets' | 'bridge' | 'fuse' | 'env' | 'strain' | 'dye';
 export type PillId = 'rail' | 'mst' | 'gabriel' | 'rng' | 'delaunay' | 'light' | 'labels';
 export type ViewId = 'bench' | 'macro';
 
-export const ALL_TOOLS: readonly ToolId[] = ['tweezers', 'tablets', 'pipette', 'projector', 'salt', 'bridge', 'scalpel', 'fuse', 'env', 'strain'];
+export const ALL_TOOLS: readonly ToolId[] = ['tweezers', 'tablets', 'pipette', 'projector', 'salt', 'bridge', 'scalpel', 'fuse', 'dye', 'env', 'strain'];
+/** Tools only the Sandbox offers (experiments without their own tool list get the rest). */
+export const SANDBOX_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['dye']);
 /** Tools that open a card instead of acting on the dish. */
 export const PANEL_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['env', 'strain']);
 /** Tools dragged as a line across the dish (applied on release). */
@@ -66,6 +68,10 @@ export const hud = {
   pulse: signal<PulseSchedule>({ intervalMin: 60, durationMin: 10, kind: 'both', count: 3, running: false }),
   /** Strain on the dish (src/data/strains.json id). */
   strain: signal('default'),
+  /** A short note over the tray (null = none); cleared by the HUD after a few seconds. */
+  toast: signal<string | null>(null),
+  /** Sandbox stress test panel open (M5 task 9). */
+  stressOpen: signal(false),
 };
 export const guidance = computed(() => hud.guidanceOverride.value ?? hud.autoGuidance.value);
 

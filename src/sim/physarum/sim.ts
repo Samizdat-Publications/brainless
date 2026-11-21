@@ -14,6 +14,7 @@ import {
 } from './kernels.ts';
 import { accumulateEvidence, choicePreference, commitThreshold, hashGauss, pickCommit, type LaneChoice } from './choice.ts';
 import { fruitingPoints, sporeClock, type Sporulation } from './sporulation.ts';
+import { DyeTracer } from './dye.ts';
 import { labelComponents, ColonyTracker, packColonyTable, ColonyState, type ColonyRecord, type LabelResult, type ColonyUpdateResult, type ColonyEvent } from './colonies/index.ts';
 
 export const PHYSARUM_FIELDS: readonly FieldSpec[] = [
@@ -40,6 +41,11 @@ export const PHYSARUM_FIELDS: readonly FieldSpec[] = [
   // smooth falloff (guidance), and the same values stamped flat across each tube (the solverKill verdict).
   { name: 'solver', div: 2 },
   { name: 'solverKeep', div: 2 },
+  // Dye tracer (M5, dye.ts): dye ping-pong and the flow field it advects along. Untouched until a drop.
+  { name: 'dye', div: 2 },
+  { name: 'dyeB', div: 2 },
+  { name: 'dyeVx', div: 2 },
+  { name: 'dyeVy', div: 2 },
 ];
 
 export interface FoodObject {
@@ -262,6 +268,8 @@ export class PhysarumSim {
   private updating = false;
   private nextFoodId = 1;
   private viewTex: GPUTexture | null = null;
+  /** Dye tracer, built on the first drop (null until then: no pass, no allocation). */
+  private dyeT: DyeTracer | null = null;
   /** Step index of the readback the uploaded solver field came from (0 = none yet; gates guideSource 2). */
   private solverStamp = 0;
   /** Thickness reductions by block size and pooling (each keeps its buffer, so readbacks of different sizes coexist). */
@@ -510,7 +518,46 @@ export class PhysarumSim {
     p.end();
     this.device.queue.submit([enc.finish()]);
     for (const ch of ['trail', 'density', 'guidance']) this.ops.paint({ channel: ch, shape: { capsule: [x0, y0, x1, y1, r] }, value: 0, mode: 'set' });
+    this.dyeT?.clearAlong(x0, y0, x1, y1, r);
     this.needsLabel = true;
+  }
+
+  // ---------- dye tracer (M5 task 9, dye.ts) ----------
+
+  /** The dye tracer (null until the first drop). */
+  get dye(): DyeTracer | null { return this.dyeT; }
+
+  /** Drops food colouring: a disc of radius r (field units) at (x, y). Advection runs from now until it bleaches. */
+  dropDye(x: number, y: number, r: number, gelMask?: GPUTexture): void {
+    if (!this.dyeT) {
+      this.dyeT = new DyeTracer(this.device, this.fields, this.ops, this.thickness);
+      if (gelMask) this.dyeT.useGelMask(gelMask);
+    }
+    this.dyeT.drop(x, y, r, this.stepIndex);
+  }
+
+  /** Uploads the dye flow field (half-res, N/2 squared each, fastest tube = 1; dye-flow.ts). */
+  uploadDyeFlow(vx: Float32Array, vy: Float32Array): void {
+    const f = this.fields.get('dyeVx');
+    if (vx.length !== f.w * f.h || vy.length !== f.w * f.h) throw new Error(`uploadDyeFlow: expected ${f.w * f.h} values`);
+    this.dyeT?.uploadFlow(vx, vy);
+  }
+
+  /** Reads the current dye back, block mean to w squared (QA). Zeros before any drop. */
+  async readDye(w: number): Promise<Float32Array> {
+    if (!this.dyeT) return new Float32Array(w * w);
+    const f = this.fields.get(this.dyeT.current);
+    const k = Math.max(1, Math.round(f.w / w));
+    const d = this.ops.downsampler(this.dyeT.current, k, 'mean');
+    const staging = this.device.createBuffer({ size: d.bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder();
+    d.encode(enc);
+    enc.copyBufferToBuffer(d.buffer, 0, staging, 0, d.bytes);
+    this.device.queue.submit([enc.finish()]);
+    await staging.mapAsync(GPUMapMode.READ);
+    const out = new Float32Array(staging.getMappedRange().slice(0));
+    staging.unmap(); staging.destroy(); d.buffer.destroy();
+    return out;
   }
 
   // ---------- habituation, fusion, lane sessions, pulses (M5) ----------
@@ -760,6 +807,7 @@ export class PhysarumSim {
     const quarter = this.size / 4;
     const p0 = this.params[0]!;
     const chemoEvery = Math.max(1, Math.round(p0.chemoEvery));
+    const step0 = this.stepIndex;
     for (let s = 0; s < n; s++) {
       const last = s === n - 1;
       const parity = this.stepIndex & 1;
@@ -784,6 +832,9 @@ export class PhysarumSim {
       if (this.stepIndex % chemoEvery === 0) this.chemoDiffuser.encode(enc);
       this.stepIndex++;
     }
+    // Dye advection reads the organism mask and its own channels only (nothing feeds back), so the n
+    // steps can follow the sim steps. Skipped entirely until a dye drop.
+    if (this.dyeT?.active) this.dyeT.encode(enc, n, step0, p0);
   }
 
   /** Encodes the thickness export (once per rendered frame). */

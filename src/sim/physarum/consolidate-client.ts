@@ -4,9 +4,10 @@
 // they come back. One consolidation is in flight at a time.
 
 import ConsolidateWorker from './consolidate-worker.ts?worker';
-import { Consolidator, type ConsolidateOptions, type ConsolidateStats } from './consolidate.ts';
+import { Consolidator, simFoods, type ConsolidateOptions, type ConsolidateStats } from './consolidate.ts';
 import type { PhysarumSim } from './sim.ts';
 import type { Graph } from '../../analysis/graph';
+import type { ExtractParams } from '../../analysis/extract';
 import type { ConsolidateWorkerReply, ConsolidateWorkerRequest, LiveMeasure, MeasureKind } from './consolidate-protocol.ts';
 
 export type { LiveMeasure, LiveNetworkMeasure, LiveMazeMeasure, MeasureKind } from './consolidate-protocol.ts';
@@ -90,6 +91,7 @@ export class ConsolidateClient {
       this.post({ type: 'run', id, input, foodWeights: [...this.foodWeights], measure: this.measure }, tr);
     });
     if (!reply.ok) { console.warn('consolidation failed', reply.error); return null; }
+    if ('dye' in reply) return null;
     if (reply.field) sim.uploadSolverField(reply.field.guide, input.step, reply.field.keep);
     const r: ConsolidateReply = { stats: reply.stats, visible: reply.visible, measure: reply.measure, readStep: input.step, uploadStep: sim.stepIndex, wallMs: performance.now() - t0 };
     this.log.push(r);
@@ -99,4 +101,64 @@ export class ConsolidateClient {
   }
 
   dispose(): void { this.worker.terminate(); }
+}
+
+/**
+ * Dye tracer flow (M5 task 9): reads the visible thickness on the main thread (async map) and computes the
+ * flow field in its own consolidation worker (message 'dye'; the Sandbox has no consolidator), then
+ * uploads it with sim.uploadDyeFlow. One request in flight at a time; the look calls refresh() after a drop
+ * and every few sim minutes while dye is present.
+ */
+export class DyeFlowClient {
+  private worker: Worker | null = null;
+  private nextId = 1;
+  private inflight = false;
+  /** Step of the last flow upload (-1: none). */
+  lastStep = -1;
+  /** Last flow: source and sink nodes, tubes extracted, worker ms, flowing cells (speed above 0.1) and the distance (dish units) from the drop to the nearest one. */
+  last: { source: number; sinks: number[]; tubes: number; ms: number; flowing: number; nearest: number } | null = null;
+
+  get busy(): boolean { return this.inflight; }
+
+  /**
+   * Recomputes the flow for the last drop. `read` supplies the grid to extract from (the look passes its gel
+   * coverage readback, the same network the stress test and the mold overlay see); default: the sim's
+   * visible thickness at about 512 squared with the extractor's default thresholds.
+   */
+  async refresh(sim: PhysarumSim, read?: () => Promise<{ grid: Float32Array; w: number }>, extract: ExtractParams = {}): Promise<boolean> {
+    const dye = sim.dye;
+    if (this.inflight || !dye?.lastDrop) return false;
+    this.inflight = true;
+    try {
+      const drop = dye.lastDrop;
+      const step = sim.stepIndex;
+      const th = read ? { ...(await read()), step } : await sim.readThickness(Math.max(1, Math.round(sim.size / 512)));
+      this.worker ??= new ConsolidateWorker();
+      const w = this.worker;
+      const id = this.nextId++;
+      const reply = await new Promise<ConsolidateWorkerReply>((resolve) => {
+        w.onmessage = (ev: MessageEvent<ConsolidateWorkerReply>): void => { if (ev.data.id === id) resolve(ev.data); };
+        const msg: ConsolidateWorkerRequest = { type: 'dye', id, grid: th.grid, w: th.w, foods: simFoods(sim), x: drop.x, y: drop.y, size: sim.size / 2, extract };
+        w.postMessage(msg, [th.grid.buffer]);
+      });
+      if (!reply.ok) { console.warn('dye flow failed', reply.error); return false; }
+      if (!('dye' in reply)) return false;
+      if (sim.dye !== dye || !dye.active) return false;
+      sim.uploadDyeFlow(reply.dye.vx, reply.dye.vy);
+      this.lastStep = th.step;
+      const hw = sim.size / 2;
+      let flowing = 0; let nearest = Infinity;
+      for (let i = 0; i < reply.dye.vx.length; i++) {
+        if (Math.hypot(reply.dye.vx[i]!, reply.dye.vy[i]!) <= 0.1) continue;
+        flowing++;
+        nearest = Math.min(nearest, Math.hypot(((i % hw) + 0.5) / hw - drop.x, (Math.floor(i / hw) + 0.5) / hw - drop.y));
+      }
+      this.last = { source: reply.dye.source, sinks: reply.dye.sinks, tubes: reply.dye.tubes, ms: reply.dye.ms, flowing, nearest };
+      return true;
+    } finally {
+      this.inflight = false;
+    }
+  }
+
+  dispose(): void { this.worker?.terminate(); this.worker = null; }
 }

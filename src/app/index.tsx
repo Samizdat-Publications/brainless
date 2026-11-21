@@ -9,7 +9,8 @@
 //   startSandbox(), goToMenu(page?), openStub(mode)
 import { render } from 'preact';
 import { App } from './App.tsx';
-import { boot as bootShell, selectTool, setOverlay, setSpeed, setView, toggleLightBox, startExperiment, startSandbox, goToMenu, openStub, getLook, registerExperiment, listExperiments, onExperimentStart, onDishFrame, currentExperimentId } from './shell.ts';
+import { dishToScreen } from './tools.ts';
+import { boot as bootShell, getCanvas, selectTool, setOverlay, setSpeed, setView, toggleLightBox, startExperiment, startSandbox, goToMenu, openStub, getLook, registerExperiment, listExperiments, onExperimentStart, onDishFrame, currentExperimentId } from './shell.ts';
 import { hud, loading, mode, resultsSlot, type Guidance, type PillId, type ToolId } from './state.ts';
 import type { SpeedId } from './speed.ts';
 
@@ -29,6 +30,11 @@ export const hudApi = {
   setView, toggleLightBox,
   /** Read-only signals: sim seconds, achieved speed, current tool, tool-use counter. */
   state: hud,
+  /** Dish units to CSS px in the canvas (QA scripts aim real pointer events with it). */
+  dishToScreen(x: number, y: number): { x: number; y: number } | null {
+    const l = getLook(); const c = getCanvas();
+    return l && c ? dishToScreen(l, c, { x, y }) : null;
+  },
 };
 
 declare global { interface Window { __APP__?: Record<string, unknown> } }

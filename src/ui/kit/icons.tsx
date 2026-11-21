@@ -216,9 +216,30 @@ function StrainRack() {
   );
 }
 
+/** Food colouring: a small dropper bottle of blue ink and its glass dropper, a drop at the tip. */
+function Dropper() {
+  return (
+    <g>
+      <defs><Hatch id="h-dy" /></defs>
+      {/* the bottle: blue ink behind glass, black cap */}
+      <path {...S} fill={GLASS} d="M14 30 L40 30 L44 36 L44 56 C44 58 42 60 40 60 L14 60 C12 60 10 58 10 56 L10 36 Z" />
+      <path {...S} stroke="none" fill="#2a4fa8" d="M12 42 L42 42 L42 56 C42 57.5 41 58 40 58 L14 58 C13 58 12 57.5 12 56 Z" />
+      <path {...S} fill="url(#h-dy)" stroke="none" d="M12 42 L42 42 L42 56 L12 56 Z" opacity={0.4} />
+      <path {...S} fill="#3a3f48" d="M18 22 L36 22 L36 30 L18 30 Z" />
+      <path {...S} fill="#f4f1e8" d="M15 46 L39 46 L39 53 L15 53 Z" />
+      {/* the dropper: rubber bulb and a glass pipe with ink in its tip */}
+      <path {...S} fill="#3a3f48" d="M58 10 C54 4 64 0 68 5 L72 11 L64 16 Z" />
+      <path {...S} fill={GLASS} d="M64 16 L72 11 L118 40 L122 44 L117 43 Z" />
+      <path {...S} stroke="none" fill="#2a4fa8" d="M100 31 L116 41 L120 43.5 L115 42.5 L98 33 Z" />
+      {/* the drop */}
+      <path {...S} fill="#2a4fa8" d="M126 48 C123 52 124 56 127 56 C130 56 130 52 126 48 Z" />
+    </g>
+  );
+}
+
 const DRAW: Record<ToolId, () => JSX.Element> = {
   tweezers: Tweezers, pipette: Pipette, projector: Projector, salt: Salt, scalpel: Scalpel,
-  tablets: Tablets, bridge: Bridge, fuse: Fuse, env: EnvController, strain: StrainRack,
+  tablets: Tablets, bridge: Bridge, fuse: Fuse, env: EnvController, strain: StrainRack, dye: Dropper,
 };
 
 export function ToolDrawing(p: { tool: ToolId }) {

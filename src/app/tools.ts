@@ -33,6 +33,8 @@ export const TOOL_SPEC: Record<ToolId, { radius: number; drag: boolean }> = {
   fuse: { radius: 0.01, drag: true },
   env: { radius: 0, drag: false },
   strain: { radius: 0, drag: false },
+  // One drop of food colouring, about 1 mm across on a 9 cm dish.
+  dye: { radius: 0.008, drag: false },
 };
 
 /** Nutrient in one tablet (P + C), the same total as an oat flake from the tweezers (60 + 30). */
@@ -170,6 +172,8 @@ export class ToolApplier {
       sim.paint({ channel: 'repel', shape: { circle: [p.x, p.y, r] }, value: 1, mode: 'max' });
     } else if (tool === 'pipette' || tool === 'projector') {
       this.stroke(tool, p, p);
+    } else if (tool === 'dye') {
+      this.look.dropDye(p.x, p.y, r);
     }
   }
 

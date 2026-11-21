@@ -24,7 +24,7 @@ class Spring {
   snap(x: number): void { this.x = x; this.v = 0; }
 }
 
-export interface WorldOptions { canvas: HTMLCanvasElement; device: GPUDevice; width: number; height: number; gelTex: THREE.Texture; fieldSize: number }
+export interface WorldOptions { canvas: HTMLCanvasElement; device: GPUDevice; width: number; height: number; gelTex: THREE.Texture; fieldSize: number; dyeTex?: THREE.Texture }
 
 export class World {
   readonly renderer: THREE.WebGPURenderer;
@@ -94,7 +94,7 @@ export class World {
     this.rim.position.set(1.2, 0.8, -1.6);
     s.add(this.rim);
 
-    this.floor = makeFloor(this.opts.gelTex, this.opts.fieldSize);
+    this.floor = makeFloor(this.opts.gelTex, this.opts.fieldSize, this.opts.dyeTex);
     this.floor.uniforms.lampPos.value.copy(this.key.position);
     s.add(this.floor.mesh);
     this.dish = makeDish({ lid: true, density: 1 });

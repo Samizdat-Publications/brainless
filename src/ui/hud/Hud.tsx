@@ -4,7 +4,7 @@
 // the scalpel line, the tool cursor) and city labels.
 import './hud.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { hud, guidance, resultsSlot, ALL_TOOLS, PANEL_TOOLS, LINE_TOOLS, type PillId, type PulseSchedule, type ToolId } from '../../app/state.ts';
+import { hud, guidance, mode, resultsSlot, ALL_TOOLS, PANEL_TOOLS, LINE_TOOLS, type PillId, type PulseSchedule, type ToolId } from '../../app/state.ts';
 import { SPEEDS, clockParts, formatX } from '../../app/speed.ts';
 import { TOOL_KEY_OF, applyPulseSchedule, applyStrain, currentExperimentId, getCanvas, getLook, goToMenu, listExperiments, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, type CutLine } from '../../app/shell.ts';
 import { dishToScreen, hasPulseHook } from '../../app/tools.ts';
@@ -13,6 +13,7 @@ import { sfx } from '../../app/sfx.ts';
 import { Button, Chip, Label, Segmented, Tip, cx, inkFlash } from '../kit/kit.tsx';
 import { ToolDrawing } from '../kit/icons.tsx';
 import { ToyDrawer } from '../../toybox/Drawer.tsx';
+import { StressPanel } from './StressPanel.tsx';
 
 function GuidanceCard() {
   const g = guidance.value;
@@ -105,6 +106,12 @@ function TopRight() {
         <span class="bl-views-sep" />
         <Button quiet hotkey="Esc" onClick={() => goToMenu()}>Notebook</Button>
       </div>
+      {mode.value === 'sandbox' && !hud.stressOpen.value && (
+        <Tip text="Measure the network live while you cut it, salt it or light it.">
+          <div class="bl-stress-open bl-card bl-paper"><Button quiet onClick={() => { hud.stressOpen.value = true; }}>Stress test</Button></div>
+        </Tip>
+      )}
+      {mode.value === 'sandbox' && hud.stressOpen.value && <StressPanel />}
       <div class="bl-pills bl-card bl-paper">
         <Label>Overlays</Label>
         <div class="bl-chips is-wrap">
@@ -130,6 +137,7 @@ const TOOL_INFO: Record<ToolId, { name: string; verb: string; tip: string }> = {
   fuse: { name: 'Fuse', verb: 'drag from one plasmodium to another', tip: 'Drag between two plasmodia to bring them together. Once a vein joins them they become one, and share what they have learned.' },
   env: { name: 'Environment', verb: 'set the pulse schedule', tip: 'Schedule short cold or dry pulses at a fixed interval. Each pulse slows the mold down. Then stop them and watch.' },
   strain: { name: 'Strains', verb: 'choose a strain', tip: 'Switch the culture to another strain: a different appetite for exploring, speed and color. Each comes with a field note.' },
+  dye: { name: 'Food dye', verb: 'drop blue dye on a tube', tip: 'Click a tube to drop blue food colouring into it. Watch the ink slosh back and forth with each pulse and race along the network far faster than it could spread on its own.' },
 };
 
 /** Food tablet ratios (mirrors TABLET_RATIOS in src/render/food.ts; kept here so the HUD does not load three). */
@@ -198,6 +206,22 @@ function StrainCard() {
   );
 }
 
+/** The food dye card: what the dropper shows, in plain English, with the source. */
+function DyeCard() {
+  return (
+    <div class="bl-toolcard bl-card bl-paper bl-enter">
+      <Label>Food dye</Label>
+      <p class="bl-toolcard-note is-field">The cytoplasm in the tubes streams back and forth about once every two minutes, and the tubes squeeze in a travelling wave. Each slosh smears a drop of dye along the tube, so it spreads through the whole network far faster than plain diffusion would carry it.</p>
+      <p class="bl-toolcard-note">Alim, Amselem, Peaudecerf, Brenner and Pringle 2013, PNAS: random network peristalsis organizes fluid flows across an individual.</p>
+    </div>
+  );
+}
+
+function Toast() {
+  const t = hud.toast.value;
+  return t ? <div key={t} class="bl-toast bl-card bl-paper bl-enter">{t}</div> : null;
+}
+
 function ToolTray() {
   const tool = hud.tool.value; const allowed = hud.toolsAllowed.value;
   const uses = hud.toolUses.value;
@@ -206,6 +230,8 @@ function ToolTray() {
       {tool === 'tablets' && <TabletCard />}
       {tool === 'env' && <EnvCard />}
       {tool === 'strain' && <StrainCard />}
+      {tool === 'dye' && <DyeCard />}
+      <Toast />
       <div class={cx('bl-tray-felt', ALL_TOOLS.length > 6 && 'is-dense')}>
         {ALL_TOOLS.map((t) => {
           const ok = allowed.includes(t);
