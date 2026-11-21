@@ -59,3 +59,11 @@ describe('map lab regions', () => {
     expect(names.size).toBeGreaterThan(1);
   });
 });
+describe('state outlines', () => {
+  it('keeps towns across a border river out of Ohio', () => {
+    const m = buildRegionMap(resolveSpec(world, 'ohio'), world);
+    const names = m.nodes.map((n) => n.name);
+    expect(names).not.toContain('Huntington');
+    expect(names).toEqual(expect.arrayContaining(['Columbus', 'Cleveland', 'Cincinnati', 'Toledo', 'Dayton']));
+  });
+});

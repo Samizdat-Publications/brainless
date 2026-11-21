@@ -1,0 +1,1 @@
+OK   qa/shots/m6/relief-ohio.stl: 285750 triangles, 142877 vertices, euler 2, boundary 0, non-manifold 0, flipped 0, degenerate 0, volume 46.7 cm3, size 150.0 x 150.0 x 5.0 mm

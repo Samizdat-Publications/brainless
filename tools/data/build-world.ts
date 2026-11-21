@@ -1,6 +1,6 @@
 // Builds the Map Lab global coarse dataset in src/data/world/ (PLAN M6 task 1). Everything ships
 // preprocessed and is lazy-loaded only in Map Lab (no runtime fetching from map services):
-//   cities.json  GeoNames cities15000 (CC BY 4.0) with population >= 30,000: [lonE3, latE3, pop, name, cc]
+//   cities.json  GeoNames cities15000 (CC BY 4.0) with population >= 30,000: [lonE3, latE3, pop, name, cc, admin1]
 //   land.json    Natural Earth 1:50m land rings (public domain), simplified, [lonE2, latE2, ...] flat
 //   lakes.json   Natural Earth 1:50m lakes rings, same format
 //   roads.json   Natural Earth 1:10m roads: expressways, major highways and beltways (public domain),
@@ -76,14 +76,14 @@ function ringsOut(fs: Feature[], tol: number, minArea: number): number[][] {
 // ---------------------------------------------------------------- cities (GeoNames)
 function buildCities(): void {
   const txt = execFileSync('unzip', ['-p', resolve(CACHE, 'cities15000.zip'), 'cities15000.txt'], { maxBuffer: 64 << 20 }).toString('utf8');
-  const rows: [number, number, number, string, string][] = [];
+  const rows: [number, number, number, string, string, string][] = [];
   for (const line of txt.split('\n')) {
     const c = line.split('\t');
     if (c.length < 15) continue;
     const pop = Number(c[14]);
     const fcode = c[7] ?? '';
     if (!(pop >= 30_000) || fcode === 'PPLX' || fcode === 'PPLH') continue; // drop city sections and historical places
-    rows.push([Math.round(Number(c[5]) * 1000), Math.round(Number(c[4]) * 1000), pop, c[2] || c[1]!, c[8]!]);
+    rows.push([Math.round(Number(c[5]) * 1000), Math.round(Number(c[4]) * 1000), pop, c[2] || c[1]!, c[8]!, c[10] ?? '']);
   }
   rows.sort((a, b) => b[2] - a[2]);
   writeFileSync(resolve(OUT, 'cities.json'), JSON.stringify(rows));

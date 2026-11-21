@@ -9,11 +9,12 @@ import type { Look } from '../../app/tools.ts';
 import { highwaysOptions, measureHighways } from '../../sim/physarum/detectors/highways.ts';
 import { linkF1, townLinks } from '../../sim/physarum/detectors/d12.ts';
 import { customSpec, dailySpec, mapForRegion, utcDate } from '../../maplab/regions.ts';
+import { simRateFor } from '../../app/speed.ts';
 import { loadWorld } from '../../maplab/world.ts';
 import type { WorldData } from '../../maplab/region.ts';
 import D3_TOKYO from '../../../qa/scenarios/d3-tokyo.json';
 
-/** The network is judged at the Tokyo schedule's reading time (26 sim hours), as D12 does. */
+/** The network is judged at the Tokyo schedule's reading step (26 sim hours), as D12 does. */
 export const JUDGE_HOURS = (D3_TOKYO.ticks * D3_TOKYO.params.secondsPerStep) / 3600;
 
 export interface Score { hours: number; road: number; overlap: number; tl: number; md: number; ft: number; reached: number; towns: number }
@@ -92,12 +93,17 @@ export async function grow(): Promise<void> {
   const token = ml.token.value;
   const map = ml.preview.value ?? await mapForRegion(token).catch(() => null);
   if (!map) return;
-  ml.map.value = map; ml.live.value = null; ml.final.value = null; speedBeforeJudge = null;
+  ml.map.value = map; ml.live.value = null; ml.final.value = null; stepDebt = 0;
   await startMapLabDish(token, map.title);
 }
 
-// ---------- live score (about once a second of real time while growing) ----------
-let busyScore = false; let clock = 0;
+// ---------- stepping and the live score ----------
+// The dish steps in harness order (look.runSteps: consolidation awaited on its schedule), as the campaign
+// levels do, so the network matches what D12 measures; free-running, the consolidation worker lagged
+// the growth and long runs fell apart. Stepping stops exactly at the judging step for the day-one score.
+export const JUDGE_STEP = D3_TOKYO.ticks;
+const PUMP_MAX = 400;
+let pumping = false; let stepDebt = 0; let busyScore = false; let clock = 0;
 async function scoreNow(l: Look, map: HighwayMap): Promise<Score | null> {
   const run = l.run;
   if (!run) return null;
@@ -106,31 +112,41 @@ async function scoreNow(l: Look, map: HighwayMap): Promise<Score | null> {
   const road = linkF1(townLinks(m.graph), townLinks(map.roads.graph));
   return { hours: l.sim.simSeconds / 3600, road, overlap: m.similarity.f1, tl: m.score.tl, md: m.score.md, ft: m.score.ft, reached: m.reached, towns: map.nodes.length };
 }
-let speedBeforeJudge: typeof hud.speed.value | null = null;
+function recordFinal(map: HighwayMap, s: Score): void {
+  ml.final.value = s;
+  const prev = ml.bests.value[map.id];
+  if (!prev || s.road > prev.road) {
+    const next = { ...ml.bests.value, [map.id]: { road: s.road, tl: s.tl, md: s.md, ft: s.ft, date: utcDate() } };
+    ml.bests.value = next; writeBests(next);
+    showToast(prev ? 'A new personal best for this region.' : 'Day-one network recorded as your best for this region.');
+  } else showToast('Day-one network recorded. Your best for this region still stands.');
+}
 onDishFrame((l, dt) => {
   if (mode.value !== 'mapgrow' || !ml.map.value) return;
-  const hours = l.sim.simSeconds / 3600;
-  // Close to the judging hour the clock eases down to 100x so the reading lands within minutes of it.
-  const near = !ml.final.value && hours > JUDGE_HOURS - 2.5 && hours < JUDGE_HOURS;
-  if (near && speedBeforeJudge === null && hud.speed.value === '1000x') { speedBeforeJudge = hud.speed.value; hud.speed.value = '100x'; }
-  if (busyScore) return;
-  clock += dt;
-  if (clock < (near || (!ml.final.value && hours >= JUDGE_HOURS) ? 0.2 : 1)) return;
-  clock = 0; busyScore = true;
   const map = ml.map.value;
+  l.externalStepping = true;
+  // pump
+  const speed = hud.speed.value;
+  const sps = l.sim.params[0]?.secondsPerStep ?? 2;
+  if (speed === 'pause') stepDebt = 0;
+  else stepDebt = Math.min(PUMP_MAX, stepDebt + (simRateFor(speed) * dt) / sps);
+  const judging = !ml.final.value && l.sim.stepIndex >= JUDGE_STEP;
+  if (!pumping && !busyScore && !judging) {
+    let n = Math.floor(stepDebt);
+    if (!ml.final.value) n = Math.min(n, JUDGE_STEP - l.sim.stepIndex);
+    if (n > 0) {
+      stepDebt -= n; pumping = true;
+      void l.runSteps(n, { keepHistory: true }).catch(() => {}).finally(() => { pumping = false; });
+    }
+  }
+  // score: once a second, and at once when the judging step is reached
+  clock += dt;
+  if (busyScore || pumping || (!judging && clock < 1)) return;
+  clock = 0; busyScore = true;
   void scoreNow(l, map).then((s) => {
     if (!s || ml.map.value !== map) return;
     ml.live.value = s;
-    if (!ml.final.value && s.hours >= JUDGE_HOURS) {
-      if (speedBeforeJudge !== null) { if (hud.speed.value === '100x') hud.speed.value = speedBeforeJudge; speedBeforeJudge = null; }
-      ml.final.value = s;
-      const prev = ml.bests.value[map.id];
-      if (!prev || s.road > prev.road) {
-        const next = { ...ml.bests.value, [map.id]: { road: s.road, tl: s.tl, md: s.md, ft: s.ft, date: utcDate() } };
-        ml.bests.value = next; writeBests(next);
-        showToast(prev ? 'A new personal best for this region.' : 'Day-one network recorded as your best for this region.');
-      } else showToast('Day-one network recorded. Your best for this region still stands.');
-    }
+    if (judging) recordFinal(map, s);
   }).catch(() => {}).finally(() => { busyScore = false; });
 });
 

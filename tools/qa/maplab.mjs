@@ -1,9 +1,9 @@
 // `npm run qa:maplab`: plays Map Lab through the real screens (PLAN M6) and captures its sign-off media.
 //   main menu > Map Lab > checks the daily challenge card > picks Ohio > Grow it > top speed until the
-//   day-one judgement (26 sim hours) > real roads and town names on > S11 screenshot > Poster (PNG
+//   day-one judgement (26 sim hours) > on to hour 48 > real roads and town names on > S11 screenshot > Poster (PNG
 //   download) > STL relief (download, then the manifold check) > Other region > a custom window from a
 //   click on the world map.
-//   Options: --region <token> (default ohio), --w 2560 --h 1440, --out qa/shots/m6
+//   Options: --region <token> (default ohio), --shot-hours 48, --w 2560 --h 1440, --out qa/shots/m6
 // Writes qa/results/maplab.json. Exit 1 on any failure or console error.
 import { createServer } from 'vite';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -59,6 +59,12 @@ try {
   const t0 = Date.now();
   const fin = await waitFor(page, () => window.__MAPLAB__.ml.final.value, null, 900000, 'day-one judgement');
   step('judged', { realSeconds: Math.round((Date.now() - t0) / 1000), ...fin });
+  // S11 shows the network grown on to hour 48 (the day-one score is already recorded).
+  const SHOT_HOURS = Number(arg('--shot-hours', 48));
+  const after = arg('--after-speed', '1000x');
+  await page.evaluate((v) => { window.__APP__.hud.speed.value = v; }, after);
+  await waitFor(page, (h) => window.__APP__.getLook().sim.simSeconds / 3600 >= h, SHOT_HOURS, 600000, `hour ${SHOT_HOURS}`);
+  await sleep(1500);
   await page.evaluate(() => { window.__APP__.hud.speed.value = 'pause'; window.__APP__.hud.overlays.value = { ...window.__APP__.hud.overlays.value, rail: true, labels: true }; });
   await sleep(2500);
   await page.screenshot({ path: `${OUT}/S11-maplab-${REGION}-roads.png` });

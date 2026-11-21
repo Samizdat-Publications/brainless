@@ -41,8 +41,8 @@ export interface RegionSpec {
 }
 
 export interface WorldData {
-  /** [lonE3, latE3, pop, name, cc], biggest first. */
-  cities: [number, number, number, string, string][];
+  /** [lonE3, latE3, pop, name, cc, admin1], biggest first. */
+  cities: [number, number, number, string, string, string][];
   /** Flat [lonE2, latE2, ...] rings and polylines. */
   land: number[][];
   lakes: number[][];
@@ -58,7 +58,8 @@ export const CLIP_CC: Record<string, string> = {
   uk: 'GB', usa: 'US', germany: 'DE', italy: 'IT', spain: 'ES', japan: 'JP', france: 'FR', netherlands: 'NL', ireland: 'IE',
   ohio: 'US', pennsylvania: 'US', texas: 'US', california: 'US',
 };
-const STATE_CLIPS = new Set(['ohio', 'pennsylvania', 'texas', 'california']);
+/** GeoNames admin1 code of the state clips. */
+const CLIP_ADMIN1: Record<string, string> = { ohio: 'OH', pennsylvania: 'PA', texas: 'TX', california: 'CA' };
 const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 
 /** Lambert azimuthal equal-area about (lat0, lon0), km, y down (north up). */
@@ -338,21 +339,22 @@ export function buildRegionMap(spec: RegionSpec, world: WorldData): HighwayMap {
   type C = { name: string; lat: number; lon: number; pop: number; p: Vec2; merged: string[] };
   const chosen: C[] = [];
   const cc = spec.clip ? CLIP_CC[spec.clip] : undefined;
-  // Countries keep coastal towns a cell or two outside the simplified outline; states are strict, so
-  // a town across a border river (Huntington, West Virginia, for Ohio) stays out.
-  const tol = spec.clip && STATE_CLIPS.has(spec.clip) ? 0 : 2;
+  // Coastal towns may sit a cell or two outside the simplified outline; states also check the town's
+  // GeoNames state code, so a town on a border river (Huntington, West Virginia, for Ohio) stays out.
+  const admin1 = spec.clip ? CLIP_ADMIN1[spec.clip] : undefined;
   const nearClip = (gx: number, gy: number): boolean => {
     if (!clipIn) return true;
-    for (let dy = -tol; dy <= tol; dy++) for (let dx = -tol; dx <= tol; dx++) if (clipIn[(gy + dy) * w + gx + dx]) return true;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (clipIn[(gy + dy) * w + gx + dx]) return true;
     return false;
   };
-  for (const [lo3, la3, pop, name, code] of world.cities) {
+  for (const [lo3, la3, pop, name, code, adm] of world.cities) {
     if (cc && code !== cc) continue;
+    if (admin1 && adm !== admin1) continue;
     const lat = la3 / 1000; const lon = lo3 / 1000;
     if (!nearBox(lon, lat)) continue;
     const p = toDish(lat, lon);
     const gx = Math.floor(p[0] * w); const gy = Math.floor(p[1] * w);
-    if (gx < 2 || gy < 2 || gx >= w - 2 || gy >= w - 2) continue;
+    if (gx < 4 || gy < 4 || gx >= w - 4 || gy >= w - 4) continue;
     // on open ground, or within a cell of it (coastal cities)
     let ok = false;
     for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1; dx++) if (inside[(gy + dy) * w + gx + dx]) { ok = true; break; }

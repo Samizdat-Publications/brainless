@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-21T19:38:56.476Z",
+  "size": [
+    2560,
+    1440
+  ],
+  "region": "ohio",
+  "steps": [
+    {
+      "name": "picker",
+      "daily": "2026-11-21: Around Khulna"
+    },
+    {
+      "name": "daily preview",
+      "title": "Around Khulna",
+      "towns": 18
+    },
+    {
+      "name": "judged",
+      "realSeconds": 13,
+      "hours": 26,
+      "road": 0.5862068965517241,
+      "overlap": 0.6092133338026415,
+      "tl": 1.8240983053820317,
+      "md": 0.8822148422701303,
+      "ft": 0.875,
+      "reached": 16,
+      "towns": 16
+    },
+    {
+      "name": "S11",
+      "path": "qa/shots/m6/S11-maplab-ohio-roads.png"
+    },
+    {
+      "name": "poster",
+      "path": "qa/shots/m6/poster-ohio.png",
+      "width": 3600,
+      "height": 4800,
+      "bytes": 1915057
+    },
+    {
+      "name": "stl",
+      "path": "qa/shots/m6/relief-ohio.stl",
+      "triangles": 285750,
+      "vertices": 142877,
+      "edges": 428625,
+      "boundaryEdges": 0,
+      "nonManifoldEdges": 0,
+      "flippedEdges": 0,
+      "degenerate": 0,
+      "euler": 2,
+      "volumeMm3": 46651.57488516774,
+      "size": [
+        150,
+        150,
+        5
+      ],
+      "ok": true
+    },
+    {
+      "name": "custom window",
+      "title": "Around Paris",
+      "towns": 20
+    }
+  ],
+  "ok": true,
+  "consoleErrors": []
+}
