@@ -114,7 +114,7 @@ export async function runHarness(params: HarnessParams, opts: RunHarnessOptions 
       now: () => performance.now(),
     };
     status(`running ${totalTicks} ticks (speed ${params.speed})`);
-    const runOpts = { totalTicks, readbackEvery: cfg.readbackEveryTicks };
+    const runOpts = { totalTicks, readbackEvery: cfg.readbackEveryTicks, ...(cfg.chunkTicks ? { initialChunkTicks: cfg.chunkTicks, maxChunkTicks: cfg.chunkTicks } : {}) };
     const rt: RunnerTimings = params.speed === 'max'
       ? await runMaxSpeed(hooks, runOpts)
       : await runPaced(hooks, nextAnimationFrame, {

@@ -11,6 +11,7 @@
     5
   ],
   "readbackEveryTicks": 500,
+  "chunkTicks": 4,
   "timeoutMs": 600000,
   "params": {
     "fieldSize": 2048,

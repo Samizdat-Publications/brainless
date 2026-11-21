@@ -34,6 +34,11 @@ export interface ScenarioConfig {
   maxStepsPerFrame?: number;
   /** Optional sim seconds per tick for paced runs. Default 1/60. */
   dt?: number;
+  /**
+   * Optional fixed chunk size for max-speed runs: every chunk is this many ticks (or fewer at a stop), so a
+   * scenario whose CPU integrators run once per chunk sees the same cadence on any GPU. Default: adaptive.
+   */
+  chunkTicks?: number;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -47,7 +52,7 @@ const isUint = (v: unknown): v is number => typeof v === 'number' && Number.isSa
 export function parseScenarioConfig(raw: unknown): { config: ScenarioConfig | null; problems: string[] } {
   const p: string[] = [];
   if (!isObj(raw)) return { config: null, problems: ['scenario must be a JSON object'] };
-  const { name, kind, description, ticks, seeds, readbackEveryTicks, detectors, params, timeoutMs, maxStepsPerFrame, dt } = raw;
+  const { name, kind, description, ticks, seeds, readbackEveryTicks, detectors, params, timeoutMs, maxStepsPerFrame, dt, chunkTicks } = raw;
   if (typeof name !== 'string' || !SCENARIO_NAME_RE.test(name)) p.push('name must be a lowercase file-stem string');
   if (typeof kind !== 'string' || kind.length === 0) p.push('kind must be a non-empty string');
   if (description !== undefined && typeof description !== 'string') p.push('description must be a string');
@@ -58,6 +63,7 @@ export function parseScenarioConfig(raw: unknown): { config: ScenarioConfig | nu
   if (timeoutMs !== undefined && !isPosInt(timeoutMs)) p.push('timeoutMs must be an integer >= 1');
   if (maxStepsPerFrame !== undefined && !isPosInt(maxStepsPerFrame)) p.push('maxStepsPerFrame must be an integer >= 1');
   if (dt !== undefined && !(typeof dt === 'number' && dt > 0 && Number.isFinite(dt))) p.push('dt must be a positive number');
+  if (chunkTicks !== undefined && !isPosInt(chunkTicks)) p.push('chunkTicks must be an integer >= 1');
 
   const dets: ScenarioDetectorConfig[] = [];
   if (!Array.isArray(detectors) || detectors.length === 0) {
@@ -91,6 +97,7 @@ export function parseScenarioConfig(raw: unknown): { config: ScenarioConfig | nu
   if (typeof description === 'string') config.description = description;
   if (typeof timeoutMs === 'number') config.timeoutMs = timeoutMs;
   if (typeof maxStepsPerFrame === 'number') config.maxStepsPerFrame = maxStepsPerFrame;
+  if (typeof chunkTicks === 'number') config.chunkTicks = chunkTicks;
   if (typeof dt === 'number') config.dt = dt;
   return { config, problems: [] };
 }

@@ -57,4 +57,13 @@ describe('stress test attack log', () => {
     log.attack('cut', 10);
     expect(log.lines()[0]).toBe('Cut 0:00: no reading before it yet');
   });
+
+  it('labels FT 0 as a network without loops', () => {
+    const log = new AttackLog();
+    log.add(s(0, 0));
+    log.attack('cut', 10);
+    log.add(s(20, 0));
+    log.add(s(4000, 0.5));
+    expect(log.lines()[0]).toBe('Cut 0:00: FT 0.00 (no loops) to 0.00 (no loops), recovered to 0.50 by 1:06');
+  });
 });
