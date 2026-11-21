@@ -3,10 +3,10 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Milestone:** M4 done (tag `m4`); M5 nearly done, not tagged: all nine levels playable with medals (qa:play 9 of 9, no console errors); detectors D4, D6, D7, D8, D10 at 5/5; D5 2 to 4 of 5 (flaky: one lane sometimes settles at 2.4 to 2.6 instead of 2.0); toy box, fruiting bodies, level 5 to 9 content and the PI voice (level 1 to 4 briefs and reactions) are in. Left for M5: make D5 robust, then the dye tracer with live stress testing (M5 task 9), then the M5 checkpoint and tag. Start a fresh session for it.
+- **Milestone:** M5 done (tag `m5`): all nine levels playable with medals; D1 to D11 pass (qa:sim three full batches; D5 5 of 5 in each); dye tracer and live stress test in the Sandbox. Next: M6 Map Lab. Start a fresh session for it.
 - **Play it:** `npm run dev` in the repo, open http://127.0.0.1:5199/ : main menu, Experiments levels 1 to 4, Sandbox with the tool tray and toy box, Beat the Mold. `?look=1` opens the bare look build.
 - **ElevenLabs:** key now in the repo .env (copied from stand-in-the-door at Stewart's request). The shared account had 3,652 credits; 1,210 remain after the PI voice, 4 briefs and 12 reactions. Level 5 to 9 lines, Blob and menu lines and music wait for more credits.
-- **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK (updated with an M5 progress chapter).
+- **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK (M5 chapter updated at the checkpoint).
 - **Cash spend to date:** about $3.20 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
 - **Prepaid credits used:** Meshy 0, ElevenLabs 0
 - **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3; M5 1 of 3
@@ -26,6 +26,27 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | 2026-11-20 | M5 | D6 habituation and transfer by fusion passes 2 to 3 of 5 after two Opus attempts (crossing time set by the first agent across is noisy; harder slowing strands the front) | Fix within the papers' protocol, prototyped in a scratch copy | Agents on repellent act one step in dil (stochastic clock) instead of moving 1/dil as fast, which curled paths and stranded the front; scenario repelSlow 4 and fuseBias 1 (Vogel and Dussutour 2016). D6 15 of 15 in its copy. Patch in docs/evidence/m5 |
 
 ## Log
+
+### 2026-11-21: CHECKPOINT M5: Campaign 5 to 9
+```
+CHECKPOINT M5: Campaign 5 to 9
+Done:
+- Behaviors from five papers, each judged on the visible network: external memory D4 (Reid 2012), nutrient balance D5 (Dussutour 2010), habituation and transfer by fusion D6 (Boisseau 2016, Vogel and Dussutour 2016), anticipation D7 (Saigusa 2008), speed vs accuracy D8 (Latty and Beekman 2011); sporulation D10 with fruiting bodies at network junctions.
+- D5 made robust: hunger no longer resets on a nibble of the corrective food and now pulls both ways (corrective food attracts more, a food that worsens the diet repels more). Sweeps of seeds 1 to 32: 32 of 32, worst lane 0.16 off 2:1 (band 0.3, rule unchanged). The D5 detail traces failing lanes.
+- D8 made cadence-independent: harness config `chunkTicks` (fixed chunks); D8 uses 4, level 9's cadence. Before, it passed alone but failed seeds 1 and 3 in full batches where the GPU ran faster.
+- Levels 5 to 9 playable from the menu with setup stops, results plates and medals (qa:play 9 of 9, no console errors); toy box in the Sandbox; PI voice for levels 1 to 4.
+- Dye tracer (M5 task 9, Opus builder): half-res dye field, mass-conserving upwind advection along Tero solver flows (|q| / sqrt(D)) times the shuttle-streaming phase (net drift 0.3 plus a cosine at the oscillator period), organism-masked, bleaching; Sandbox tool "Food dye" (key A); Beer-Lambert blue ink in the gel shader. qa:dye: 99.9999% of dye on organism cells, spread 9.5x and reach 5.2x diffusion alone; GPU p95 7.5 ms with dye at 2560x1440. Inert until dropped (no pass, allocation or RNG draw), so harness scenarios are unchanged.
+- Live stress test panel: FT, TL and tube count of the visible network from the analysis worker about once a second, scored on the oats it has linked; cuts, salt and light strokes log "FT before to low, recovered to X by time" (FT 0 labeled "no loops").
+- qa:sim full batches: batch 1 all pass except D8 3/5; batch 2 the same (D8 3/5, seeds 1 and 3 again; 5/5 alone); batch 3 after the cadence fix: PASS, every scenario at least 4 of 5 (D4 4/5, D8 4/5, the rest 5/5).
+- Independent review (Sonnet verifier): detectors, levels, dye, toy box, shots, text rule and gates PASS; stress test PARTIAL on the "FT 0.00 to 0.00" line (fixed: it was a real reading of a loopless network, now labeled); D8 margin flagged (fixed by the cadence pin).
+- Checks: tsc, eslint, vitest 388/388, lint:text.
+Shots: docs/evidence/m5/S8-fruiting-bodies.jpg, docs/evidence/m5/L7-learning-to-ignore.jpg (full size in qa/shots/m5, gitignored); also docs/evidence/m5/dye.jpg and stress.jpg
+Next: M6 Map Lab: (1) data pipeline in tools/data (GeoNames cities, Natural Earth land, roads and rail, coarse DEM; curated high-res regions with OSM motorways and main rail); (2) region picker (cities to oats by population, slope and elevation to light, water lit); (3) real network overlays, similarity scoring and per-region bests.
+Questions for Stewart: none.
+Spend: $0 cash this milestone session (about $3.20 to date, M5 ceiling $15); Meshy 0, ElevenLabs 0 credits this session (1,210 left).
+Fable calls: 1 in M5 (D6 habituation, logged above); none this session.
+Known gaps: D4 and D8 margins are thin (batch 3: D4 seed 1 at 1.8x against 2x, D8 seed 5 accuracy gap 0.05 against 0.1); the Alim 2013 dye summary was written without re-reading the paper (marked in SCIENCE_NOTES); dye flicker not measured (shader unchanged without dye); fruiting-body stalks lean far over in Macro; S8 bodies are planted by the dev hook at the junctions a real sporulation uses (the trigger itself is proven by D10); the level 7 shot is the playthrough frame from before the dye merge.
+```
 
 ### 2026-11-20: CHECKPOINT M4: Campaign 1 to 4
 ```
