@@ -3,19 +3,93 @@
   "repo": "brainless",
   "pitch": "It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.",
   "status": "in-development",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "kind": "game",
   "started": "2026-11-19",
   "updated": "2026-11-21",
-  "tech": ["TypeScript", "WebGPU", "WGSL compute", "Three.js", "Preact", "Blender", "Web Audio"],
+  "tech": [
+    "TypeScript",
+    "WebGPU",
+    "WGSL compute",
+    "Three.js",
+    "Preact",
+    "Blender",
+    "Web Audio"
+  ],
   "models": [],
-  "links": { "landing": "", "play": "", "devlog": "https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK" },
-  "hero": { "gif": "", "poster": "docs/evidence/m2/S2-macro-front.jpg", "clip": "" },
+  "links": {
+    "play": "",
+    "landing": "",
+    "devlog": ""
+  },
+  "hero": {
+    "gif": "",
+    "poster": "docs/evidence/m2/S2-macro-front.jpg",
+    "clip": ""
+  },
   "credits": [
-    { "what": "Land, lakes, populated places and roads", "who": "Natural Earth", "licence": "Public domain" },
-    { "what": "Tokyo stations, lakes and rail", "who": "OpenStreetMap contributors", "licence": "ODbL 1.0" },
-    { "what": "Town names", "who": "GeoNames cities15000", "licence": "CC BY 4.0" },
-    { "what": "Bench lamp, mug and beakers", "who": "Sketchfab authors listed in ASSET_LEDGER.md", "licence": "CC BY 4.0" },
-    { "what": "Literata and IBM Plex Mono", "who": "TypeTogether, IBM", "licence": "SIL OFL 1.1" }
-  ]
+    {
+      "what": "Land, lakes, roads, country and state outlines",
+      "who": "Natural Earth",
+      "licence": "Public domain"
+    },
+    {
+      "what": "Tokyo stations, lakes and rail",
+      "who": "OpenStreetMap contributors",
+      "licence": "ODbL 1.0"
+    },
+    {
+      "what": "Town names and positions",
+      "who": "GeoNames",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "what": "Map Lab elevation",
+      "who": "AWS Terrain Tiles (Mapzen; SRTM, GMTED2010, ETOPO1 and others)",
+      "licence": "Open data, attribution"
+    },
+    {
+      "what": "Desk lamp",
+      "who": "KaramellGlass (Sketchfab)",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "what": "Coffee mug",
+      "who": "The Lister (Sketchfab)",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "what": "Beakers",
+      "who": "cesar.seidel (Sketchfab)",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "what": "Literata",
+      "who": "TypeTogether for Google Fonts",
+      "licence": "SIL OFL 1.1"
+    },
+    {
+      "what": "IBM Plex Mono",
+      "who": "IBM",
+      "licence": "SIL OFL 1.1"
+    }
+  ],
+  "media": {
+    "film": "showcase/film.mp4",
+    "poster": "showcase/poster.png",
+    "model": {
+      "file": "showcase/model.glb",
+      "note": "A slime mold's Tokyo network, grown in the game and frozen in its dish. Drag to turn it, scroll to move in.",
+      "view": {
+        "yaw": 20,
+        "pitch": 38,
+        "fit": 0.95
+      },
+      "credit": {
+        "what": "A grown Tokyo network in its dish",
+        "who": "Baked from the game's simulation in Blender",
+        "licence": ""
+      }
+    }
+  }
 }
