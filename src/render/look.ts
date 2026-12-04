@@ -123,6 +123,15 @@ export interface LookShellApi {
   simRate: number | null;
   /** Step cap per frame when simRate is set (the achieved rate is measured from the sim clock). */
   maxSpf: number;
+  /** Frames run with simRate set, and how many of them the cap clipped (the shell adapts maxSpf from these). */
+  capStats: { frames: number; clipped: number };
+  /**
+   * Measured GPU milliseconds per sim step (timestamp queries round the frame's step block, smoothed), or 0
+   * where timestamps are unavailable. While it is known, budgetSpf is the per-frame sim budget (PLAN 2.4)
+   * over that cost: the frame never runs more steps than that, and the shell's frame-rate controller stands down.
+   */
+  stepCostMs: number;
+  budgetSpf: number;
   /** The look's own key bindings (1, 2, L, space, O). The app turns them off while menus are open. */
   keysEnabled: boolean;
   /** Push the CPU food list (oats drawn) to the renderer now, e.g. right after sim.addFood while paused. */
@@ -372,7 +381,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   let warmTarget = 0; let warmStart = 0;
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
-    simRate: null, maxSpf: 160, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
+    simRate: null, maxSpf: 160, capStats: { frames: 0, clipped: 0 }, stepCostMs: 0, budgetSpf: 0, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
     consolidationListeners: new Set(), externalStepping: false, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
@@ -384,6 +393,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       disposed = true;
       for (const [t, type, fn] of listeners) t.removeEventListener(type, fn);
       consolidation?.dispose();
+      stepProf.destroy();
       dyeFlow.dispose();
       analysis?.dispose();
       results?.root.remove();
@@ -532,6 +542,21 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   /** runSteps in flight, and real seconds since the last drawn frame while it is (see frame()). */
   let stepping = 0;
   let sinceDraw = 0;
+  let stepsSinceUpdate = 0;
+  // Per-frame sim budget (PLAN 2.4, T8): the step block of each clock-driven frame is bracketed by two empty
+  // timestamped passes; the second is named after the frame's step count, so each late-arriving sample
+  // carries its own n. Cost per step is smoothed, and the step cap is the budget over that cost.
+  const STEP_BUDGET_MS = 9;
+  const stepProf = new TimestampProfiler(device, 4, 6);
+  stepProf.onSample((smp) => {
+    const key = Object.keys(smp.ms).find((k) => k.startsWith('n'));
+    const n = key ? Number(key.slice(1)) : 0;
+    if (!(n >= 2) || !(smp.spanMs > 0)) return;
+    const c = smp.spanMs / n;
+    api.stepCostMs = api.stepCostMs > 0 ? api.stepCostMs * 0.85 + c * 0.15 : c;
+    api.budgetSpf = Math.max(4, Math.min(4096, Math.floor(STEP_BUDGET_MS / api.stepCostMs)));
+  });
+  const marker = (enc: GPUCommandEncoder, name: string): void => { const w = stepProf.writes(name); if (w) enc.beginComputePass({ label: 'step-marker', timestampWrites: w }).end(); };
   function frame(dt: number, prof?: TimestampProfiler): void {
     // While a level steps the sim in harness order, every colony update waits for the GPU queue, and a
     // full frame (export, gel, scene) on a 2048 field sits in that queue: the lab levels (2048, many
@@ -545,20 +570,31 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (api.simRate !== null && !api.paused) {
       // Fractional steps carry over; anything over the cap is dropped (the HUD shows the achieved rate).
       const sps = sim.params[0]?.secondsPerStep ?? 2;
-      stepDebt = Math.min(api.maxSpf, stepDebt + (api.simRate * dt) / sps);
+      const ask = stepDebt + (api.simRate * dt) / sps;
+      const cap = api.budgetSpf > 0 ? Math.min(api.maxSpf, api.budgetSpf) : api.maxSpf;
+      api.capStats.frames++;
+      if (ask > cap) api.capStats.clipped++;
+      stepDebt = Math.min(cap, ask);
       want = Math.floor(stepDebt);
       stepDebt -= want;
     }
     let steps = run ? Math.min(want, Math.max(1, run.stepsToNextEvent())) : want;
     if (api.externalStepping) steps = 0;
     const enc = device.createCommandEncoder();
+    const measure = !prof && stepProf.enabled && api.simRate !== null && !api.paused && steps >= 2;
+    if (measure) { stepProf.beginFrame(); marker(enc, 's0'); }
     if (!api.paused && steps > 0) sim.encodeSteps(enc, steps, prof);
+    const afterSteps = measure ? (marker(enc, `n${steps}`), stepProf.resolve(enc)) : null;
     sim.encodeExport(enc, prof);
     const dye = sim.dye;
     if (dye && (dye.active || dye.exportDirty)) dye.encodeExport(enc, dyeTex);
     gel.encode(enc, drawDt, prof?.writes('gel'));
     device.queue.submit([enc.finish()]);
-    if (!api.paused && !api.externalStepping && frameNo % 10 === 0) void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); }).catch((e: unknown) => { if (!disposed) console.warn('colony update failed', e); });
+    afterSteps?.();
+    // Colony update about every 100 sim steps (the harness's cadence) and at least every 10 frames: at the
+    // top speeds a frame holds many steps, and updating only every 10 frames left budgets 1000+ steps stale.
+    if (!api.paused && !api.externalStepping && steps > 0) stepsSinceUpdate += steps;
+    if (!api.paused && !api.externalStepping && (frameNo % 10 === 0 || stepsSinceUpdate >= 100)) { stepsSinceUpdate = 0; void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); }).catch((e: unknown) => { if (!disposed) console.warn('colony update failed', e); }); }
     // Consolidation on the scenario's schedule, readbacks async and the solver in the worker, so no frame waits for it.
     if (!api.paused && !api.externalStepping && consolidation?.due(sim)) void consolidation.start(sim).catch((e: unknown) => { if (!disposed) console.warn('consolidation failed', e); });
     // Dye flow follows the network: recomputed every DYE_FLOW_EVERY sim steps while dye is present (worker, async).

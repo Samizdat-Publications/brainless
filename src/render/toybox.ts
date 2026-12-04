@@ -157,7 +157,8 @@ export class ToyLayer {
   }
 
   // ---------- sugar cube ----------
-  sugar(x: number, y: number, half: number, seed: number): ToyMesh & { set(scale: number, haloR: number): void } {
+  /** set(scale, haloR, glow): cube scale 1 to 0 as it dissolves, syrup halo radius, halo strength 1 to 0. */
+  sugar(x: number, y: number, half: number, seed: number): ToyMesh & { set(scale: number, haloR: number, glow?: number): void } {
     const geo = this.geo('cube', () => new RoundedBoxGeometry(2, 2, 2, 3, 0.18).translate(0, 1, 0));
     const mat = this.mat('sugar', () => {
       const tex = canvasTex(256, (ctx, n) => {
@@ -173,29 +174,56 @@ export class ToyLayer {
     });
     const cube = new THREE.Mesh(geo, mat);
     cube.rotation.y = seed * 1.3;
-    // Syrup: a glossy wet halo spreading round the cube's foot.
-    const syrup = this.mat('syrup', () => {
-      const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-      m.colorNode = vec3(0.55, 0.47, 0.3);
+    // Seated in the soft agar: the base sinks a little into the gel (the wet foot below).
+    cube.position.y = -half * 0.12;
+    // Syrup: a clear amber gradient spreading through the agar, strongest at the cube and fading out, with a
+    // faint brighter edge where the spreading syrup meets dry agar. Each cube has its own strength.
+    const glowU = uniform(1);
+    const syrup = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    {
       const d = uv().sub(0.5).length().mul(2);
-      m.opacityNode = smoothstep(float(1), float(0.4), d).mul(0.11);
-      m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1;
-      return m;
-    });
+      const core = float(1).sub(smoothstep(float(0), float(1), d)).pow(1.6);
+      const edge = smoothstep(float(0.78), float(0.93), d).mul(smoothstep(float(1), float(0.94), d));
+      syrup.colorNode = mix(vec3(0.95, 0.72, 0.32), vec3(1.0, 0.86, 0.55), edge);
+      syrup.opacityNode = core.mul(0.42).add(edge.mul(0.16)).mul(glowU).mul(float(1).sub(this.backlight.mul(0.5)));
+      syrup.polygonOffset = true; syrup.polygonOffsetFactor = -1; syrup.polygonOffsetUnits = -1;
+    }
     const halo = new THREE.Mesh(this.quad, syrup);
     halo.position.y = 0.0004; halo.renderOrder = 1;
-    const shadow = this.shadow(half * 1.5);
+    // Wet foot: the dark ring of syrup-soaked agar right round the base, where it sits in the gel.
+    const foot = this.mat('sugar-foot', () => {
+      const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+      const d = uv().sub(0.5).length().mul(2);
+      m.colorNode = vec3(0.12, 0.08, 0.03);
+      m.opacityNode = smoothstep(float(1), float(0.55), d).mul(0.55).mul(float(1).sub(this.backlight.mul(0.9)));
+      m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+      return m;
+    });
+    const wet = new THREE.Mesh(this.quad, foot);
+    wet.position.y = 0.0005; wet.renderOrder = 1;
+    const shadow = this.shadow(half * 1.25);
+    // The lamp is up and to the left (world -x, -z): the cube's shadow falls a little down and right.
+    shadow.position.x = half * 0.35; shadow.position.z = half * 0.3;
     const g = new THREE.Group();
-    g.add(halo, shadow, cube);
+    g.add(halo, wet, shadow, cube);
     place(g, x, y);
-    const set = (scale: number, haloR: number) => {
-      cube.visible = scale > 0.02;
-      cube.scale.setScalar(Math.max(0.001, half * scale));
-      shadow.scale.set(half * 1.5 * Math.max(0.2, scale), 1, half * 1.5 * Math.max(0.2, scale));
+    const set = (scale: number, haloR: number, glow = 1) => {
+      cube.visible = scale > 0.04;
+      const s2 = Math.max(0.001, half * scale);
+      cube.scale.setScalar(s2);
+      cube.position.y = -s2 * 0.12;
+      // Shadow and wet foot shrink with the cube and go with it (no dark dot left behind, critic r00).
+      shadow.visible = cube.visible; wet.visible = cube.visible;
+      shadow.scale.set(half * 1.25 * Math.max(0.3, scale), 1, half * 1.25 * Math.max(0.3, scale));
+      shadow.position.x = s2 * 0.35; shadow.position.z = s2 * 0.3;
+      wet.scale.setScalar(half * 1.35 * Math.max(0.3, scale));
       halo.scale.setScalar(haloR);
+      glowU.value = glow;
+      halo.visible = glow > 0.01;
     };
-    set(1, half * 1.3);
-    return { ...this.add(g), set };
+    set(1, half * 1.8, 1);
+    this.group.add(g);
+    return { obj: g, dispose: () => { g.removeFromParent(); syrup.dispose(); }, set };
   }
 
   // ---------- ice cube ----------
