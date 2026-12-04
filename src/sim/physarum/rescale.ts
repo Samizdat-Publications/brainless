@@ -39,9 +39,13 @@ export function scaleParams(p: Readonly<Params>, k: number): Params {
   const m = k * k; // one coarse agent stands for m agents
   // distances in cells
   q.SO = p.SO / k;
-  q.divDist = Math.max(0.5, p.divDist / k);
-  q.frontPushR = Math.max(1, p.frontPushR / k);
-  q.surroundR = Math.max(1, p.surroundR / k);
+  // The 8-point density rings (front pressure, starvation surround) and the newborn offset stay in cells:
+  // halved they fall to 3 to 5 coarse cells and 1 cell, the rings alias on the coarse grid, and measured
+  // against the full dish the front stopped holding onto oats (agents on an oat fell to a third within
+  // 400 sim s; bites per sim second matched the full dish again with these kept, D-023).
+  q.divDist = p.divDist;
+  q.frontPushR = p.frontPushR;
+  q.surroundR = p.surroundR;
   q.oscWavelength = p.oscWavelength / k;
   // density box filter radius (whole cells): 3 cells at full size is 1.5 coarse cells, read as 1 (3 x 3)
   q.growthRadius = Math.max(1, Math.floor(p.growthRadius / k + 0.25));
