@@ -18,7 +18,8 @@ import { neverDiesCheck, statusOf, type BlobStatus } from './rules.ts';
 import { TimelapsePlayer, nextRender, timelapseFrames, type FrameSource, type KeyframeStore } from './timelapse.ts';
 import { TIMELAPSE_FPS, canRecordMp4, encodeFrames, fadeAt, timelapseActive, type TimelapseFormat } from '../../app/timelapse.ts';
 import { fitEven } from '../../core/recorder/index.ts';
-import { setFlowExp } from '../../sim/physarum/rescale.ts';
+import { scaleParams, setFlowExp, transferState } from '../../sim/physarum/rescale.ts';
+import { PhysarumSim } from '../../sim/physarum/sim.ts';
 import { createVoPlayer, stinger, type VoPlayer } from '../../audio/index.ts';
 export type { BlobStatus } from './rules.ts';
 
@@ -687,12 +688,56 @@ effect(() => {
  * QA fidelity check: runs `ms` of time away on the live dish with coarse factor k (1 = the full dish, the
  * reference) and reports what happened. The caller restores the dish between runs (importBytes).
  */
-async function catchUpProbe(ms: number, k: number): Promise<Record<string, unknown> | null> {
+async function catchUpProbe(ms: number, k: number, over: Record<string, number> = {}): Promise<Record<string, unknown> | null> {
   const l = liveLook;
   if (!l || bl.phase.value !== 'live') return null;
   bl.phase.value = 'away';
   try {
     await pumpIdle();
+    if (k === 0) {
+      // diagnostic: agents on each food disk, full dish, right after the transfer, and after 4 x 100 coarse steps
+      const onFood = async (sim: PhysarumSim) => {
+        const e = await captureGpu(l.device, sim.persistBuffers().filter((b) => b.name === 'gpu.agentPos' || b.name === 'gpu.agentState'));
+        const pos = new Float32Array(e['gpu.agentPos']!.buffer); const st = new Uint32Array(e['gpu.agentState']!.buffer);
+        const n = sim.food.map(() => 0);
+        for (let i = 0; i < st.length; i++) {
+          if (!(st[i]! & 1)) continue;
+          sim.food.forEach((f, j) => { if (Math.hypot(pos[i * 2]! - f.x, pos[i * 2 + 1]! - f.y) <= f.r) n[j]!++; });
+        }
+        return n;
+      };
+      const out: Record<string, unknown> = { full: await onFood(l.sim) };
+      const full = l.sim; const fullParams = full.params.map((p) => ({ ...p }));
+      const c = new PhysarumSim(l.device, { size: full.size / 2, capacity: Math.ceil(full.agents.capacity / 4), seed: 7, params: { ...scaleParams(fullParams[0]!, 2), ...over }, labelThreshold: full.labelThreshold });
+      await transferState(l.device, full, c, { dstParams: [{ ...scaleParams(fullParams[0]!, 2), ...over }] });
+      out.coarse0 = await onFood(c);
+      const steps: unknown[] = [];
+      const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+      for (let s = 0; s < 9; s++) {
+        const enc = l.device.createCommandEncoder(); c.encodeSteps(enc, 100); l.device.queue.submit([enc.finish()]);
+        await l.device.queue.onSubmittedWorkDone(); await c.update({ labelEverySteps: 100 });
+        steps.push({ bites: sum(c.food.map((f) => f.recentBites ?? 0)), on: sum(await onFood(c)), alive: c.aliveTotal });
+      }
+      out.coarse = steps;
+      const fsteps: unknown[] = [];
+      for (let s = 0; s < (over.fullRun ? 4 : 0); s++) {
+        await l.runSteps(200, { keepHistory: true });
+        fsteps.push({ bites: full.food.map((f) => f.recentBites ?? 0), on: await onFood(full), alive: full.aliveTotal, budget: full.tracker.colonies.map((x) => Math.round(x.massBudget)) });
+      }
+      out.fullRun = fsteps;
+      c.destroy();
+      return out;
+    }
+    if (k < 0) {
+      // round trip to a coarse dish of factor -k and straight back, then the full dish runs the absence
+      const full = l.sim; const fullParams = full.params.map((p) => ({ ...p }));
+      const base = await captureGpu(l.device, full.persistBuffers());
+      const c = new PhysarumSim(l.device, { size: full.size / -k, capacity: Math.ceil(full.agents.capacity / (k * k)), seed: 7, params: scaleParams(fullParams[0]!, -k), labelThreshold: full.labelThreshold });
+      await transferState(l.device, full, c, { dstParams: [scaleParams(fullParams[0]!, -k)], srcEntries: base });
+      await transferState(l.device, c, full, { dstParams: fullParams, dstBase: base });
+      c.destroy();
+      k = 1;
+    }
     const trace: number[][] = [];
     let nextT = 0;
     const r = await catchUp({

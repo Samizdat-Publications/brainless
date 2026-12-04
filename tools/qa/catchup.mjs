@@ -119,6 +119,19 @@ async function main(base) {
     // keep the bytes so every timing run starts from the same Blob
     await page.evaluate(async () => { window.__QA_SNAP__ = await window.__BLOB__.saveNow('manual'); });
 
+    if (args.includes('--diag')) {
+      // Parameter variants of the coarse dish: how many agents stay on the oats after the transfer (sum over oats).
+      for (const over of JSON.parse(arg('--diag', '[{}]'))) {
+        await page.evaluate(async () => { await window.__BLOB__.importBytes(window.__QA_SNAP__); window.__APP__.hud.speed.value = 'pause'; });
+        await page.waitForFunction(() => window.__BLOB__.bl.phase.value === 'live' && !window.__BLOB__.bl.busy.value, null, { timeout: 300000 });
+        await sleep(300);
+        const r = await page.evaluate(([o]) => window.__BLOB__.catchUpProbe(0, 0, o), [over]);
+        const full = r.full.reduce((a, b) => a + b, 0);
+        log(`${JSON.stringify(over)}: full ${full} (/4 = ${(full / 4).toFixed(0)}), coarse0 ${r.coarse0.reduce((a, b) => a + b, 0)}, on food per 100 steps ${r.coarse.map((c) => c.on).join(' ')}, bites ${r.coarse.map((c) => c.bites).join(' ')}${r.fullRun ? `, full run on ${r.fullRun.map((c) => c.on.reduce((a, b) => a + b, 0)).join(' ')} bites ${r.fullRun.map((c) => c.bites.reduce((a, b) => a + b, 0)).join(' ')}` : ''}`);
+      }
+      return;
+    }
+
     if (args.includes('--fidelity')) {
       // The same absence on the full dish (the reference) and on the coarse dishes, from the same Blob.
       const hours = Number(arg('--hours', 24));
@@ -130,11 +143,12 @@ async function main(base) {
         await page.waitForFunction(() => window.__BLOB__.bl.phase.value === 'live' && !window.__BLOB__.bl.busy.value, null, { timeout: 300000 });
         await sleep(500);
         const r = await page.evaluate(([ms, kk]) => window.__BLOB__.catchUpProbe(ms, kk), [(hours / 6) * 3600_000, k]);
+        if (k === 0) { log(JSON.stringify(r)); continue; }
         out[`${k}${ks.indexOf(k) === ri ? '' : `#${ri}`}`] = r;
         log(`  trace (h, agents, budget, food): ${r.trace.filter((_, i) => i % 2 === 0).map((t) => `${t[0].toFixed(1)}:${Math.round(t[1])}/${Math.round(t[2])}/${t[3].toFixed(0)}`).join(' ')}`);
         log(`k ${k}: ${(r.wallMs / 1000).toFixed(1)} s, status ${r.after}, ${r.alive} agents, eaten ${r.eaten.toFixed(1)}, coverage ${(r.coverage * 100).toFixed(2)}%, food ${r.food.map((f) => f.toFixed(2)).join(' ')}, events ${r.notes.map((n) => `${n.kind}@${n.h.toFixed(1)}h`).join(' ')}`);
       }
-      for (const k of ks.filter((x) => x !== 1 && out[x])) log(`k ${k} vs full: thickness correlation ${corr(out[1].grid, out[k].grid).toFixed(3)}, eaten ${out[k].eaten.toFixed(1)} vs ${out[1].eaten.toFixed(1)}, agents ${out[k].alive} vs ${out[1].alive}`);
+      for (const k of ks.filter((x) => x > 1 && out[x] && out[1])) log(`k ${k} vs full: thickness correlation ${corr(out[1].grid, out[k].grid).toFixed(3)}, eaten ${out[k].eaten.toFixed(1)} vs ${out[1].eaten.toFixed(1)}, agents ${out[k].alive} vs ${out[1].alive}`);
       writeFileSync(resolve(`qa/results/catchup-fidelity-${hours}h.json`), JSON.stringify(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ...v, grid: undefined }])), null, 2));
       return;
     }

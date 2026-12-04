@@ -175,22 +175,28 @@ function TimelapseOverlay() {
   const rec = bl.record.value;
   const res = bl.away.value;
   if (!t || !rec) return null;
-  const notes = (res?.notes ?? []).filter((n) => n.simSeconds <= t.simSeconds + 1).slice(-5);
+  const seen = (res?.notes ?? []).filter((n) => n.simSeconds <= t.simSeconds + 1);
+  // one note at a time: the latest moment the playback has passed, the one before it faded behind
+  const note = seen[seen.length - 1];
+  const prev = seen[seen.length - 2];
   return (
     <div class={cx('bl-tl', t.easing && 'is-easing')} data-blob-timelapse>
-      <div class="bl-tl-top bl-card bl-paper bl-index">
-        <Label>While you were away</Label>
+      <div class="bl-tl-card bl-card bl-paper bl-index">
+        <Tape x="9rem" y="-0.7rem" angle={3} />
+        <div class="bl-blob-head"><Label>While you were away</Label><Stamp angle={-4}>Time-lapse</Stamp></div>
         <div class="bl-tl-name">{rec.name}</div>
         <div class="bl-tl-day" data-tl-day>{simStamp(t.simSeconds)}</div>
         <div class="bl-tl-track"><span style={{ width: `${(t.u * 100).toFixed(1)}%` }} /></div>
-      </div>
-      <ol class="bl-tl-notes">
-        {notes.map((n) => <li key={`${n.simSeconds}-${n.kind}`} class="bl-tl-note bl-card bl-paper"><span class="bl-blob-when">{simStamp(n.simSeconds)}</span><span>{noteText(n)}</span></li>)}
-      </ol>
-      <div class="bl-tl-actions">
-        <Button quiet onClick={() => void replayTimelapse()} disabled={!!bl.busy.value}>Replay</Button>
-        <Button quiet onClick={() => void exportAwayVideo()} disabled={!!bl.busy.value || t.easing}>{bl.busy.value ? `${bl.busy.value}...` : 'Export MP4 / GIF'}</Button>
-        <Button onClick={() => skipTimelapse()} disabled={t.easing || !!bl.busy.value}>Skip</Button>
+        <div class="bl-tl-notes">
+          {prev ? <div class="bl-tl-note is-prev" key={`p-${prev.simSeconds}-${prev.kind}`}><span class="bl-tl-when">{simStamp(prev.simSeconds)}</span><span class="bl-tl-text">{noteText(prev)}</span></div> : null}
+          {note ? <div class="bl-tl-note" key={`n-${note.simSeconds}-${note.kind}`}><span class="bl-tl-when">{simStamp(note.simSeconds)}</span><span class="bl-tl-text">{noteText(note)}</span></div>
+            : <div class="bl-tl-note is-empty"><span class="bl-tl-text">Watching the dish...</span></div>}
+        </div>
+        <div class="bl-blob-actions bl-tl-actions">
+          <Button quiet onClick={() => void replayTimelapse()} disabled={!!bl.busy.value}>Replay</Button>
+          <Button quiet onClick={() => void exportAwayVideo()} disabled={!!bl.busy.value || t.easing}>{bl.busy.value ? `${bl.busy.value}...` : 'Export MP4 / GIF'}</Button>
+          <Button onClick={() => skipTimelapse()} disabled={t.easing || !!bl.busy.value}>Skip</Button>
+        </div>
       </div>
     </div>
   );
