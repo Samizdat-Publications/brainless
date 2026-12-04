@@ -369,6 +369,35 @@ const TOURS = {
     await hand.wander(6000, 220);
   },
 
+  /** Level 3 (Tokyo, Tero 2010): brief, the network grown at speed over the station map, the real rail overlay, results plate. */
+  async tokyo({ page, rec, hand }) {
+    await rec.start();
+    await sleep(1200);
+    await hand.click(entry(page, 'Experiments'));
+    await sleep(1600);
+    const row = page.locator('.bl-exp li', { hasText: 'Tokyo' }).first();
+    await hand.hover(row, 900);
+    await hand.click(row.getByRole('button', { name: /Set up/ }));
+    await waitFor(page, () => window.__LEVEL__?.flow().phase === 'brief' && !window.__APP__.loading.value.visible, null, 600000, 'tokyo brief');
+    await sleep(1200);
+    await hand.wander(4000, 240);
+    await rec.still('01-brief');
+    await hand.click(page.locator('.bl-begin'));
+    await waitFor(page, () => window.__LEVEL__?.flow().phase === 'run', null, 30000, 'run');
+    await sleep(2500);
+    await hand.click(speedChip(page, '100x'));
+    await sleep(14000);
+    await rec.still('02-run');
+    const rail = page.locator('.bl-pills .bl-chip', { hasText: 'Real rail' }).first();
+    if (await rail.count()) { await hand.click(rail); await sleep(5000); await hand.click(rail); await sleep(1500); }
+    await hand.click(speedChip(page, '1000x'));
+    await waitFor(page, () => window.__LEVEL__.flow().phase === 'results', null, 900000, 'results');
+    await sleep(3500);
+    await rec.still('03-results');
+    await hand.hover(page.locator('.bl-plate').first(), 1500).catch(() => {});
+    await hand.wander(6000, 220);
+  },
+
   /** Sandbox: oats, light, salt, toys, dye, every view, growth at speed. */
   async sandbox({ page, rec, hand }) {
     await rec.start();

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 export default defineConfig({
   // Agent worktrees (.claude/worktrees) and QA output live inside the repo: keep them out of the watcher
   // and the dependency scan, or the first page load waits about 40 s while Vite crawls them.
-  server: { port: 5199, strictPort: true, host: '127.0.0.1', watch: { ignored: ['**/.claude/**', '**/qa/shots/**', '**/qa/video/**', '**/qa/critic/**', '**/qa/results/**', '**/docs/**', '**/showcase/**'] } },
+  server: { port: 5199, strictPort: true, host: '127.0.0.1', watch: { ignored: ['**/.claude/**', '**/qa/shots/**', '**/qa/video/**', '**/qa/critic/**', '**/qa/results/**', '**/docs/**', '**/showcase/**', '**/site/**', '**/site-dist/**', '**/functions/**'] } },
   optimizeDeps: { entries: ['index.html', 'debug.html', 'spike/*.html'] },
   preview: { port: 5198, strictPort: true, host: '127.0.0.1' },
   assetsInclude: ['**/*.wgsl'],

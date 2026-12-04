@@ -21,3 +21,4 @@ qa/critic/**
 !qa/critic/*/
 !qa/critic/*/summary.md
 !qa/critic/*/*.json
+site-dist/

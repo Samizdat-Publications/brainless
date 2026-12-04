@@ -1,10 +1,16 @@
 # BRAINLESS
 
+![Status: v1.0](https://img.shields.io/badge/status-v1.0-2ea043)
+
 *It has no brain. It just redesigned Tokyo's rail network.*
 
 BRAINLESS is a slime mold lab game for the web. You keep a living *Physarum polycephalum* in a petri dish on a night-time university lab bench, and you recreate the real experiments that made this brainless organism famous: it solves mazes, rebuilds the Tokyo rail network, remembers where it has been, balances its diet, learns to ignore a bitter bridge and anticipates a cold snap. Every result is checked against the published paper, and the results plate shows your run next to the real finding.
 
+![The slime mold growing from a small culture into a network of tubes between oat flakes](docs/media/hero.gif)
+
 **Play it:** https://brainless.stewartgregerson.workers.dev (Chrome or Edge with WebGPU)
+
+**Landing page:** https://brainless-3g0.pages.dev
 
 Version 1.0.1, by Samizdat Publications.
 

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRAINLESS</title>
+<meta name="description" content="A slime mold lab game for the web. Keep a living Physarum in a dish and recreate the real experiments: it solves mazes, rebuilds the Tokyo rail network and remembers where it has been.">
+<meta property="og:title" content="BRAINLESS">
+<meta property="og:description" content="It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.">
+<meta property="og:image" content="media/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1c2329">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="#top">BRAINLESS</a>
+  <nav>
+    <a href="#experiments">The experiments</a>
+    <a href="#science">The science</a>
+    <a href="#made">How it was made</a>
+    <a class="cta" href="https://brainless.stewartgregerson.workers.dev">Play</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="hero-text">
+    <p class="pill"><span class="dot"></span>v1.0</p>
+    <h1>BRAINLESS</h1>
+    <p class="pitch">It has no brain. It just redesigned Tokyo's rail network.</p>
+    <p class="sub">A slime mold lab game for the web. Keep a living <i>Physarum polycephalum</i> in a petri dish on a night-time lab bench and recreate the real experiments that made it famous. Every result is checked against the published paper.</p>
+    <p class="buttons">
+      <a class="button primary" href="https://brainless.stewartgregerson.workers.dev">Play</a>
+      <a class="button" href="https://github.com/Samizdat-Publications/brainless">Source on GitHub</a>
+      <a class="button quiet" href="https://samizdatpublications.com/">See my other projects</a>
+    </p>
+    <p class="fine">Free, in the browser. Needs WebGPU: desktop Chrome or Edge on a computer with a recent graphics card.</p>
+  </div>
+  <figure class="screen hero-screen">
+    <video class="hero-video" autoplay muted loop playsinline preload="metadata" poster="media/hero.jpg" aria-label="A yellow slime mold spreading out from the centre of the dish toward oat flakes, its front breaking up into veins">
+      <source src="media/hero.mp4" type="video/mp4">
+    </video>
+    <figcaption>A new culture finds its oats and turns into a network of tubes. Real simulation, no animation.</figcaption>
+  </figure>
+</section>
+
+<section class="premise">
+  <p><i>Physarum polycephalum</i> is a single cell with no brain and no nerves, yet it finds the shortest way through a maze and links food sources with networks as good as the ones engineers build. <em>BRAINLESS</em> puts that organism in your browser: one to four million agents simulated on the GPU, rendered like macro photography of wet gel.</p>
+</section>
+
+<div id="experiments">
+
+<section class="chapter">
+  <figure class="screen">
+    <video data-inview muted loop playsinline preload="none" poster="media/tokyo.jpg" aria-label="The mold growing a network between oat flakes laid out as the towns around Tokyo">
+      <source src="media/tokyo.mp4" type="video/mp4">
+    </video>
+  </figure>
+  <div class="copy">
+    <p class="kicker">Experiments: Tokyo</p>
+    <h2>The Tokyo rail network, grown from oats</h2>
+    <p>In 2010 Tero and colleagues laid 36 oat flakes out as the towns around Tokyo and let the mold connect them. Do it again here: it spreads from Tokyo, keeps off the light you paint as mountains, and its network is scored on cost, trip length and fault tolerance against the real rail.</p>
+    <p class="data">Paper: Tero et al. 2010, <i>Science</i>. Rail and stations: OpenStreetMap contributors.</p>
+  </div>
+</section>
+
+<section class="chapter flip">
+  <figure class="screen">
+    <img src="media/results.jpg" alt="The Tokyo results plate: the player's network beside the paper's figure, with cost, efficiency and fault tolerance plotted against the paper's range" loading="lazy" width="1280" height="720">
+  </figure>
+  <div class="copy">
+    <p class="kicker">Nine experiments</p>
+    <h2>Your run beside the paper</h2>
+    <p>Nine levels, each a real published experiment: the maze, Tokyo, motorways across whole countries, memory without a brain, a balanced diet, learning to ignore a bitter bridge, anticipating a cold snap and haste against accuracy. Each ends on a journal plate that sets your result next to the paper's finding, with medals and a voice memo from the lab director.</p>
+  </div>
+</section>
+
+<section class="chapter">
+  <figure class="screen">
+    <video data-inview muted loop playsinline preload="none" poster="media/maplab.jpg" aria-label="A dish shaped like Ohio: the mold links the towns, and its network is compared with the real roads">
+      <source src="media/maplab.mp4" type="video/mp4">
+    </video>
+  </figure>
+  <div class="copy">
+    <p class="kicker">Map Lab</p>
+    <h2>Any region on Earth</h2>
+    <p>Pick a window on the world. Its towns become oat flakes, its sea and high ground become light, and the mold grows a network that is scored against the real roads. Sixteen curated regions and a daily challenge; export a poster or a 3D-printable relief.</p>
+    <p class="data">Data: GeoNames towns, Natural Earth land, lakes and roads, AWS Terrain Tiles elevation.</p>
+  </div>
+</section>
+
+<section class="chapter flip">
+  <figure class="screen">
+    <video data-inview muted loop playsinline preload="none" poster="media/sandbox.jpg" aria-label="Glass beads and a sugar cube dropped into the dish, and a laser spot moving over the network">
+      <source src="media/sandbox.mp4" type="video/mp4">
+    </video>
+  </figure>
+  <div class="copy">
+    <p class="kicker">Sandbox</p>
+    <h2>Every tool, and a toy box</h2>
+    <p>Tweezers, pipette, projector light, salt and the rest, plus a toy box: laser pointer, copper coin, glass beads, sugar cube, ice and stencils. Food dye rides the flow inside the tubes, a stress test cuts the network live, and a microscope dives into one tube to watch the cytoplasm stream and reverse.</p>
+  </div>
+</section>
+
+<section class="chapter">
+  <figure class="screen">
+    <video data-inview muted loop playsinline preload="none" poster="media/blob.jpg" aria-label="Naming a new culture, then the small yellow blob starting to spread among its oats">
+      <source src="media/blob.mp4" type="video/mp4">
+    </video>
+  </figure>
+  <div class="copy">
+    <p class="kicker">The Blob</p>
+    <h2>A mold of your own</h2>
+    <p>Name it and feed it. It lives on between visits, dries into a dormant sclerotium if you neglect it (it never dies) and wakes with a drop of water. When you come back it shows a time-lapse of what it did while you were away.</p>
+  </div>
+</section>
+
+</div>
+
+<section class="trailer">
+  <h2>Watch the trailer</h2>
+  <figure class="screen">
+    <video controls preload="none" playsinline poster="media/trailer.jpg" aria-label="The 30-second BRAINLESS trailer, cut from real play, with sound">
+      <source src="media/trailer.mp4" type="video/mp4">
+    </video>
+    <figcaption>30 seconds, cut from real play, with the game's menu theme.</figcaption>
+  </figure>
+</section>
+
+<section class="science" id="science">
+  <h2>The science</h2>
+  <p class="lead">Every behaviour in the dish comes from a published experiment, and the game checks itself on the network you can actually see. Twelve detectors (D1 to D12) read the live dish, on five random seeds each, and at least four of five must show the published result.</p>
+  <ul class="facts">
+    <li><b>12</b><span>science detectors, from "network formed" to "Map Lab sanity", all passing</span></li>
+    <li><b>1.54 to 1.88</b><span>cost of the Tokyo networks against the shortest tree, per seed, inside the paper's range</span></li>
+    <li><b>3 to 5x</b><span>better match to the real roads than random networks, on Great Britain and the USA</span></li>
+    <li><b>1 to 4 million</b><span>agents simulated on the GPU</span></li>
+  </ul>
+  <h3>Papers the game follows</h3>
+  <ul class="papers">
+    <li>Nakagaki, Yamada and Toth 2000. Maze-solving by an amoeboid organism. <i>Nature</i>.</li>
+    <li>Tero et al. 2010. Rules for biologically inspired adaptive network design. <i>Science</i>.</li>
+    <li>Adamatzky et al. 2013, and the per-country papers it surveys. Slime mould networks against the motorways of fourteen regions (the Highways level).</li>
+    <li>Reid, Latty, Dussutour and Beekman 2012. Externalized spatial memory. <i>PNAS</i>.</li>
+    <li>Dussutour, Latty, Beekman and Simpson 2010. Complex nutritional challenges. <i>PNAS</i>.</li>
+    <li>Boisseau, Vogel and Dussutour 2016, and Vogel and Dussutour 2016. Habituation, and its transfer by fusion. <i>Proc. R. Soc. B</i>.</li>
+    <li>Saigusa, Tero, Nakagaki and Kuramoto 2008. Amoebae anticipate periodic events. <i>Physical Review Letters</i>.</li>
+    <li>Latty and Beekman 2011. Speed-accuracy trade-offs during foraging. <i>Proc. R. Soc. B</i>.</li>
+    <li>Alim et al. 2013. Peristalsis organizes flows across the network (the dye tracer). <i>PNAS</i>.</li>
+  </ul>
+  <p>In-game summaries of each paper are written fresh in plain English with citations. Numbers that could not be verified are marked approximate.</p>
+</section>
+
+<section class="made" id="made">
+  <h2>How it was made</h2>
+  <ol class="log">
+    <li><b>Planning and the engine spike.</b> The papers were read into science notes with the exact metrics and pass bands, and a test showed three.js can share one WebGPU device with custom compute: a million agents, glass, gel and depth of field in about 3 ms of GPU time.</li>
+    <li><b>It's alive.</b> A plasmodium on the GPU that forages, links food, prunes extra tubes, avoids light, dries into a sclerotium and revives. Early versions collapsed into one worm, then into dashed beads, until a soft one-agent-per-cell rule and starvation of thin tubes fixed both.</li>
+    <li><b>The look.</b> Eight style frames, an art bible, then one shader for gel and agar: lemon where thin, amber where thick, wet glints and the shuttle-streaming pulse. The front first read as gold foam; a vein-guide field from the colony's arrival times gave it radiating veins.</li>
+    <li><b>The science checks out.</b> The network is read off the live gel and scored with the Tero metrics. The maze always takes the shortest route, and Tokyo lands in the paper's bands for cost, efficiency and fault tolerance.</li>
+    <li><b>The campaign opens.</b> A lab-notebook menu over the live bench, the first four levels with results plates, Beat the Mold, and a voice designed for the lab director.</li>
+    <li><b>Memory, appetite, learning.</b> Five more experiments became behaviours the mold really has. A flaky diet test was traced to a hunger drive that reset on every nibble; once fixed, 32 of 32 test dishes balanced. The Sandbox gained the dye tracer and a live stress test.</li>
+    <li><b>Map Lab.</b> Any region on Earth as a dish. The first similarity test could not tell the mold from random networks, so it was rebuilt to ask which towns each network links directly, as the papers did.</li>
+    <li><b>The Blob.</b> A saved, living dish with offline catch-up and a "while you were away" time-lapse, plus the microscope. Two blind critics began judging the game from footage alone.</li>
+    <li><b>Polish, judged blind.</b> Six parallel tracks reworked the organism, the experiments, Map Lab, the shell, the toys and the sound. The Claude critic's score rose from 49.5 to 66 of 100. The Gemini critic kept hearing a harsh buzz; a listening check traced it to a static-like rain recording, a clanging building loop and an over-eager pencil sound, and all three went.</li>
+    <li><b>Version 1.0.</b> Released with 505 unit tests and every detector passing; 1.0.1 followed the same day with a calmer rain recording and an "Enter the lab" button so the music starts with the menu.</li>
+  </ol>
+  <p class="who">Designed and directed by Stewart Gregerson. Built with Claude Opus 5.5, with Fable 5.2 consults and Sonnet 5.5 helpers. TypeScript, WebGPU and WGSL compute, three.js and Preact. The clips on this page were filmed from the release build by a script driving the real interface.</p>
+</section>
+
+<section class="final">
+  <h2>Pull up a stool. It is waiting in the dish.</h2>
+  <p class="buttons">
+    <a class="button primary" href="https://brainless.stewartgregerson.workers.dev">Play</a>
+    <a class="button" href="https://github.com/Samizdat-Publications/brainless">Source on GitHub</a>
+    <a class="button quiet" href="https://samizdatpublications.com/">See my other projects</a>
+  </p>
+  <p class="fine">Needs WebGPU: desktop Chrome or Edge.</p>
+</section>
+
+</main>
+
+<footer>
+  <h2>Credits</h2>
+  <ul class="credits">
+    <li>Land, lakes, roads, country and state outlines: Natural Earth, public domain.</li>
+    <li>Tokyo stations, lakes and rail; preferred road data: OpenStreetMap contributors, ODbL 1.0.</li>
+    <li>Town names and positions: GeoNames, CC BY 4.0.</li>
+    <li>Map Lab elevation: AWS Terrain Tiles (Mapzen; SRTM, GMTED2010, ETOPO1 and others), open data with attribution.</li>
+    <li>Desk lamp: KaramellGlass (Sketchfab), CC BY 4.0.</li>
+    <li>Coffee mug: The Lister (Sketchfab), CC BY 4.0.</li>
+    <li>Beakers: cesar.seidel (Sketchfab), CC BY 4.0.</li>
+    <li>Literata: TypeTogether for Google Fonts, SIL OFL 1.1. IBM Plex Mono: IBM, SIL OFL 1.1.</li>
+    <li>Voice, music and sound effects: made for the game with ElevenLabs.</li>
+  </ul>
+  <p>BRAINLESS 1.0.1, by Samizdat Publications. Code under the MIT licence. Every asset with its source is listed in <a href="https://github.com/Samizdat-Publications/brainless/blob/master/ASSET_LEDGER.md">ASSET_LEDGER.md</a> and on the game's Credits page.</p>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 {
   "name": "BRAINLESS",
   "repo": "brainless",
-  "pitch": "It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.",
-  "status": "released",
+  "pitch": "It has no brain. It just redesigned Tokyo's rail network. A slime mold lab game built on real experiments.",
+  "status": "v1",
   "version": "1.0.1",
   "kind": "game",
   "started": "2026-11-19",
@@ -19,13 +19,13 @@
   "models": [],
   "links": {
     "play": "https://brainless.stewartgregerson.workers.dev",
-    "landing": "",
+    "landing": "https://brainless-3g0.pages.dev",
     "devlog": ""
   },
   "hero": {
-    "gif": "",
-    "poster": "docs/evidence/m2/S2-macro-front.jpg",
-    "clip": "assets/art/trailer.mp4"
+    "gif": "docs/media/hero.gif",
+    "poster": "site/media/hero.jpg",
+    "clip": "site/media/hero.mp4"
   },
   "credits": [
     {
@@ -72,6 +72,11 @@
       "what": "IBM Plex Mono",
       "who": "IBM",
       "licence": "SIL OFL 1.1"
+    },
+    {
+      "what": "Voice, music and sound effects",
+      "who": "Made for the game with ElevenLabs",
+      "licence": "Generated for this game"
     }
   ],
   "media": {
