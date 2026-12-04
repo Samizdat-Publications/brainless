@@ -93,19 +93,24 @@ function maybeMenuVo(): void {
     const p = createVoPlayer(returning ? 'MENU-RETURN' : 'MENU-WELCOME');
     menuVo = p;
     // The player loads first ('ready'), then plays once (music and ambience duck under it).
-    const off = effect(() => {
+    let off: (() => void) | null = null;
+    const done = (): void => { queueMicrotask(() => { off?.(); off = null; }); p.dispose(); if (menuVo === p) menuVo = null; };
+    off = effect(() => {
       const st = p.state.value;
       if (st === 'ready') { p.play(); menuVoPlays++; menuVoId = p.id; }
-      else if (st === 'ended' || st === 'missing') { off(); p.dispose(); if (menuVo === p) menuVo = null; }
+      else if (st === 'ended' || st === 'missing') done();
     });
+    stopMenuVo = done;
   }, 1800);
 }
 let menuVo: ReturnType<typeof createVoPlayer> | null = null;
+let stopMenuVo: (() => void) | null = null;
 let menuVoPlays = 0; let menuVoId: string | null = null;
 /** Which memo played this session, and how often (QA). */
 export const menuVoState = (): { done: boolean; id: string | null; plays: number; state: string | null } => ({ done: menuVoDone, id: menuVoId, plays: menuVoPlays, state: menuVo?.state.peek() ?? null });
 if (typeof window !== 'undefined') {
-  effect(() => { const m = mode.value; if (m === 'menu') maybeMenuVo(); else if (menuVo && menuVo.state.peek() === 'playing') menuVo.pause(); });
+  // Leaving the menu ends the memo (it is a welcome, not something to resume later).
+  effect(() => { const m = mode.value; if (m === 'menu') maybeMenuVo(); else if (menuVo) { stopMenuVo?.(); stopMenuVo = null; } });
   onAudioState((running) => { if (running) maybeMenuVo(); });
 }
 

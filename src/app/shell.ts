@@ -128,8 +128,9 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
     applyOverlays();
     // First run (or ?bench=1): the 3 s quality benchmark, behind the loading screen.
     if (needsBenchmark(settings.value)) await benchmarkQuality(l, true);
-    loading.value = { ...loading.value, frac: 1, stage: 'ready', visible: false };
-    petriLid();
+    // The caller sets the mode and starts the level, then reveal() lifts the loading screen.
+    loading.value = { ...loading.value, frac: 1, stage: 'ready' };
+    holdCamera = true;
     return l;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -146,6 +147,21 @@ export const BEAT_VIEW_SHIFT = -0.19;
 const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox', 'beat', 'mapgrow', 'blob']);
 export const isRunMode = (m: Mode): boolean => RUN_MODES.has(m);
 
+/**
+ * M8 S2: lifts the loading screen over a freshly loaded dish and starts the camera's ease from the desk
+ * into it. The mode is already set and the level started (that first frame can be a long one), so the
+ * move starts on a settled frame instead of being eaten by the hitch.
+ */
+let holdCamera = false;
+async function reveal(): Promise<void> {
+  if (!holdCamera && !loading.value.visible) return; // the dish was reused: nothing to lift
+  for (let i = 0; i < 2; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  loading.value = { ...loading.value, visible: false };
+  holdCamera = false;
+  applyModeToLook();
+  petriLid();
+}
+
 function applyModeToLook(): void {
   if (!look) return;
   const m = mode.value;
@@ -155,7 +171,7 @@ function applyModeToLook(): void {
   if (run && look.microscope.active) { applySpeed(); return; }
   // Beat the Mold: the dish sits right of the player's notebook map.
   look.world.viewShift = m === 'menu' ? 0.2 : m === 'beat' ? BEAT_VIEW_SHIFT : run ? 0 : 0.12;
-  if (!run) { look.world.setView('bench'); look.world.setLightBox(false); }
+  if (!run || holdCamera) { look.world.setView('bench'); look.world.setLightBox(false); }
   else { look.world.setView(hud.view.value); look.world.setLightBox(hud.lightBox.value); }
   // Reduce motion: cut straight to the new framing instead of the eased camera move.
   if (prefersReducedMotion()) look.world.snapCamera();
@@ -186,7 +202,7 @@ export async function boot(c: HTMLCanvasElement): Promise<void> {
     return;
   }
   const l = await loadDish('preset=growth&seed=3&view=bench&warm=1600', 'Preparing the lab');
-  if (l) { menuPage.value = 'home'; mode.value = 'menu'; }
+  if (l) { menuPage.value = 'home'; mode.value = 'menu'; await reveal(); }
 }
 
 /** Main menu over the current dish (no reload). */
@@ -208,6 +224,7 @@ export async function startSandbox(): Promise<void> {
   hud.view.value = 'macro'; hud.lightBox.value = false;
   hud.speed.value = '10x';
   mode.value = 'sandbox';
+  if (loading.value.visible) await reveal();
 }
 
 /** Starts a registered experiment by id. Resolves false if it has no dish yet. */
@@ -224,6 +241,7 @@ export async function startExperiment(levelId: string): Promise<boolean> {
   hud.speed.value = '10x';
   mode.value = 'experiment';
   for (const cb of startCbs) cb(def.id, l);
+  await reveal();
   return true;
 }
 
@@ -250,6 +268,7 @@ export async function startBlobDish(fresh = false): Promise<Look | null> {
   hud.view.value = 'macro'; hud.lightBox.value = false;
   hud.speed.value = BLOB_DEFAULT_SPEED;
   mode.value = 'blob';
+  await reveal();
   return l;
 }
 
@@ -275,6 +294,7 @@ export async function startMapLabDish(token: string, title: string): Promise<Loo
   hud.speed.value = '100x';
   hud.overlays.value = { ...hud.overlays.value, rail: true, labels: true };
   mode.value = 'mapgrow';
+  await reveal();
   return l;
 }
 
@@ -293,6 +313,7 @@ export async function startBeatDish(run: number): Promise<Look | null> {
   hud.view.value = 'macro'; hud.lightBox.value = false;
   hud.speed.value = '10x';
   mode.value = 'beat';
+  await reveal();
   return l;
 }
 

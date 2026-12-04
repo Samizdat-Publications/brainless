@@ -36,7 +36,8 @@ function headless() {
 /** Installed Chrome on the high-performance adapter (the RTX 5070 Ti Laptop GPU on this PC). */
 export function launchChrome(opts = {}) {
   const head = opts.headed ? false : headless();
-  return chromium.launch({ channel: channel(), headless: head, args: [...gpuArgs(), '--force_high_performance_gpu', ...(opts.args ?? [])] });
+  const drop = new Set(opts.dropArgs ?? []);
+  return chromium.launch({ channel: channel(), headless: head, args: [...gpuArgs().filter((a) => !drop.has(a)), '--force_high_performance_gpu', ...(opts.args ?? [])] });
 }
 
 /**

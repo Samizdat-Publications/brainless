@@ -43,9 +43,17 @@ async function waitFor(page, pred, timeout = 300000, arg = undefined) {
     if (ok) return Date.now() - t0;
     const err = await page.evaluate(() => { const e = window.__APP__?.loading?.value?.error; return e && e !== 'webgpu' ? e : null; }).catch(() => null);
     if (err) throw new Error(`app error: ${err}`);
-    if (Date.now() - t0 > timeout) throw new Error(`timeout waiting for ${pred.toString().slice(0, 120)}`);
+    if (Date.now() - t0 > timeout) {
+      const state = await page.evaluate(() => ({ mode: window.__APP__?.mode?.value, loading: window.__APP__?.loading?.value, log: window.__APP__?.loadLog?.slice(-6) })).catch((e) => String(e));
+      await page.screenshot({ path: `${OUT}/timeout-${Date.now()}.png` }).catch(() => {});
+      throw new Error(`timeout waiting for ${pred.toString().slice(0, 120)}; state ${JSON.stringify(state).slice(0, 600)}`);
+    }
     await sleep(150);
   }
+}
+/** Reload with one retry (the dev server can time out a request while the GPU and CPU are saturated). */
+async function reloadPage(page) {
+  try { await page.reload({ waitUntil: 'commit', timeout: 90000 }); } catch { await sleep(3000); await page.goto(page.url(), { waitUntil: 'commit', timeout: 120000 }); }
 }
 const menuReady = () => window.__APP__?.mode?.value === 'menu' && !window.__APP__.loading.value.visible;
 const modeReady = (m) => window.__APP__?.mode?.value === m && !window.__APP__.loading.value.visible;
@@ -158,6 +166,9 @@ if (needsApp) {
           const track = await page.evaluate(async () => {
             const out = [];
             const t0 = performance.now();
+            const p0 = window.__APP__.getLook()?.pipelines.created() ?? 0;
+            const lt0 = window.__LS__.longtasks.length;
+            window.__EASEDIAG__ = () => ({ newPipelines: (window.__APP__.getLook()?.pipelines.created() ?? 0) - p0, longtasks: window.__LS__.longtasks.slice(lt0).map((x) => [Math.round(x[0] - t0), x[1]]) });
             while (performance.now() - t0 < 1600) {
               const c = window.__APP__.getLook()?.world.camera;
               if (c) out.push([Math.round(performance.now() - t0), c.position.y, c.position.z]);
@@ -165,6 +176,7 @@ if (needsApp) {
             }
             return out;
           });
+          const diag = await page.evaluate(() => window.__EASEDIAG__());
           const ls2 = await page.evaluate(() => window.__LS__);
           const st2 = stallStats(ls2.samples.slice(before));
           const start = track[0]; const end = track[track.length - 1];
@@ -176,7 +188,7 @@ if (needsApp) {
             if (rem > Math.max(1e-4, total * 0.02)) settled = t;
           }
           const sub = track.filter((_, i) => i % 6 === 0).map(([t, y, z]) => [t, Math.round(Math.hypot(end[1] - y, end[2] - z) * 1000) / 1000]);
-          return { reduce, track: sub, travel: Math.round(total * 1000) / 1000, moveStartMs: moved, settleMs: settled, frames: track.length, loadStallMs: st2.maxStallMs, loadFrameGapMs: st2.maxFrameGapMs };
+          return { reduce, diag, track: sub, travel: Math.round(total * 1000) / 1000, moveStartMs: moved, settleMs: settled, frames: track.length, loadStallMs: st2.maxStallMs, loadFrameGapMs: st2.maxFrameGapMs };
         };
         const eased = await easeRun(false);
         await page.screenshot({ path: `${OUT}/ease-experiment.png` });
@@ -205,7 +217,7 @@ if (needsApp) {
         for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowLeft');
         await sleep(300);
         const before = await page.evaluate(() => ({ s: window.__APP__.settings.value, vol: JSON.parse(localStorage.getItem('brainless.audio.v1') ?? '{}'), scale: window.__APP__.getLook()?.world.renderer.domElement.width, minFrameMs: window.__APP__.getLook()?.minFrameMs }));
-        await page.reload({ waitUntil: 'commit' });
+        await reloadPage(page);
         await waitFor(page, menuReady, 600000);
         await page.evaluate(() => window.__APP__.goToMenu('settings'));
         await sleep(600);
@@ -234,7 +246,7 @@ if (needsApp) {
         await page.keyboard.press('Tab');
         await page.keyboard.press('Escape');
         const pauseKey = await page.evaluate(() => window.__APP__.keys.primary('pause'));
-        await page.reload({ waitUntil: 'commit' });
+        await reloadPage(page);
         await waitFor(page, menuReady, 600000);
         await page.evaluate(() => { void window.__APP__.startSandbox(); });
         await waitFor(page, modeReady, 600000, 'sandbox');
@@ -257,7 +269,7 @@ if (needsApp) {
       if (want('audio')) {
         // A fresh session: the memo plays at most once per session, so clear its mark and reload.
         await page.evaluate(() => { sessionStorage.removeItem('brainless.menuvo'); });
-        await page.reload({ waitUntil: 'commit' });
+        await reloadPage(page);
         await waitFor(page, menuReady, 600000);
         await page.mouse.click(300, 300);
         await waitFor(page, () => window.__APP__.menuVoState().plays > 0, 20000).catch(() => {});
@@ -286,7 +298,8 @@ if (needsApp) {
 // takes the screen or the focus) and minimizes it through CDP: the page then reports
 // visibilityState 'hidden' and gets no animation frames, exactly like a tab in the background.
 if (want('resume')) {
-  const b = await launchChrome({ headed: true, args: ['--window-position=-2600,-2600', '--window-size=1280,720'] });
+  // Without the anti-backgrounding flags the QA launcher normally sets, so the window can really go hidden.
+  const b = await launchChrome({ headed: true, args: ['--window-position=-2600,-2600', '--window-size=1280,720'], dropArgs: ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
   try {
     const { page, errors } = await openPage(b, `${base}/?w=1280&h=720`, { width: 1280, height: 720 });
     await waitFor(page, menuReady, 600000);

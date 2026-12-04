@@ -37,7 +37,7 @@ import type { Graph } from '../analysis/graph.ts';
 import { TOKYO } from '../data/tokyo.ts';
 import type { ResultsPanel } from '../ui/results.ts';
 import { MicroscopeController } from './microscope-control.ts';
-import { installAsyncPipelines } from './async-pipelines.ts';
+import { installAsyncPipelines, type PipelineWarmth } from './async-pipelines.ts';
 
 export type OverlayName = 'rail' | 'mold' | 'mst' | 'gabriel' | 'rng' | 'delaunay';
 const OVERLAY_NAMES: OverlayName[] = ['rail', 'mold', 'mst', 'gabriel', 'rng', 'delaunay'];
@@ -146,6 +146,8 @@ export interface LookShellApi {
   minFrameMs: number;
   /** M8 quality benchmark: while true the rAF loop draws nothing (the benchmark calls frames()). */
   holdLoop: boolean;
+  /** M8: render pipelines created and still compiling (async pipelines, QA). */
+  pipelines: PipelineWarmth;
   /** Push the CPU food list (oats drawn) to the renderer now, e.g. right after sim.addFood while paused. */
   syncFood(): void;
   /** Rebuilds the proximity layers (MST, Gabriel, RNG, Delaunay) that exist, after food changes. */
@@ -395,7 +397,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   let warmTarget = 0; let warmStart = 0;
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
-    simRate: null, maxSpf: 160, keysEnabled: true, minFrameMs: 0, holdLoop: false, syncFood: () => syncCpu(), onFrame: null,
+    simRate: null, maxSpf: 160, keysEnabled: true, minFrameMs: 0, holdLoop: false, pipelines: { created: () => 0, pending: () => 0, slowestMs: () => 0 }, syncFood: () => syncCpu(), onFrame: null,
     consolidationListeners: new Set(), externalStepping: false, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
@@ -682,6 +684,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     world.setView(startView); world.snapCamera();
     api.paused = held;
   }
+  api.pipelines = warmth;
   window.__LOOK__ = api;
   api.ready = true;
   if (statusEl) statusEl.textContent = '';
