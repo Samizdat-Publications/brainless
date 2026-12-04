@@ -7,7 +7,7 @@ import { parseVoScript, spokenSeconds } from './vo.ts';
 import { classifyRoute, routeLabel } from './maze-score.ts';
 import { buildPlate, type RunRecord } from './plates.ts';
 import { MAZE } from '../../data/maze.ts';
-import { fmtV } from '../../ui/results/plate.tsx';
+import { fmtV, planPlate } from '../../ui/results/plate.tsx';
 
 const L = (id: string) => LEVELS.find((l) => l.id === id)!;
 
@@ -71,6 +71,7 @@ describe('one source of truth (E3)', () => {
     // The sentence beside the plate prints the dead ends exactly as Fig. 2 rounds them.
     expect(plate.verdict).toContain(`${fmtV(0.976, 'pct')} of the dead-end tube`);
     expect(plate.footnote).not.toMatch(/harness|detector/i);
+    expect(planPlate(plate).overlaps).toEqual([]);
   });
 });
 

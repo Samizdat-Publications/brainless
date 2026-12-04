@@ -51,16 +51,16 @@ const TOKYO_TRAY = {
  * objects). Tweezers stay off the Tokyo and Highways dishes: their oats are the experiment's towns.
  */
 const SPECS: Record<string, ExpSpec> = {
-  'first-contact': { kind: 'first-contact', level: 'level1', preset: 'first-contact', seed: 1, tools: ['pipette', 'tweezers'], pills: ['mst'], source: 'Nakagaki and Guy 2008, Soft Matter (review)' },
-  maze: { kind: 'maze', level: 'level2', preset: 'maze', seed: 1, tools: ['tweezers', 'pipette'], pills: [], source: 'Nakagaki, Yamada and Toth 2000, Nature' },
+  'first-contact': { kind: 'first-contact', level: 'level1', preset: 'first-contact', seed: 1, tools: ['pipette', 'tweezers'], pills: ['mst'], source: 'Nakagaki and Guy 2008, review' },
+  maze: { kind: 'maze', level: 'level2', preset: 'maze', seed: 1, tools: ['tweezers', 'pipette'], pills: [], source: 'Nakagaki et al. 2000, Nature' },
   tokyo: { kind: 'tokyo', level: 'level3', preset: 'tokyo', seed: 2, tools: ['pipette', 'projector'], pills: ['rail', 'mst', 'light', 'labels'], source: 'Tero et al. 2010, Science' },
-  highways: { kind: 'highways', level: 'level4', preset: 'highways', seed: 1, tools: ['pipette', 'projector'], pills: ['rail', 'mst', 'gabriel', 'rng', 'light', 'labels'], source: 'Adamatzky et al. 2010 to 2013, motorway papers' },
+  highways: { kind: 'highways', level: 'level4', preset: 'highways', seed: 1, tools: ['pipette', 'projector'], pills: ['rail', 'mst', 'gabriel', 'rng', 'light', 'labels'], source: 'Adamatzky et al. 2010 to 2013' },
   // Levels 5 to 9 run the D4 to D8 scenarios' multi-trial dishes (src/data/levels/lab-params.ts). The tool a
   // setup stop needs is on the tray (tablets, bridge and fuse, the environment controller).
-  memory: { kind: 'memory', level: 'level5', preset: 'memory', seed: 1, tools: ['pipette'], pills: [], source: 'Reid, Latty, Dussutour and Beekman 2012, PNAS' },
-  diet: { kind: 'diet', level: 'level6', preset: 'diet', seed: 2, tools: ['tablets', 'pipette'], pills: [], source: 'Dussutour, Latty, Beekman and Simpson 2010, PNAS' },
-  ignore: { kind: 'ignore', level: 'level7', preset: 'ignore', seed: 1, tools: ['bridge', 'scalpel', 'fuse', 'pipette', 'tweezers'], pills: [], source: 'Boisseau, Vogel and Dussutour 2016, Proc R Soc B' },
-  anticipate: { kind: 'anticipate', level: 'level8', preset: 'anticipate', seed: 1, tools: ['env', 'pipette'], pills: [], source: 'Saigusa, Tero, Nakagaki and Kuramoto 2008, Phys Rev Lett' },
+  memory: { kind: 'memory', level: 'level5', preset: 'memory', seed: 1, tools: ['pipette'], pills: [], source: 'Reid et al. 2012, PNAS' },
+  diet: { kind: 'diet', level: 'level6', preset: 'diet', seed: 2, tools: ['tablets', 'pipette'], pills: [], source: 'Dussutour et al. 2010, PNAS' },
+  ignore: { kind: 'ignore', level: 'level7', preset: 'ignore', seed: 1, tools: ['bridge', 'scalpel', 'fuse', 'pipette', 'tweezers'], pills: [], source: 'Boisseau et al. 2016, Proc R Soc B' },
+  anticipate: { kind: 'anticipate', level: 'level8', preset: 'anticipate', seed: 1, tools: ['env', 'pipette'], pills: [], source: 'Saigusa et al. 2008, PRL' },
   haste: { kind: 'haste', level: 'level9', preset: 'haste', seed: 1, tools: ['projector', 'pipette'], pills: ['light'], source: 'Latty and Beekman 2011, Proc R Soc B' },
 };
 const ORDER = ['first-contact', 'maze', 'tokyo', 'highways', 'memory', 'diet', 'ignore', 'anticipate', 'haste'];

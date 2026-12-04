@@ -22,6 +22,8 @@ export interface RunRecord {
   /** Level 1: oats on the network, hour when they were all joined. */
   oatsReached?: number;
   joinedHour?: number;
+  /** Level 1: set when the plate's network is the one from the hour all oats joined (the end-of-run one had no tubes). */
+  networkAt?: number;
   /** Level 2. */
   maze?: {
     pathMm: number; optimalMm: number; ratio: number; retracted: number; hoursAfterFood: number; routes: number; peakMm: number;
@@ -224,7 +226,7 @@ export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | n
     ];
     return {
       plate: 1, title: 'First Contact: a network from a crust', subtitle: `Your run, ${hour}. A revived sclerotium and five oat flakes.`,
-      maps: [youMap('Your network', nodes), { title: 'Minimum spanning tree (cheapest link)', graph: mstGraph(nodes), nodes, yours: false }],
+      maps: [youMap(run.networkAt !== undefined ? `Your network at hour ${run.networkAt.toFixed(1)}` : 'Your network', nodes), { title: 'Minimum spanning tree (cheapest link)', graph: mstGraph(nodes), nodes, yours: false }],
       caption: 'The revived plasmodium (a) against the shortest set of straight links that joins the same five oats (b). Real molds keep a few loops: a little longer than the tree, much harder to cut.',
       axes,
       stats: [

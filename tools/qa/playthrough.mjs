@@ -4,6 +4,7 @@
 //                                         diet, ignore, anticipate, haste)
 //   npm run qa:play -- --country italy    the Highways country to pick (default uk)
 //   npm run qa:play -- --shots DIR        save the brief and results screens as PNGs
+//   npm run qa:play -- --port 5241        the Vite server's port (default 5209)
 // For each level it does what a player does: opens the notebook, picks the experiment, reads the
 // brief (picks a country for Highways), begins, performs the setup (waters the sclerotium with the
 // pipette, places the maze's two food blocks with the tweezers; levels 5 to 9: at each setup stop
@@ -153,7 +154,8 @@ async function playLevel(page, id) {
   return { id, medal: res.medal, pass: res.pass, metrics: res.metrics, seconds: secs, plate: plate > 0, tape, country: id === 'highways' ? res.country : undefined };
 }
 
-const server = await createServer({ server: { port: 5209, strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+// --port: parallel builders each run their own QA server, so pick a free one (default 5209).
+const server = await createServer({ server: { port: Number(arg('--port', 5209)), strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 const browser = await launchChrome();

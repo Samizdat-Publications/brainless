@@ -22,7 +22,7 @@
     "description": "The tube between the two food blocks runs through the short α₂ corridor, on one of the two shortest routes (within 1.05 times the shortest), and at least 90% of the dead-end tube has retracted."
   },
   "medals": {
-    "bronze": { "label": "Solved", "description": "The tube takes a shortest route and the dead ends retract (D2).", "all": [{ "metric": "pass", "op": "==", "value": true }] },
+    "bronze": { "label": "Solved", "description": "The tube takes a shortest route and the dead ends retract.", "all": [{ "metric": "pass", "op": "==", "value": true }] },
     "silver": { "label": "Clean maze", "description": "Solved, with at least 95% of the dead-end tube gone.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "maze.deadEndRetracted", "op": ">=", "value": 0.95 }] },
     "gold": { "label": "As in Nakagaki 2000", "description": "Solved with one single tube and 95% of the dead ends gone, the single tube settling 4 to 8 sim hours after the food went in, on the paper's timeline.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "maze.deadEndRetracted", "op": ">=", "value": 0.95 }, { "metric": "maze.routes", "op": "==", "value": 1 }, { "metric": "maze.hoursAfterFood", "op": ">=", "value": 4 }, { "metric": "maze.hoursAfterFood", "op": "<=", "value": 8 }] }
   },

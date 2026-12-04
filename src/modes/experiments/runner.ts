@@ -15,6 +15,7 @@ import { sfx } from '../../app/sfx.ts';
 import { MazeFoodFx } from '../../render/level.ts';
 import type { PulseSchedule } from '../../app/state.ts';
 import type { Look } from '../../app/tools.ts';
+import type { LiveNetwork } from '../../render/look.ts';
 import { simRateFor, type SpeedId } from '../../app/speed.ts';
 import type { LevelDef } from '../../data/levels/index.ts';
 import { LAB_KINDS, labPulseCount, type LabKind } from '../../data/levels/lab-params.ts';
@@ -81,6 +82,7 @@ export class LevelRun {
   private usesAtBegin = 0;
   oatsReached = 0;
   passStep: number | null = null;
+  private passLive: LiveNetwork | null = null;
   // Level 2.
   foodStep: number;
   waitingFood = false;
@@ -291,6 +293,8 @@ export class LevelRun {
       if (this.passStep === null && detectD1({ tick: step, seed: 1, data: grid.buffer as ArrayBuffer, params: this.params }).passed) {
         this.passStep = step;
         this.oatsReached = nodes.length;
+        // The network the moment all five joined: the plate falls back to it if the end-of-run extraction finds no tubes.
+        void this.look.analyzeNow().then((l) => { this.passLive = l; }).catch(() => {});
       }
     } catch (e) {
       console.warn('D1 readback failed', e);
@@ -481,7 +485,11 @@ export class LevelRun {
       if (this.kind === 'first-contact') {
         while (this.reading) await new Promise((r) => setTimeout(r, 30));
         if (this.passStep === null && this.watered) await this.readD1();
-        const live = await look.analyzeNow();
+        const end = await look.analyzeNow();
+        // E3/E4: if the end-of-run extraction finds no joined network but D1 passed, the plate shows (and TL
+        // measures) the network as it was when all five oats joined, rather than "5 of 5 joined" over an empty panel.
+        const live = end && (end.score.connected || !this.passLive?.score.connected) ? end : this.passLive;
+        rec.networkAt = live === this.passLive && this.passStep !== null ? hours(look, this.passStep - this.startStep) : undefined;
         graph = live?.graph ?? null;
         const pass = this.passStep !== null;
         // TL only means something for a network that joins every oat.

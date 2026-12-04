@@ -17,13 +17,13 @@
   ],
   "success": {
     "detectors": [{ "id": "physarum.d3", "mode": "final" }],
-    "description": "D3: the visible network joins all 36 towns, its TL_MST, MD_MST and FT fall in the bands built from the paper's Physarum results (1.45 to 2.05, 0.81 to 0.89, 0.78 to 0.98), and at most 1% of it lies over water."
+    "description": "The network you see joins all 36 towns, its TL_MST, MD_MST and FT fall in the bands built from the paper's Physarum results (1.45 to 2.05, 0.81 to 0.89, 0.78 to 0.98), and at most 1% of it lies over water."
   },
   "refs": { "paper.tl": 1.8, "paper.md": 0.85, "paper.ft": 0.96 },
   "medals": {
-    "bronze": { "label": "Matches JR", "description": "Cost, trip length and fault tolerance all land where the paper's molds did (D3).", "all": [{ "metric": "pass", "op": "==", "value": true }] },
-    "silver": { "label": "Beats JR on 2 of 3", "description": "D3 passes, and the network beats the real rail on two of: cheaper (TL below 1.8), shorter trips (MD below 0.85), tougher (FT above 0.96).", "all": [{ "metric": "pass", "op": "==", "value": true }], "atLeast": { "n": 2, "of": [{ "metric": "net.tl", "op": "<", "value": "paper.tl" }, { "metric": "net.md", "op": "<", "value": "paper.md" }, { "metric": "net.ft", "op": ">", "value": "paper.ft" }] } },
-    "gold": { "label": "Beats JR on all 3", "description": "D3 passes, and the network is cheaper, faster and tougher than the real rail.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "net.tl", "op": "<", "value": "paper.tl" }, { "metric": "net.md", "op": "<", "value": "paper.md" }, { "metric": "net.ft", "op": ">", "value": "paper.ft" }] }
+    "bronze": { "label": "Matches JR", "description": "Cost, trip length and fault tolerance all land where the paper's molds did.", "all": [{ "metric": "pass", "op": "==", "value": true }] },
+    "silver": { "label": "Beats JR on 2 of 3", "description": "It lands where the paper's molds did, and the network beats the real rail on two of: cheaper (TL below 1.8), shorter trips (MD below 0.85), tougher (FT above 0.96).", "all": [{ "metric": "pass", "op": "==", "value": true }], "atLeast": { "n": 2, "of": [{ "metric": "net.tl", "op": "<", "value": "paper.tl" }, { "metric": "net.md", "op": "<", "value": "paper.md" }, { "metric": "net.ft", "op": ">", "value": "paper.ft" }] } },
+    "gold": { "label": "Beats JR on all 3", "description": "It lands where the paper's molds did, and the network is cheaper, faster and tougher than the real rail.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "net.tl", "op": "<", "value": "paper.tl" }, { "metric": "net.md", "op": "<", "value": "paper.md" }, { "metric": "net.ft", "op": ">", "value": "paper.ft" }] }
   },
   "card": {
     "title": "Rules for biologically inspired adaptive network design",

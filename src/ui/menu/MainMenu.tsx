@@ -75,7 +75,7 @@ function Experiments() {
               <span class="bl-exp-n">{String(x.number).padStart(2, '0')}</span>
               <span class="bl-exp-body"><span class="bl-exp-title">{x.title}</span><span class="bl-exp-src">{x.source}</span></span>
               <span class={cx('bl-exp-medal', medal && `is-${medal}`)} title={medal ? `${MEDAL_NAME[medal]} medal` : lp?.runs ? 'Run, no medal yet' : 'Not run yet'}>
-                {medal ? <><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" /></svg>{MEDAL_NAME[medal]}</> : lp?.runs ? 'tried' : ''}
+                {medal ? <><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" /></svg>{MEDAL_NAME[medal]}</> : lp?.runs ? 'tried' : null}
               </span>
               {x.preset
                 ? <Button quiet onClick={() => void startExperiment(x.id)}>Set up</Button>
