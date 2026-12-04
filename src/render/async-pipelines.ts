@@ -80,3 +80,33 @@ export function installAsyncPipelines(renderer: THREE.WebGPURenderer): PipelineW
     },
   };
 }
+
+/** How long the loading screen lets async compiles run before the watchdog falls back to sync (S10). */
+export const COMPILE_WATCHDOG_MS = 15000;
+
+/**
+ * The compile stage's progress, 0 to 1 (pure, for tests). Half follows the pipelines that are done,
+ * half follows the clock (it eases toward 1 over a few seconds), so one slow pipeline (the dish glass
+ * takes about 7 s on an empty cache) reads as steady work instead of a bar parked at 96%.
+ */
+export function compileFraction(created: number, pending: number, elapsedMs: number): number {
+  const done = created > 0 ? Math.max(0, Math.min(1, (created - pending) / created)) : 0;
+  const clock = 1 - Math.exp(-Math.max(0, elapsedMs) / 5000);
+  return pending === 0 && created > 0 ? 1 : 0.5 * done + 0.5 * clock;
+}
+
+/**
+ * The next animation frame, or `ms` later when no frame comes. Animation frames stop while the page is
+ * hidden (another tab, a minimized or covered window) and while the GPU process is held by a long
+ * compile; a load that waited on frames alone sat on the loading screen until they came back (S10).
+ */
+export function frameOrTimeout(ms = 100): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let done = false;
+    let raf = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(timer); resolve(); };
+    raf = requestAnimationFrame(finish);
+    timer = setTimeout(finish, ms);
+  });
+}

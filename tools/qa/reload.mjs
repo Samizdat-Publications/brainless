@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
 process.env.BRAINLESS_HEADED ??= '1';
-const { launchChromePersistent, assertAdapter } = await import('./browser.mjs');
+const { launchChrome, launchChromePersistent, assertAdapter } = await import('./browser.mjs');
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
@@ -23,6 +23,8 @@ const CYCLES = Number(arg('--cycles', 5));
 const BUSY = Number(arg('--busy', 45));
 const LIMIT = Number(arg('--limit', 90)) * 1000;
 const RECORD = args.includes('--record');
+const FINISH = args.includes('--finish');
+const HIDE = Number(arg('--hide', 0));
 const PROFILE = resolve(arg('--profile', join(tmpdir(), 'brainless-qa-reload-profile')));
 const W = 1920; const H = 1080;
 mkdirSync('qa/results', { recursive: true });
@@ -31,12 +33,26 @@ const log = (...a) => console.log(`[reload ${new Date().toISOString().slice(11, 
 const out = { date: new Date().toISOString(), cycles: CYCLES, busyS: BUSY, record: RECORD, loads: [], checks: [], ok: false };
 const check = (name, pass, info = {}) => { out.checks.push({ name, pass: !!pass, ...info }); log(pass ? 'PASS' : 'FAIL', name, JSON.stringify(info)); };
 
-// Counts animation frames and samples the loading state from a timer, so a stalled rAF shows up.
-const PROBE = () => {
+// Counts animation frames. With --hide N, no animation frame is delivered for the first N seconds of
+// every load (callbacks queue and run after), which is what a hidden page gets: another tab in front, a
+// minimized window, or a window covered by another app (qa:recorder's Windows playback check). Playwright
+// keeps its pages visible, so the probe stands in for the browser here.
+const PROBE = (hideMs) => {
   const w = window;
   w.__RAF__ = 0;
   const raf = w.requestAnimationFrame.bind(w);
-  w.requestAnimationFrame = (cb) => raf((t) => { w.__RAF__++; cb(t); });
+  const queued = new Map(); let next = -1;
+  const until = performance.now() + hideMs;
+  if (hideMs > 0) {
+    const flush = () => { if (performance.now() < until) { setTimeout(flush, 50); return; } for (const [, cb] of queued) raf((t) => { w.__RAF__++; cb(t); }); queued.clear(); };
+    setTimeout(flush, 50);
+    const cancel = w.cancelAnimationFrame.bind(w);
+    w.cancelAnimationFrame = (id) => { if (id < 0) queued.delete(id); else cancel(id); };
+  }
+  w.requestAnimationFrame = (cb) => {
+    if (performance.now() < until) { const id = next--; queued.set(id, cb); return id; }
+    return raf((t) => { w.__RAF__++; cb(t); });
+  };
 };
 
 async function menuReady(page, t0, label) {
@@ -79,6 +95,14 @@ async function busy(page) {
     await page.evaluate(() => window.__APP__.hudApi.setSpeed('1000x'));
   }
   await sleep(BUSY * 1000);
+  if (RECORD && FINISH) {
+    // --finish: let the recording end and its download fire (the qa:recorder sequence) before reloading.
+    for (const t0 = Date.now(); Date.now() - t0 < 600000;) {
+      const ph = await page.evaluate(() => window.__TIMELAPSE__.timelapse.value.phase);
+      if (ph === 'done' || ph === 'error' || ph === 'idle') break;
+      await sleep(500);
+    }
+  }
   const st = await page.evaluate(() => ({ h: window.__APP__.getLook().sim.simSeconds / 3600, tl: window.__TIMELAPSE__?.timelapse.value.phase }));
   log('busy done', JSON.stringify(st));
 }
@@ -87,13 +111,16 @@ const server = await createServer({ server: { port: 5234, strictPort: false, hos
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 if (args.includes('--cold')) rmSync(PROFILE, { recursive: true, force: true });
-const ctx = await launchChromePersistent(PROFILE, { width: W, height: H });
+// --fresh: a throwaway profile like qa:recorder (cold shader cache on the first load, warm after).
+const fresh = args.includes('--fresh') ? await launchChrome() : null;
+const ctx = fresh ? await fresh.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, acceptDownloads: true }) : await launchChromePersistent(PROFILE, { width: W, height: H });
 const errors = [];
 try {
   const page = ctx.pages()[0] ?? await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url().slice(0, 160)} ${r.failure()?.errorText ?? ''}`));
   page.on('console', (m) => { const t = m.text(); if (/compile watchdog|pipeline/i.test(t)) log('console', m.type(), t.slice(0, 300)); if (m.type() === 'error' && !/\[vite\]|WebSocket/.test(t)) errors.push(t.slice(0, 300)); });
-  await page.addInitScript(PROBE);
+  await page.addInitScript(PROBE, HIDE * 1000);
   page.setDefaultTimeout(60000);
   let t0 = Date.now();
   await page.goto(`${base}/?w=${W}&h=${H}`, { waitUntil: 'load' });
@@ -127,6 +154,7 @@ try {
   out.ok = out.checks.length > 0 && out.checks.every((c) => c.pass);
   writeFileSync('qa/results/reload.json', JSON.stringify(out, null, 2));
   await ctx.close().catch(() => {});
+  await fresh?.close().catch(() => {});
   await server.close();
 }
 log(out.ok ? 'ALL PASS' : 'FAILED', JSON.stringify(out.loads.map((l) => [l.kind, l.ms])));

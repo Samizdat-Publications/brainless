@@ -13,6 +13,7 @@ import { needsBenchmark, runBenchmark, tierForMs } from './quality.ts';
 import type { AttackKind } from './stress.ts';
 import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
 import { BLOB_DEFAULT_SPEED } from '../data/blob.ts';
+import { frameOrTimeout } from '../render/async-pipelines.ts';
 
 // ---------- experiments registry (the level flow registers real levels over these) ----------
 export interface ExperimentDef {
@@ -157,7 +158,7 @@ export const isRunMode = (m: Mode): boolean => RUN_MODES.has(m);
 let holdCamera = false;
 async function reveal(): Promise<void> {
   if (!holdCamera && !loading.value.visible) return; // the dish was reused: nothing to lift
-  for (let i = 0; i < 2; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  for (let i = 0; i < 2; i++) await frameOrTimeout(); // S10: a hidden page gets no frames
   loading.value = { ...loading.value, visible: false };
   holdCamera = false;
   applyModeToLook();
