@@ -11,7 +11,7 @@
 //   - Stills: 2560x1440 PNGs (Page.captureScreenshot at scale 4/3) at about three moments per tour.
 //   - Contact sheets for the Claude critic: one frame per 4 s, 3x3 tiles with a timestamp each.
 // Outputs: qa/video/<round>/<tour>.mp4, qa/video/<round>/stills/*.png, qa/video/<round>/film.json,
-// qa/critic/<round>/claude/<tour>-sheet-NN.jpg. Options: --keep-frames, --sheets-only, --dev.
+// qa/critic/<round>/claude/<tour>-sheet-NN.jpg. Options: --keep-frames, --sheets-only, --dev, --clean (2560x1440, no UI).
 // Tours are plain async functions in TOURS below; a new one (blob) is one more entry.
 process.env.BRAINLESS_HEADED ??= '1';
 process.env.BRAINLESS_VSYNC ??= '1';
@@ -27,8 +27,12 @@ const args = process.argv.slice(2);
 const arg = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const ROUND = arg('--round', null);
 if (!ROUND || !/^[\w.-]+$/.test(ROUND)) { console.error('usage: npm run qa:film -- --round r00 [--tours menu,level,sandbox,maplab] [--dev] [--keep-frames] [--sheets-only]'); process.exit(1); }
-const W = 1920; const H = 1080;
-const STILL_SCALE = 2560 / 1920;
+// --clean: a chrome-free film for the showcase (samizdat-site docs/SHOWCASE-MEDIA.md): the page is 2560x1440 and
+// every element but the WebGL canvas is drawn fully transparent (still there and clickable, so the tours run as usual).
+const CLEAN = process.argv.includes('--clean');
+const W = CLEAN ? 2560 : 1920; const H = CLEAN ? 1440 : 1080;
+const STILL_SCALE = 2560 / W;
+const CLEAN_CSS = 'body *:not(#c):not(:has(#c)) { opacity: 0 !important; } * { cursor: none !important; }';
 const FPS = 30;
 const VIDEO_DIR = resolve('qa/video', ROUND);
 const STILLS_DIR = join(VIDEO_DIR, 'stills');
@@ -587,6 +591,7 @@ try {
       const url = `${server.url}/?film=1`;
       const cold = tour === 'menu';
       const { page, errors } = await openPage(browser, cold ? 'about:blank' : url, { width: W, height: H });
+      if (CLEAN) { await page.addInitScript((css) => { const add = () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }; if (document.head) add(); else document.addEventListener('DOMContentLoaded', add); }, CLEAN_CSS); await page.addStyleTag({ content: CLEAN_CSS }).catch(() => {}); }
       page.setDefaultTimeout(60000);
       if (!cold) { await assertAdapter(page); await atMenu(page); await sleep(1500); }
       const hand = new Hand(page);
