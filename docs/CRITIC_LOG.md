@@ -44,6 +44,7 @@ From the repo root, on the build being judged (commit first, so the round names 
 | Round | Date | Commit | Gemini overall | Gemini visual / clarity / polish / motion / ui / first / audio / buy | Claude overall | Claude visual / clarity / polish / motion / ui / first / audio / buy | Top fixes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | r00 | 2026-12-04 | 444d0cc | 57.75 | 7.25 / 6 / 4.5 / 6.5 / 6.25 / 7 / 3 / 5.25 | 49.5 | 5.75 / 4.5 / 4 / 5 / 5.5 / 5.25 / n/a / 4.5 | Music and ambience everywhere (only UI clicks are audible); remove the "QA harness" footnote and fix the clipped tape time and the contradictory numbers on the results plate; make 100x and 1000x reach their speed (or relabel); keep the toy box off the tool tray; make the food dye visible |
+| r01 | 2026-12-04 | b3f650b | 60.25 (4 tours) | 7.25 / 6.5 / 5 / 6.75 / 6.75 / 6.5 / 3.75 / 5.5 | 50.4 (57.5 without the broken blob take) | 6.6 / 4.8 / 4.4 / 5.8 / 6 / 5.2 / n/a / 5.2 | Shader loading on every mode entry; Blob name card not modal; light box in Bench hides the slime; projector light reads as a grey smear; eaten oats look whole; Sandbox tops out near 6x; Map Lab card and poster disagree; maze exits hard to see |
 
 ## r00: baseline (2026-12-04)
 
@@ -80,3 +81,13 @@ Claude per tour (contact sheets and stills, no sound; visual, clarity, polish, m
 Claude is harsher than Gemini (49.5 against 57.75) and looks closer at the organism: stamped star-shaped slime at the start of the maze, square slime patches with hard edges, flat food blocks, the title culture withering, the light box hiding the slime, toys that read as smudges, and a status line that contradicts the dish. Both agree on the results plate (QA harness text, clipped tape time, numbers that contradict), the capped fast-forward, the toy box over the tray, the invisible dye and the jagged road overlay.
 
 Already fixed before r01 was filmed: the audio pass (music, ambience, 74 SFX and UI sounds, all VO) and The Blob is no longer a "later build" (both merged after r00 was filmed). The speed caps were filmed while four other builders shared the GPU, so r01 will be filmed with the GPU otherwise idle.
+
+## r01: after M7 and the M8 tracks (2026-12-04)
+
+Build: commit b3f650b (M7 done; M8 tracks T1 to T5, T2b and the reload fix merged). Five tours filmed from the production bundle with the GPU otherwise idle: menu, level (The Maze), sandbox, maplab (Ohio, refilmed once because the tour script still expected a direct poster download), and the first blob tour.
+
+Gemini per tour (visual, clarity, polish, motion, ui, first, audio, buy; overall), about $0.46: menu 7, 8, 5, 7, 8, 5, 4, 6; 63. level 7, 6, 4, 6, 7, 7, 4, 5; 56. sandbox 7, 6, 5, 7, 6, 7, 3, 5; 58. maplab 8, 6, 6, 7, 6, 7, 4, 6; 64. The blob call failed on the network ("fetch failed") and the run wrote no answer file, so its issue lists were lost; only these scores (from the run's log) survive. The audio tracks were checked: every video carries the game's sound for the whole tour (mean about -29 dB, peaks -5.5 to -9.9 dB), so the audio scores judge the sound itself.
+
+Claude per tour (no sound): menu 64, maplab 57, sandbox 57, level 52, blob 22 (mean 50.4). Three of its blob blockers and its "quarter-size frame" came from the film tool, not the game: the blob tour checked for the name card before it had loaded and so never typed a name, and a still captured mid-tour briefly resized the screencast so a few frames showed the page shrunk into one corner. Both are fixed in qa:film (it now waits for the card and drops resized frames). The broken Maze illustration was a localhost connection timeout during filming (the asset is in the build); page loads in QA now retry.
+
+Real issues it found, being fixed for the release round: about 18 s of cold start and 8 to 12 s of shader loading on every mode entry; the Blob's tools stay live behind its name card; the light box in Bench view hides the slime; painted light reads as a flat grey smear the tubes ignore; eaten oats look whole while the status says they are eaten; the Sandbox tops out near 6x; the Map Lab card and poster quote different numbers; the maze exits are hard to see; gold in The Maze needs a schedule the brief never mentions.

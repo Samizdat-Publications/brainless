@@ -1,0 +1,457 @@
+{
+  "critic": "claude",
+  "round": "r01",
+  "date": "2026-12-04",
+  "commit": "b3f650b",
+  "rubric": "v1",
+  "model": "claude (subagent, contact sheets)",
+  "tours": [
+    {
+      "tour": "blob",
+      "result": {
+        "scores": {
+          "visual": 4,
+          "clarity": 2,
+          "polish": 2,
+          "motion": 5,
+          "ui": 6,
+          "first": 3,
+          "audio": null,
+          "buy": 2
+        },
+        "overall": 22,
+        "summary": "The pet mode never gets going: a naming card sits over the middle of an empty dish for the whole tour, the clock stays at hour 0 and no organism ever appears. The still labelled as the grown culture is actually a loading screen. Motion cannot really be judged because nothing moves except the light box toggle, and the last frame is drawn at a quarter of the screen.",
+        "issues": [
+          {
+            "id": "organism-never-appears",
+            "severity": "blocker",
+            "where": "blob 00:12",
+            "what": "From 00:12 to 01:12 the dish holds only three oats; no plasmodium is ever visible, so the mode named after the blob shows no blob.",
+            "fix": "Spawn and show the starting plasmodium as soon as the dish opens, behind or beside the naming card."
+          },
+          {
+            "id": "naming-card-never-dismisses",
+            "severity": "blocker",
+            "where": "blob 00:12",
+            "what": "The 'A culture of your own' card covers the centre of the dish for the entire tour; NAME IT stays greyed out with no hint that typing a name is required.",
+            "fix": "Focus the name field automatically, offer a default name, and let the player start without naming."
+          },
+          {
+            "id": "grown-still-is-loading-screen",
+            "severity": "blocker",
+            "where": "blob-03-grown.png",
+            "what": "The screenshot meant to show the grown culture is the loading card reading 'Preparing the shaders 94%'.",
+            "fix": "Make sure the culture actually grows and the capture shows it."
+          },
+          {
+            "id": "clock-contradiction",
+            "severity": "major",
+            "where": "blob-02-dish.png",
+            "what": "The 100x speed button is selected but the label reads 'running at 0x' and the clock never leaves Hour 0.",
+            "fix": "Show the real reason time is stopped (waiting for a name) or let time run while naming."
+          },
+          {
+            "id": "modal-not-modal",
+            "severity": "major",
+            "where": "blob 00:24",
+            "what": "Tools stay live behind the naming card: the player places an oat and toggles the light box while the card still blocks the view, so it is unclear whether the game has started.",
+            "fix": "Either block input behind the card or move the card aside so the dish is usable."
+          },
+          {
+            "id": "quarter-size-frame",
+            "severity": "major",
+            "where": "blob 01:12",
+            "what": "The whole game is drawn in the top left quarter of the frame with the rest black.",
+            "fix": "Fix the canvas resize so it always fills the window."
+          },
+          {
+            "id": "overlays-on-empty-dish",
+            "severity": "minor",
+            "where": "blob-02-dish.png",
+            "what": "The MST, Gabriel, RNG and Delaunay overlay panel is shown on a dish with nothing to measure, and the terms are never explained.",
+            "fix": "Hide overlays until there is a network and add plain-language tooltips."
+          },
+          {
+            "id": "light-box-no-visible-effect",
+            "severity": "minor",
+            "where": "blob 00:56",
+            "what": "Turning the light box on only greys out an empty dish, so the player cannot tell what it is for.",
+            "fix": "Disable or explain the light box until there is an organism to backlight."
+          },
+          {
+            "id": "loading-on-every-mode-entry",
+            "severity": "minor",
+            "where": "blob 00:04",
+            "what": "Another 'Preparing the shaders' loading card before the dish appears.",
+            "fix": "Compile shaders once at startup or in the background on the menu."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "level",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 5,
+          "polish": 4,
+          "motion": 6,
+          "ui": 6,
+          "first": 5,
+          "audio": null,
+          "buy": 6
+        },
+        "overall": 52,
+        "summary": "The maze experiment looks good once the slime fills the corridors and collapses to one tube, and the results plate comparing your run to the paper is a smart idea. It is let down by a broken image on the brief, a long confused stretch trying to place the food, medal logic that is never explained, and a final frame drawn at quarter size. Frame-to-frame motion looks fine where visible, but contact sheets cannot show stutter.",
+        "issues": [
+          {
+            "id": "broken-brief-illustration",
+            "severity": "major",
+            "where": "level-01-brief.png",
+            "what": "The brief shows a broken image box with the raw alt text 'Ink illustration for The Maze' instead of the drawing (it did load in the menu tour).",
+            "fix": "Preload the illustration and never show alt text to the player."
+          },
+          {
+            "id": "quarter-size-frame",
+            "severity": "major",
+            "where": "level 01:48",
+            "what": "The results screen is drawn in the top left quarter of the frame with the rest black.",
+            "fix": "Fix the canvas resize so it always fills the window."
+          },
+          {
+            "id": "exits-not-obvious",
+            "severity": "major",
+            "where": "level 00:40",
+            "what": "From 00:40 to 01:08 the player holds the tweezers and fails to place food; the 'glowing exits' are only faint pale rectangles and a soft vignette, and the camera even wanders to the bench view.",
+            "fix": "Make the drop zones pulse with a strong outline and snap the block on hover."
+          },
+          {
+            "id": "medal-logic-unclear",
+            "severity": "major",
+            "where": "level-03-results.png",
+            "what": "The run passes every stated criterion (route 1.00, 98% dead ends gone) yet earns Silver; the 'gold 4 to 8' hours band seems to punish being faster than the paper, which the brief never mentioned.",
+            "fix": "List the gold, silver and bronze conditions on the brief and say on the result exactly what was missed."
+          },
+          {
+            "id": "loading-on-every-mode-entry",
+            "severity": "major",
+            "where": "level 00:08",
+            "what": "About 8 seconds of 'Preparing the shaders' loading between the experiment list and the brief.",
+            "fix": "Compile shaders once at startup or in the background on the menu."
+          },
+          {
+            "id": "voice-memo-no-duration",
+            "severity": "minor",
+            "where": "level-01-brief.png",
+            "what": "The voice memo player reads '0:00 / -:--', so the length is unknown.",
+            "fix": "Load the audio metadata before showing the player."
+          },
+          {
+            "id": "end-run-offered-too-early",
+            "severity": "minor",
+            "where": "level 00:28",
+            "what": "'End the run and see the results' is offered at hour 0.4 before food is even placed, inviting a pointless fail.",
+            "fix": "Only offer ending the run once the scoring conditions can be met."
+          },
+          {
+            "id": "brief-wall-of-text",
+            "severity": "minor",
+            "where": "level-01-brief.png",
+            "what": "Three dense cards plus a monospaced data table must be read before any play; the actual task is buried in the third card.",
+            "fix": "Lead with one line of what to do and fold the paper details behind a toggle."
+          },
+          {
+            "id": "results-hud-clutter",
+            "severity": "minor",
+            "where": "level-03-results.png",
+            "what": "Sim time and view bars stay visible behind the dimmed results, and the speed button label changes from 'Max' to 'Max 61x'.",
+            "fix": "Hide the play HUD on the results screen and keep speed labels stable."
+          },
+          {
+            "id": "spongy-early-slime",
+            "severity": "minor",
+            "where": "level 00:28",
+            "what": "The early plasmodium filling the maze has a bubbly, holey texture that reads as cheese or foam rather than slime.",
+            "fix": "Smooth the early sheet into a continuous glossy fan before it breaks into veins."
+          },
+          {
+            "id": "food-blocks-look-flat",
+            "severity": "minor",
+            "where": "level 01:12",
+            "what": "The agar food blocks are flat beige rectangles that look like cardboard.",
+            "fix": "Give the blocks some thickness, gloss and visible oat flakes."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "maplab",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 5,
+          "polish": 5,
+          "motion": 6,
+          "ui": 6,
+          "first": 6,
+          "audio": null,
+          "buy": 6
+        },
+        "overall": 57,
+        "summary": "Growing a slime network across Ohio and comparing it with the real interstates is the most store-page-worthy feature here, and the exported poster looks great. But the score panel is full of unexplained jargon, its numbers disagree with the poster, and there is another long load between the picker and the map. Motion between frames looks steady, though the sheets cannot show frame pacing.",
+        "issues": [
+          {
+            "id": "score-card-poster-mismatch",
+            "severity": "major",
+            "where": "maplab-04-poster.png",
+            "what": "At hour 48 the side card still shows 51% and Mold 2.43 / 0.85 / 0.97 while its own 'Still growing' line says 56% and the poster says 56% with 2.39 / 0.85 / 0.96.",
+            "fix": "Show one set of numbers and clearly label which is the judged day-one score and which is live."
+          },
+          {
+            "id": "overlay-jargon",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "Overlay buttons MST, Gabriel, RNG, Delaunay and actions like STL RELIEF are never explained to a newcomer.",
+            "fix": "Use plain names (shortest network, nearest neighbours) with a one-line tooltip each."
+          },
+          {
+            "id": "score-meaning-unclear",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "'51% of its town links matched the real roads when judged at hour 26' gives no sense of whether that is good, and hour 26 is arbitrary to the player.",
+            "fix": "Add a target or rating band and explain why judging happens at that hour."
+          },
+          {
+            "id": "loading-on-every-mode-entry",
+            "severity": "major",
+            "where": "maplab 00:24",
+            "what": "Roughly 10 seconds of loading card ('Waking the graphics card', 'Preparing the shaders') after pressing Grow it.",
+            "fix": "Compile shaders once at startup or in the background on the menu."
+          },
+          {
+            "id": "tooltip-covers-status",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "The speed tooltip sits on top of the 'running at' status line, cutting it to 'runni'.",
+            "fix": "Position tooltips below the status text or hide the status while hovering."
+          },
+          {
+            "id": "faded-objective-card",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "The top left objective card is rendered at very low opacity and looks disabled or glitched.",
+            "fix": "Finish the fade quickly or keep the card fully opaque."
+          },
+          {
+            "id": "city-label-crowding",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "Cleveland, Strongsville, Lorain and Akron labels crowd together and sit on top of tubes; on the poster Cleveland and Strongsville overlap.",
+            "fix": "Add label collision avoidance with leader lines."
+          },
+          {
+            "id": "real-roads-hard-to-see",
+            "severity": "minor",
+            "where": "maplab-03-overlays.png",
+            "what": "The real-road overlay is a thin grey line that disappears against the orange tubes and dark agar.",
+            "fix": "Draw the roads in a contrasting colour and weight."
+          },
+          {
+            "id": "poster-overlaps-tray",
+            "severity": "minor",
+            "where": "maplab-04-poster.png",
+            "what": "The poster preview's bottom edge overlaps the tool tray, whose labels show beneath it.",
+            "fix": "Hide the tray or dim it fully when the poster preview is open."
+          },
+          {
+            "id": "speed-label-drift",
+            "severity": "minor",
+            "where": "maplab 00:44",
+            "what": "The Max button label keeps changing (Max 79x, Max 169x, Max 192x), which reads like a bug.",
+            "fix": "Keep the button label fixed and show the measured speed elsewhere."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "menu",
+      "result": {
+        "scores": {
+          "visual": 8,
+          "clarity": 7,
+          "polish": 6,
+          "motion": 6,
+          "ui": 7,
+          "first": 5,
+          "audio": null,
+          "buy": 6
+        },
+        "overall": 64,
+        "summary": "The title screen is lovely: a moody night lab bench with a live culture under a lamp and a spiral lab notebook as the menu, with clear sections and real citations. The first impression is hurt by 20 seconds of loading card before anything happens, and another long load when an experiment is opened. Transitions look like simple cuts and fades from the sheets; smoothness cannot be judged from stills.",
+        "issues": [
+          {
+            "id": "long-cold-start-loading",
+            "severity": "major",
+            "where": "menu 00:00",
+            "what": "The game shows a loading card from 00:00 to about 00:18 before the menu appears.",
+            "fix": "Show the interactive menu immediately and warm up shaders in the background."
+          },
+          {
+            "id": "loading-on-every-mode-entry",
+            "severity": "major",
+            "where": "menu 01:16",
+            "what": "Opening an experiment brings up another 'Preparing the shaders' load of about 12 seconds.",
+            "fix": "Compile shaders once at startup and reuse them."
+          },
+          {
+            "id": "loading-card-ready-at-97",
+            "severity": "minor",
+            "where": "menu 00:16",
+            "what": "The loading card says 'Ready' while the bar shows 97%.",
+            "fix": "Only show Ready at 100% or drop the percentage."
+          },
+          {
+            "id": "loading-card-text-tiny",
+            "severity": "minor",
+            "where": "menu 00:04",
+            "what": "The loading status line and percentage are tiny and hard to read at 1080p.",
+            "fix": "Increase the status text size."
+          },
+          {
+            "id": "credits-raw-urls",
+            "severity": "minor",
+            "where": "menu 00:52",
+            "what": "Credits list raw asset URLs with long hash strings in very small type.",
+            "fix": "Show author and licence names and move links behind a single 'sources' link."
+          },
+          {
+            "id": "no-progress-markers",
+            "severity": "minor",
+            "where": "menu-03-experiments.png",
+            "what": "All nine experiments show the same SET UP button with no completed, medal or recommended-first marker.",
+            "fix": "Show medals earned and highlight the first experiment for new players."
+          },
+          {
+            "id": "vague-settings-controls",
+            "severity": "minor",
+            "where": "menu-02-settings.png",
+            "what": "'TEST AGAIN' has no explanation of what it tests, and the page header reads 'p. 41' on a two-page menu.",
+            "fix": "Label the button (for example 'Re-run graphics benchmark') and fix the page number."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "sandbox",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 5,
+          "polish": 5,
+          "motion": 6,
+          "ui": 5,
+          "first": 7,
+          "audio": null,
+          "buy": 6
+        },
+        "overall": 57,
+        "summary": "The free-play dish opens straight onto a striking amber vein network spreading toward oats, which is the best first look in the game. The tools are many but their effects are hard to read: painted light is a flat grey smear the tubes ignore, the status text claims pruning and eating the picture does not show, and the light box makes the organism nearly vanish. From the sheets growth looks continuous with no jumps, but frame pacing cannot be judged.",
+        "issues": [
+          {
+            "id": "lightbox-hides-organism",
+            "severity": "major",
+            "where": "sandbox-03-lightbox.png",
+            "what": "With the light box on in Bench view the slime almost disappears; the dish looks empty apart from tiny oat dots.",
+            "fix": "Render the organism as a strong dark silhouette when backlit."
+          },
+          {
+            "id": "light-paint-flat-smear",
+            "severity": "major",
+            "where": "sandbox-02-grown.png",
+            "what": "Projector light is an opaque flat grey sausage with hard edges, and tubes keep running straight through it, so it reads as a paint stroke the organism ignores.",
+            "fix": "Draw light as a soft glow and show the slime visibly retreating from it."
+          },
+          {
+            "id": "status-text-contradicts-picture",
+            "severity": "major",
+            "where": "sandbox-02-grown.png",
+            "what": "The card says unused tubes are being pruned while the dish is a uniform dense mesh; later it says all 10 oats are eaten bare (sandbox 01:48) while the oats still look whole at sandbox 02:12.",
+            "fix": "Make pruning and feeding visible (thinning tubes, oats darkening and shrinking) or change the text."
+          },
+          {
+            "id": "speed-buttons-cannot-be-honored",
+            "severity": "major",
+            "where": "sandbox-01-start.png",
+            "what": "10x is selected but the label says 'running at 6.3x, the top speed here'; Max is only about 6x, so after two and a half minutes the culture has only reached hour 14.",
+            "fix": "Hide speeds the machine cannot reach and optimise the sandbox sim."
+          },
+          {
+            "id": "tool-overload",
+            "severity": "major",
+            "where": "sandbox-01-start.png",
+            "what": "Eleven tools (Tablets, Bitter bridge, Fuse, Environment, Strains and more), a toy box, stress test, time-lapse and jargon overlays are all shown at once with no guidance.",
+            "fix": "Introduce tools a few at a time or give each a short hover explanation and an example."
+          },
+          {
+            "id": "tooltip-overlaps-buttons",
+            "severity": "minor",
+            "where": "sandbox-03-lightbox.png",
+            "what": "The light box tooltip covers the STRESS TEST button (clipped to 'RESS TEST'), and the speed tooltip covers the running line in sandbox-02-grown.png.",
+            "fix": "Place tooltips where they do not cover other controls."
+          },
+          {
+            "id": "sugar-halo-looks-like-lens",
+            "severity": "minor",
+            "where": "sandbox 01:04",
+            "what": "The sugar cube's gradient is drawn as a large glassy bubble that looks like a magnifier, not a spreading sweetness.",
+            "fix": "Show the gradient as a soft tinted diffusion on the agar."
+          },
+          {
+            "id": "toy-box-panel-covers-dish",
+            "severity": "minor",
+            "where": "sandbox 00:52",
+            "what": "The toy box drawer opens over the right side of the dish with very small labels.",
+            "fix": "Dock the drawer outside the dish and enlarge its text."
+          },
+          {
+            "id": "food-dye-effect-tiny",
+            "severity": "minor",
+            "where": "sandbox 01:40",
+            "what": "Food dye shows only as a small purple squiggle, while its info card covers the lower dish.",
+            "fix": "Make the dye pulse visibly along the tubes and move the card off the dish."
+          },
+          {
+            "id": "salt-crystals-invisible",
+            "severity": "minor",
+            "where": "sandbox 00:44",
+            "what": "Dropped salt is just a faint circle, easy to miss.",
+            "fix": "Render visible crystals with a clear repellent halo."
+          },
+          {
+            "id": "oats-not-engulfed",
+            "severity": "minor",
+            "where": "sandbox-02-grown.png",
+            "what": "Oats sit on top of the network as clean flakes; the slime never wraps or covers them.",
+            "fix": "Have tubes swell around and over oats they are feeding on."
+          }
+        ]
+      }
+    }
+  ],
+  "mean": {
+    "scores": {
+      "visual": 6.6,
+      "clarity": 4.8,
+      "polish": 4.4,
+      "motion": 5.8,
+      "ui": 6,
+      "first": 5.2,
+      "audio": null,
+      "buy": 5.2
+    },
+    "overall": 50.4,
+    "n": 5
+  },
+  "totalUsd": 0,
+  "skipped": []
+}
