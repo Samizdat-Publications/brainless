@@ -117,6 +117,8 @@ export class DyeFlowClient {
   lastStep = -1;
   /** Last flow: source and sink nodes, tubes extracted, worker ms, flowing cells (speed above 0.1) and the distance (dish units) from the drop to the nearest one. */
   last: { source: number; sinks: number[]; tubes: number; ms: number; flowing: number; nearest: number } | null = null;
+  /** Last flow field itself (half-res, fastest tube = 1): the microscope reads the speed in a clicked tube. */
+  field: { vx: Float32Array; vy: Float32Array; size: number } | null = null;
 
   get busy(): boolean { return this.inflight; }
 
@@ -145,6 +147,7 @@ export class DyeFlowClient {
       if (!('dye' in reply)) return false;
       if (sim.dye !== dye || !dye.active) return false;
       sim.uploadDyeFlow(reply.dye.vx, reply.dye.vy);
+      this.field = { vx: reply.dye.vx, vy: reply.dye.vy, size: sim.size / 2 };
       this.lastStep = th.step;
       const hw = sim.size / 2;
       let flowing = 0; let nearest = Infinity;

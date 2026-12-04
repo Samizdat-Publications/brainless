@@ -1,5 +1,5 @@
 // Shot list, flicker metric and perf (handoff/QA.md section 2, PLAN 2.4, STUDIO_PIPELINE 6).
-//   npm run qa:shots            S1, S2, S3 (M2), S4, S5 (M3), S9 and S10 (M4) at 2560x1440 plus flicker and perf
+//   npm run qa:shots            S1, S2, S3 (M2), S4, S5 (M3), S8 (M5), S6 and its reversal sequence (M7), S9 and S10 (M4) at 2560x1440 plus flicker and perf
 //   npm run qa:shots -- --only S2
 //   npm run qa:perf             perf only (growth preset, then the maze and Tokyo scenarios while consolidating)
 //   npm run qa:shots -- --only perfcons   perf while consolidating only
@@ -37,6 +37,15 @@ const SHOTS_M5 = [
   { id: 'S8', name: 'fruiting-bodies', out: 'qa/shots/m5', query: 'preset=growth&seed=3', actions: [{ run: 1600 }, { fruit: 80 }, { zoom: 6, px: -0.12, py: 0.03, snap: true }, { frames: 420, dt: 1 / 60 }] },
 ];
 SHOTS.push(...SHOTS_M5);
+// M7. S6: the microscope on a tube of the grown growth dish (the tube nearest 250 um wide: the 40x phase objective),
+// mid-reversal: the shuttle has just stopped and turned (phase a little past the zero of 0.12 + cos phase).
+const REV = Math.acos(-0.12);
+const S6_SETUP = [{ run: 1600 }, { frames: 10 }, { micro: { prefer: 250, phase: REV + 0.12 } }];
+SHOTS.push({ id: 'S6', name: 'microscope', out: 'qa/shots/m7', query: 'preset=growth&seed=3', actions: [...S6_SETUP, { frames: 40 }] });
+// S6 sequence: 8 frames across one reversal (fast one way, slowing, stopped, turning, fast the other way), 0.25 s apart.
+const S6_SEQ = Array.from({ length: 8 }, (_, k) => REV - 0.9 + (k * 1.8) / 7);
+SHOTS.push({ id: 'S6seq', name: 'reversal', out: 'qa/shots/m7/seq', query: 'preset=growth&seed=3', seq: true,
+  actions: [...S6_SETUP, { frames: 30 }, ...S6_SEQ.flatMap((ph, k) => [{ microPhase: ph }, { frames: 15 }, { shot: `qa/shots/m7/seq/S6-${String(k + 1).padStart(2, '0')}.png` }])] });
 // M4. S9: the game's main menu (app shell over the live bench dish), whole page with the DOM UI.
 const APP_SHOTS = [
   { id: 'S9', name: 'main-menu', out: 'qa/shots/m4', state: 'menu' },
@@ -49,8 +58,9 @@ const results = { date: new Date().toISOString(), size: [W, H], shots: [], flick
 if (!perfOnly) {
   for (const s of SHOTS) {
     if (only && !only.includes(s.id)) continue;
-    const path = `${s.out ?? OUT}/${s.id}-${s.name}.png`;
-    const r = await withLook(s.query, (page, errors) => runActions(page, [...s.actions, { shot: path }]).then((o) => ({ ...o, consoleErrors: errors.filter((e) => !e.includes('404')) })), { width: W, height: H });
+    const path = s.seq ? `${s.out}/` : `${s.out ?? OUT}/${s.id}-${s.name}.png`;
+    mkdirSync(s.out ?? OUT, { recursive: true });
+    const r = await withLook(s.query, (page, errors) => runActions(page, s.seq ? s.actions : [...s.actions, { shot: path }]).then((o) => ({ ...o, consoleErrors: errors.filter((e) => !e.includes('404')) })), { width: W, height: H });
     results.shots.push({ id: s.id, path, ...r.info, live: r.live, consoleErrors: r.consoleErrors });
     console.log(s.id, path, JSON.stringify(r.info));
   }

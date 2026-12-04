@@ -6,7 +6,7 @@ import './hud.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { hud, guidance, mode, resultsSlot, ALL_TOOLS, PANEL_TOOLS, LINE_TOOLS, type PillId, type PulseSchedule, type ToolId } from '../../app/state.ts';
 import { SPEEDS, clockParts, formatX } from '../../app/speed.ts';
-import { TOOL_KEY_OF, applyPulseSchedule, applyStrain, currentExperimentId, getCanvas, getLook, goToMenu, listExperiments, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, type CutLine } from '../../app/shell.ts';
+import { TOOL_KEY_OF, applyPulseSchedule, applyStrain, currentExperimentId, exitMicroscope, getCanvas, getLook, goToMenu, listExperiments, microHover, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, toggleMicroscope, type CutLine } from '../../app/shell.ts';
 import { dishToScreen, hasPulseHook } from '../../app/tools.ts';
 import { STRAINS } from '../../data/strains.ts';
 import { sfx } from '../../app/sfx.ts';
@@ -93,6 +93,7 @@ const PILLS: readonly { id: PillId; label: string; tip: string }[] = [
 
 function TopRight() {
   const v = hud.view.value; const lb = hud.lightBox.value;
+  const micro = hud.micro.value !== 'off';
   const o = hud.overlays.value; const avail = hud.pillsAvailable.value;
   const highways = getLook()?.level === 'highways';
   return (
@@ -100,9 +101,12 @@ function TopRight() {
       <div class="bl-views bl-card bl-paper">
         <Label>View</Label>
         <div class="bl-chips">
-          <Chip on={v === 'bench'} hotkey="1" onClick={() => setView('bench')}>Bench</Chip>
-          <Chip on={v === 'macro'} hotkey="2" onClick={() => setView('macro')}>Macro</Chip>
-          <Chip on={lb} hotkey="L" onClick={() => toggleLightBox()}>Light box</Chip>
+          <Chip on={!micro && v === 'bench'} hotkey="1" onClick={() => setView('bench')}>Bench</Chip>
+          <Chip on={!micro && v === 'macro'} hotkey="2" onClick={() => setView('macro')}>Macro</Chip>
+          <Chip on={!micro && lb} hotkey="L" disabled={micro} onClick={() => toggleLightBox()}>Light box</Chip>
+          <Tip text="Click a tube on the dish to watch the cytoplasm stream inside it, under a phase-contrast objective.">
+            <Chip on={micro} hotkey="3" onClick={() => { sfx('tap'); toggleMicroscope(); }}>Microscope</Chip>
+          </Tip>
         </div>
         <span class="bl-views-sep" />
         <Button quiet hotkey="Esc" onClick={() => goToMenu()}>Notebook</Button>
@@ -251,8 +255,8 @@ function ToolTray() {
           );
         })}
       </div>
-      <div class={cx('bl-tray-hint', tool && 'is-on')}>
-        {tool ? (PANEL_TOOLS.has(tool)
+      <div class={cx('bl-tray-hint', (tool || hud.micro.value === 'pick') && 'is-on')}>
+        {hud.micro.value === 'pick' ? <>Microscope: click a <b>tube</b> on the dish to look inside it. <span class="bl-key">Esc</span> cancels.</> : tool ? (PANEL_TOOLS.has(tool)
           ? <>Open: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} above. <span class="bl-key">Esc</span> closes it.</>
           : <>In hand: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} on the dish. <span class="bl-key">Esc</span> puts it down.</>) : 'Pick up a tool from the tray.'}
       </div>
@@ -264,6 +268,7 @@ function ToolTray() {
 function DishFx() {
   const layer = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
+  const scope = useRef<HTMLDivElement>(null);
   const [cut, setCut] = useState<CutLine | null>(null);
   useEffect(() => onDishFx((kind, x, y, c) => {
     if (kind === 'cut') { setCut(c ?? null); return; }
@@ -280,6 +285,12 @@ function DishFx() {
       const show = !!hud.tool.value && e.target === getCanvas();
       r.style.opacity = show ? '1' : '0';
       r.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+      // Microscope armed: an objective reticle that locks on over tubes.
+      const sc = scope.current; if (!sc) return;
+      const picking = hud.micro.value === 'pick' && e.target === getCanvas();
+      sc.style.opacity = picking ? '1' : '0';
+      sc.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+      sc.classList.toggle('is-tube', picking && microHover(e.clientX, e.clientY));
     };
     window.addEventListener('pointermove', move);
     return () => window.removeEventListener('pointermove', move);
@@ -288,6 +299,9 @@ function DishFx() {
   return (
     <div class="bl-fx" ref={layer}>
       <div ref={ring} class={cx('bl-cursor', t && `is-${t}`)}><span /></div>
+      <div ref={scope} class="bl-scope" aria-hidden="true">
+        <svg viewBox="-24 -24 48 48"><circle r="15" /><circle r="21" class="bl-scope-outer" /><line x1="-21" y1="0" x2="-9" y2="0" /><line x1="9" y1="0" x2="21" y2="0" /><line x1="0" y1="-21" x2="0" y2="-9" /><line x1="0" y1="9" x2="0" y2="21" /></svg>
+      </div>
       {cut && <svg class={cx('bl-cut', t && LINE_TOOLS.has(t) && `is-${t}`)}><line x1={cut.a.x} y1={cut.a.y} x2={cut.b.x} y2={cut.b.y} /></svg>}
     </div>
   );
@@ -316,9 +330,25 @@ function CityLabels() {
   return <div class="bl-labels" ref={box}>{places.map((n) => <span>{n.name}</span>)}</div>;
 }
 
-export function Hud() {
+/** Under the microscope: what you are looking at, and the way back. */
+function MicroCard() {
+  const m = hud.micro.value;
+  if (m !== 'on' && m !== 'enter') return null;
+  const t = getLook()?.microscope.tube;
   return (
-    <div class="bl-hud">
+    <div class="bl-micro-card bl-card bl-paper bl-enter">
+      <Label>Microscope</Label>
+      <p class="bl-micro-line">{t ? `A tube about ${Math.round(t.widthUm / 10) * 10} um wide under the ${t.objective.mag}x phase objective. The cytoplasm streams one way, slows, stops and turns back, about once every two minutes of sim time.` : 'Focusing.'}</p>
+      <Button quiet hotkey="Esc" onClick={() => exitMicroscope()}>Back to the dish</Button>
+    </div>
+  );
+}
+
+export function Hud() {
+  const m = hud.micro.value;
+  return (
+    <div class={cx('bl-hud', (m === 'enter' || m === 'on' || m === 'exit') && 'is-micro', m === 'pick' && 'is-pick')}>
+      <MicroCard />
       <DishFx />
       <CityLabels />
       {mode.value !== 'blob' && <GuidanceCard />}

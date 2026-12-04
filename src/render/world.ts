@@ -51,6 +51,10 @@ export class World {
   viewShift = 0;
   private viewShiftS = new Spring(0, 7);
   private pose: CameraPose;
+  /** M7 microscope dive: while set, the camera sits exactly on this pose (the microscope controller eases it). */
+  poseOverride: CameraPose | null = null;
+  /** M7 microscope: while set, render() draws this instead of the dish. */
+  altRender: (() => void) | null = null;
 
   constructor(private readonly opts: WorldOptions) {
     this.renderer = new THREE.WebGPURenderer({ canvas: opts.canvas, device: opts.device, antialias: false, alpha: false });
@@ -137,11 +141,14 @@ export class World {
     return tex;
   }
 
-  macroPose(): CameraPose {
+  macroPose(): CameraPose { return this.macroPoseAt(this.zoom, this.pan.x, this.pan.y); }
+
+  /** The Macro pose at any zoom and pan (the microscope dive goes far past the player's zoom range). */
+  macroPoseAt(zoom: number, panX: number, panY: number): CameraPose {
     // Top-down through a macro lens with a slight tilt, so the far rim falls out of focus.
-    const z = Math.max(1, this.zoom);
+    const z = Math.max(1, zoom);
     const h = 1.18 / z;
-    const tgt = new THREE.Vector3(this.pan.x, AGAR_TOP, this.pan.y);
+    const tgt = new THREE.Vector3(panX, AGAR_TOP, panY);
     const pos = new THREE.Vector3(tgt.x, AGAR_TOP + h * Math.cos(this.tilt), tgt.z + h * Math.sin(this.tilt));
     return { pos, target: tgt, fov: 38, focus: h, focalLength: 0.08 / z + 0.015, bokeh: 1.2 };
   }
@@ -173,7 +180,28 @@ export class World {
   }
   setLightBox(on: boolean): void { this.lightBoxTarget = on ? 1 : 0; }
 
-  private targetPose(): CameraPose { return this.view === 'bench' ? this.benchPose() : this.macroPose(); }
+  private targetPose(): CameraPose { return this.poseOverride ?? (this.view === 'bench' ? this.benchPose() : this.macroPose()); }
+
+  /** The camera pose right now (the springs' state). */
+  currentPose(): CameraPose {
+    const v = this.springs.map((s) => s.x);
+    return { pos: new THREE.Vector3(v[0], v[1], v[2]), target: new THREE.Vector3(v[3], v[4], v[5]), fov: v[6]!, focus: v[7]!, focalLength: v[8]!, bokeh: v[9]! };
+  }
+
+  /**
+   * Between two poses: the target moves linearly, the camera's distance to it in log space (so a 100x dive
+   * zooms at an even rate instead of rushing at the end), its direction by normalized lerp.
+   */
+  lerpPose(a: CameraPose, b: CameraPose, k: number): CameraPose {
+    const t = Math.min(1, Math.max(0, k));
+    const target = a.target.clone().lerp(b.target, t);
+    const oa = a.pos.clone().sub(a.target); const ob = b.pos.clone().sub(b.target);
+    const la = Math.max(1e-6, oa.length()); const lb = Math.max(1e-6, ob.length());
+    const dir = oa.divideScalar(la).lerp(ob.divideScalar(lb), t).normalize();
+    const len = Math.exp(Math.log(la) + (Math.log(lb) - Math.log(la)) * t);
+    const L = (x: number, y: number) => x + (y - x) * t;
+    return { pos: target.clone().add(dir.multiplyScalar(len)), target, fov: L(a.fov, b.fov), focus: len, focalLength: Math.exp(L(Math.log(a.focalLength), Math.log(b.focalLength))), bokeh: L(a.bokeh, b.bokeh) };
+  }
 
   private poseArray(p: CameraPose): number[] { return [p.pos.x, p.pos.y, p.pos.z, p.target.x, p.target.y, p.target.z, p.fov, p.focus, p.focalLength, p.bokeh]; }
 
@@ -209,7 +237,8 @@ export class World {
   update(dtReal: number): void {
     const dt = Math.min(0.1, dtReal);
     const a = this.poseArray(this.targetPose());
-    this.springs.forEach((s, i) => s.step(a[i]!, dt));
+    if (this.poseOverride) this.springs.forEach((s, i) => s.snap(a[i]!));
+    else this.springs.forEach((s, i) => s.step(a[i]!, dt));
     this.viewShiftS.step(this.viewShift, dt);
     this.applyCamera();
     const lb = Math.min(1, Math.max(0, this.lightBoxS.step(this.lightBoxTarget, dt)));
@@ -236,6 +265,7 @@ export class World {
   private plain: THREE.RenderPipeline | null = null;
   usePlain = false;
   render(): void {
+    if (this.altRender) { this.altRender(); return; }
     if (this.usePlain) {
       this.plain ??= makePost(this.renderer, this.scene, this.camera, false, this.post.uniforms).pipeline;
       // (the main pipeline is also TRAA-free by default; this one stays as the explicit ceiling)

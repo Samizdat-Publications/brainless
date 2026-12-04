@@ -3,7 +3,7 @@
 // vignette -> film grain -> blue-noise-ish dither (kills 8-bit banding in the gel gradients).
 import * as THREE from 'three/webgpu';
 import type { UF } from './floor.ts';
-import { pass, mrt, output, velocity, texture3D, uniform, float, vec2, vec3, vec4, mix, smoothstep, length, screenUV, screenCoordinate, renderOutput, hash, time, add, clamp, max, dot } from 'three/tsl';
+import { pass, mrt, output, velocity, texture3D, uniform, float, vec2, vec3, vec4, mix, smoothstep, length, screenUV, screenCoordinate, screenSize, renderOutput, hash, time, add, clamp, max, dot } from 'three/tsl';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { chromaticAberration } from 'three/addons/tsl/display/ChromaticAberrationNode.js';
@@ -25,6 +25,9 @@ export interface PostUniforms {
   dofMix: UF;
   /** 1 = temporal reprojection AA on; 0 = off (flicker-metric ceiling). */
   traaMix: UF;
+  /** M7 microscope transition: iris radius (1 = fully open, 0 = shut) and a fade to dark (1 = none). */
+  iris: UF;
+  fade: UF;
 }
 
 /** A 32^3 grade: lifted, slightly cool shadows, warm highlights, gentle saturation boost for yellow. */
@@ -68,7 +71,7 @@ export function makeGradeLut(size = 32): THREE.Data3DTexture {
 export function makePost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, useTraa = false, shared?: PostUniforms): { pipeline: THREE.RenderPipeline; uniforms: PostUniforms } {
   const U: PostUniforms = shared ?? {
     focus: uniform(1.0), focalLength: uniform(0.25), bokeh: uniform(1.0),
-    bloomStrength: uniform(0.12), vignette: uniform(0.35), grain: uniform(0.025), ca: uniform(0.06), lut: uniform(1.0), grainSeed: uniform(0), dither: uniform(1.0), dofMix: uniform(1.0), traaMix: uniform(1.0),
+    bloomStrength: uniform(0.12), vignette: uniform(0.35), grain: uniform(0.025), ca: uniform(0.06), lut: uniform(1.0), grainSeed: uniform(0), dither: uniform(1.0), dofMix: uniform(1.0), traaMix: uniform(1.0), iris: uniform(1.0), fade: uniform(1.0),
   };
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
@@ -96,7 +99,11 @@ export function makePost(renderer: THREE.WebGPURenderer, scene: THREE.Scene, cam
   const aberr = v4(chromaticAberration(graded, U.ca, vec2(0.5, 0.5), float(1.0)));
   const d = length(screenUV.sub(0.5).mul(vec2(1.0, 0.82)));
   const vig = mix(float(1), smoothstep(0.85, 0.25, d), U.vignette);
-  const base = vec3(aberr.rgb).mul(vig);
+  // Microscope dive: a soft-edged round iris closing on the frame centre, and a fade (reduce motion).
+  const irisSoft = screenSize.y.mul(0.012).add(1.0);
+  const irisR = mix(irisSoft.negate(), length(screenSize).mul(0.5).add(irisSoft.mul(2)), U.iris);
+  const iris = float(1).sub(smoothstep(irisR.sub(irisSoft), irisR.add(irisSoft), length(screenCoordinate.xy.sub(screenSize.mul(0.5)))));
+  const base = vec3(aberr.rgb).mul(vig).mul(iris).mul(U.fade);
   // Grain on luminance, stronger in the mids; plus a 1/255 triangular dither.
   const seed = U.grainSeed.add(time.mul(0.0));
   const pix = screenCoordinate.xy.floor();
