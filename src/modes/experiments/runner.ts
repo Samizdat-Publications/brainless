@@ -265,16 +265,22 @@ export class LevelRun {
       for (const lane of g?.lanes ?? []) { const [x, y] = centre(lane); sim.paint({ channel: 'light', shape: { circle: [x, y, 0.5 / side] }, value: o.value, mode: 'set' }); }
       this.params.labLight = o.value;
     } else if (this.kind === 'memory') {
-      // The start piece moved along the trap's axis; a coated dish gets its old slime back after the reset.
+      // The start piece moved along the trap's axis. At step 0 (the dish has not run yet) every lane is seeded
+      // again exactly as the scenario build seeds it, only at the new x, which is the swept d4-start variant.
       const tpl = this.params.laneTemplate as { inoculum?: { y?: number; radius?: number; agents?: number } } | undefined;
       const ino = { x: o.value, y: tpl?.inoculum?.y ?? 0.5, radius: tpl?.inoculum?.radius ?? 0.016, agents: tpl?.inoculum?.agents ?? 250 };
-      for (const g of run.laneGroups) {
+      if (sim.stepIndex === 0) {
+        sim.seedInoculum(run.laneGroups.flatMap((g) => g.lanes.map((lane) => ({ ...ino, lane }))));
+      } else {
+        // Fallback (a dish that has already stepped): reset each lane, and give a coated lane its old slime back.
         const rawGroups = (Array.isArray(this.params.laneGroups) ? this.params.laneGroups : []) as { name?: string; paint?: { channel?: string; value?: number }[] }[];
-        const coat = rawGroups.find((x) => x.name === g.name)?.paint ?? [];
-        for (const lane of g.lanes) {
-          sim.resetLane(lane, [ino], 0);
-          const [x, y] = centre(lane);
-          for (const p of coat) if (p.channel === 'slime' && typeof p.value === 'number') sim.paint({ channel: 'slime', shape: { circle: [x, y, 0.5 / side] }, value: p.value, mode: 'set' });
+        for (const g of run.laneGroups) {
+          const coat = rawGroups.find((x) => x.name === g.name)?.paint ?? [];
+          for (const lane of g.lanes) {
+            sim.resetLane(lane, [ino], 0);
+            const [x, y] = centre(lane);
+            for (const p of coat) if (p.channel === 'slime' && typeof p.value === 'number') sim.paint({ channel: 'slime', shape: { circle: [x, y, 0.5 / side] }, value: p.value, mode: 'set' });
+          }
         }
       }
     }
