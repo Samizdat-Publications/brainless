@@ -4,7 +4,8 @@
 import { useState } from 'preact/hooks';
 import { Button, Label, Pencil, Stamp, Tape, cx } from '../../ui/kit/kit.tsx';
 import { sfx } from '../../app/sfx.ts';
-import { bl, exportBlob, importBlob, leaveBlob, nameBlob, type BlobEvent, type BlobStatus } from './state.ts';
+import { bl, exportAwayVideo, exportBlob, importBlob, leaveBlob, nameBlob, replayTimelapse, skipTimelapse, type BlobEvent, type BlobStatus } from './state.ts';
+import type { CatchUpNote } from './catchup.ts';
 import './blob.css';
 
 const STATUS: Record<BlobStatus, { stamp: string; line: string }> = {
@@ -29,6 +30,10 @@ const EVENT_TEXT: Record<BlobEvent['kind'], string> = {
   sporulated: 'Sporulated',
   exported: 'Saved to a file',
   imported: 'Brought back from a file',
+  found: 'Found an oat',
+  finished: 'Finished an oat',
+  hungry: 'Ran out of food',
+  away: 'While you were away',
 };
 
 /** "Day 2, 05:14" from sim seconds (day 1 is the first sim day). */
@@ -104,6 +109,8 @@ function Panel() {
         </ol>
       </div>
       <div class="bl-blob-actions">
+        {bl.canReplay.value ? <Button quiet onClick={() => void replayTimelapse()} disabled={!!bl.busy.value}>Replay time-lapse</Button> : null}
+        {bl.canReplay.value ? <Button quiet onClick={() => void exportAwayVideo()} disabled={!!bl.busy.value} title="Save the time-lapse as an MP4 (a GIF where the browser cannot write H.264)">Export MP4 / GIF</Button> : null}
         <Button quiet onClick={() => void exportBlob()} disabled={!!bl.busy.value}>Export .blob</Button>
         <Button quiet onClick={() => void importBlob()} disabled={!!bl.busy.value}>Import .blob</Button>
       </div>
@@ -124,10 +131,82 @@ function Loading() {
   );
 }
 
+const daysText = (s: number) => { const d = s / 86400; return d >= 1 ? `${d.toFixed(d < 10 ? 1 : 0)} sim days` : `${(s / 3600).toFixed(1)} sim hours`; };
+const realText = (ms: number) => { const h = ms / 3600_000; return h >= 48 ? `${Math.round(h / 24)} days` : h >= 1 ? `${h.toFixed(h < 10 ? 1 : 0)} hours` : `${Math.round(ms / 60_000)} minutes`; };
+
+/** The calm card while the time away is simulated: real progress through the sim days. */
+function CatchUpCard() {
+  const p = bl.catchup.value;
+  const rec = bl.record.value;
+  if (!rec) return null;
+  if (!p) {
+    // the time-lapse export drives the dish itself; only its progress shows
+    return bl.busy.value ? <div class="bl-blob-center"><div class="bl-blob-name bl-blob-away bl-card bl-paper bl-index"><Label>While you were away</Label><p class="bl-blob-body">{bl.busy.value}...</p></div></div> : null;
+  }
+  const frac = p.simTotal > 0 ? Math.min(1, p.simDone / p.simTotal) : 0;
+  const away = Date.now() - rec.lastSeen;
+  const line = p.phase === 'prepare' ? 'Setting the dish under the time-lapse camera...'
+    : p.phase === 'return' ? 'Lifting the lid...'
+    : `${simStamp(rec.simSeconds + p.simDone)} on the bench`;
+  return (
+    <div class="bl-blob-center">
+      <div class="bl-blob-name bl-blob-away bl-card bl-paper bl-index bl-enter" data-blob-catchup>
+        <Tape x="40%" y="-0.7rem" angle={2} />
+        <div class="bl-blob-head"><Label>While you were away</Label><Stamp angle={-4}>{daysText(p.simTotal)}</Stamp></div>
+        <h2 class="bl-h2">{rec.name} kept living</h2>
+        <p class="bl-blob-body">You were gone about {realText(Math.max(0, away))}. On the bench that is {daysText(p.simTotal)}, and the culture is living through it now.</p>
+        <div class="bl-blob-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frac * 100)}>
+          <span style={{ width: `${(frac * 100).toFixed(1)}%` }} />
+        </div>
+        <div class="bl-blob-meter-line"><span>{line}</span><span>{Math.round(frac * 100)}%</span></div>
+      </div>
+    </div>
+  );
+}
+
+function noteText(n: CatchUpNote): string {
+  const base = EVENT_TEXT[n.kind];
+  return n.note ? `${base}, ${n.note}` : base;
+}
+
+/** Overlay on the time-lapse: name, day counter, the moments as small notes, skip and replay. */
+function TimelapseOverlay() {
+  const t = bl.timelapse.value;
+  const rec = bl.record.value;
+  const res = bl.away.value;
+  if (!t || !rec) return null;
+  const seen = (res?.notes ?? []).filter((n) => n.simSeconds <= t.simSeconds + 1);
+  // one note at a time: the latest moment the playback has passed, the one before it faded behind
+  const note = seen[seen.length - 1];
+  const prev = seen[seen.length - 2];
+  return (
+    <div class={cx('bl-tl', t.easing && 'is-easing')} data-blob-timelapse>
+      <div class="bl-tl-card bl-card bl-paper bl-index">
+        <Tape x="9rem" y="-0.7rem" angle={3} />
+        <div class="bl-blob-head"><Label>While you were away</Label><Stamp angle={-4}>Time-lapse</Stamp></div>
+        <div class="bl-tl-name">{rec.name}</div>
+        <div class="bl-tl-day" data-tl-day>{simStamp(t.simSeconds)}</div>
+        <div class="bl-tl-track"><span style={{ width: `${(t.u * 100).toFixed(1)}%` }} /></div>
+        <div class="bl-tl-notes">
+          {prev ? <div class="bl-tl-note is-prev" key={`p-${prev.simSeconds}-${prev.kind}`}><span class="bl-tl-when">{simStamp(prev.simSeconds)}</span><span class="bl-tl-text">{noteText(prev)}</span></div> : null}
+          {note ? <div class="bl-tl-note" key={`n-${note.simSeconds}-${note.kind}`}><span class="bl-tl-when">{simStamp(note.simSeconds)}</span><span class="bl-tl-text">{noteText(note)}</span></div>
+            : <div class="bl-tl-note is-empty"><span class="bl-tl-text">Watching the dish...</span></div>}
+        </div>
+        <div class="bl-blob-actions bl-tl-actions">
+          <Button quiet onClick={() => void replayTimelapse()} disabled={!!bl.busy.value}>Replay</Button>
+          <Button quiet onClick={() => void exportAwayVideo()} disabled={!!bl.busy.value || t.easing}>{bl.busy.value ? `${bl.busy.value}...` : 'Export MP4 / GIF'}</Button>
+          <Button onClick={() => skipTimelapse()} disabled={t.easing || !!bl.busy.value}>Skip</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function BlobLayer() {
   const p = bl.phase.value;
   if (p === 'naming') return <NameCard />;
   if (p === 'loading' || p === 'error') return <Loading />;
+  if (p === 'away') return bl.timelapse.value ? <TimelapseOverlay /> : <CatchUpCard />;
   if (p === 'live') return <Panel />;
   return null;
 }

@@ -147,6 +147,13 @@ export interface LookShellApi {
    * speed sees exactly the run its detector was tuned on.
    */
   externalStepping: boolean;
+  /**
+   * Replaces the sim's thickness export for drawn frames (The Blob's time-lapse writes recorded keyframes
+   * into sim.thickness here); null = the normal export.
+   */
+  exportOverride: ((enc: GPUCommandEncoder) => void) | null;
+  /** Real seconds between drawn frames (0 = every frame); a long GPU job raises it to keep the queue free. */
+  minDrawInterval: number;
   /** Sim food ids drawn as tablets or salt instead of oats (the tray marks the food it places). */
   readonly foodKinds: Map<number, FoodKind>;
   /** Named places for city labels (Tokyo towns, a country's urban areas), dish units. */
@@ -379,7 +386,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
     simRate: null, maxSpf: 160, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
-    consolidationListeners: new Set(), externalStepping: false, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
+    consolidationListeners: new Set(), externalStepping: false, exportOverride: null, minDrawInterval: 0, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
       for (const n of ['mst', 'gabriel', 'rng', 'delaunay'] as const) if (overlay.has(n)) overlay.setLayer(n, proximity[n]!(towns()), OVERLAY_STYLE[n]);
@@ -543,7 +550,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     // full frame (export, gel, scene) on a 2048 field sits in that queue: the lab levels (2048, many
     // updates) stepped about 25 times slower than the harness. Draw at most 5 times a second then.
     sinceDraw += dt;
-    if (api.externalStepping && stepping > 0 && sinceDraw < 0.2) { frameNo++; api.onFrame?.(dt); return; }
+    if ((api.externalStepping && stepping > 0 && sinceDraw < 0.2) || sinceDraw < api.minDrawInterval) { frameNo++; api.onFrame?.(dt); return; }
     const drawDt = sinceDraw; sinceDraw = 0;
     // Level presets: scenario events land on their exact tick (the frame's steps stop short of them).
     if (!api.paused && !api.externalStepping) run?.applyDueGpuEvents();
@@ -559,7 +566,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (api.externalStepping) steps = 0;
     const enc = device.createCommandEncoder();
     if (!api.paused && steps > 0) sim.encodeSteps(enc, steps, prof);
-    sim.encodeExport(enc, prof);
+    if (api.exportOverride) api.exportOverride(enc); else sim.encodeExport(enc, prof);
     const dye = sim.dye;
     if (dye && (dye.active || dye.exportDirty)) dye.encodeExport(enc, dyeTex);
     gel.encode(enc, drawDt, prof?.writes('gel'));
