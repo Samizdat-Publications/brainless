@@ -441,3 +441,34 @@ Appended by `npm run critic`. Anything the critic scored 3 or less on any rubric
   - LATER BUILD placeholder badges present on Map Lab and The Blob menu entries
   - Notebook UI floats unnaturally in front of 3D bench background rather than resting physically on the desk surface, harming store page appeal
 
+### 2026-12-04 critic/S1-bench.png
+- Low scores: (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - Stack of plastic lids or dishes to the left of the lamp base appears semi-transparent and overlaps awkwardly with the mug and lamp base
+  - Lack of gameplay context or UI makes it feel more like an empty 3D render than a store page ready game screenshot
+
+### 2026-12-04 critic/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels completely flat with no noticeable directional key light or cast shadows beneath the oats and veins
+  - sterile composition without HUD, context, or visual drama makes it weak for a primary store page screenshot
+
+### 2026-12-04 critic/S5-maze.png
+- Low scores: (g) nothing overlapping or clipped: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - maze outline lines look like flat 2D overlays that clip awkwardly through walls near the bottom right
+  - dark rounded chambers on the left and bottom feel detached and visually muddy compared to the main petri dish
+  - lacks UI context or narrative framing making it weak as a standalone store page screenshot
+
+### 2026-12-04 critic3/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting is flat and washed out across the petri dish base with weak depth or shadowing under the oats and vein network
+  - framing is overly sparse and lacks UI or lab context to look compelling on a store page
+
+### 2026-12-04 critic3/S3-lightbox-network.png
+- Low scores: (d) lighting has a clear key light and depth: 3; (h) would this look good as a screenshot on a store page?: 3
+- Issues:
+  - lighting feels flat across the agar plate and lacks distinct shadows or specular highlights on the oat flakes
+  - composition feels sterile and bare for a store page screenshot with no UI or contextual framing
+

@@ -2534,6 +2534,42 @@
       "output": "qa/critic/r00/gemini.json",
       "status": "draft",
       "notes": "4 tour(s): menu, level, sandbox, maplab"
+    },
+    {
+      "id": "critic-2026-12-04T07-07-32-987Z",
+      "date": "2026-12-04",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m8/organism/critic",
+      "usd": 0.006664,
+      "output": "qa/results/critic-m8-organism.json",
+      "status": "draft",
+      "notes": "4 shot(s)",
+      "milestone": "M8"
+    },
+    {
+      "id": "critic-2026-12-04T07-13-16-665Z",
+      "date": "2026-12-04",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m8/organism/critic3",
+      "usd": 0.001686,
+      "output": "qa/results/critic-m8-organism-s3.json",
+      "status": "draft",
+      "notes": "1 shot(s)",
+      "milestone": "M8"
+    },
+    {
+      "id": "critic-2026-12-04T07-14-27-592Z",
+      "date": "2026-12-04",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m8/organism/critic3",
+      "usd": 0.001662,
+      "output": "qa/results/critic-m8-organism-s3b.json",
+      "status": "draft",
+      "notes": "1 shot(s)",
+      "milestone": "M8"
     }
   ]
 }
