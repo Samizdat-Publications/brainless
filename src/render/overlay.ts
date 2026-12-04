@@ -23,6 +23,8 @@ export interface LayerStyle {
   /** Pale casing under the line (width + casing px). 0 or undefined = none. */
   casing?: number;
   casingAlpha?: number;
+  /** Casing color (default paper). */
+  casingColor?: number;
 }
 
 type UF = THREE.UniformNode<'float', number>;
@@ -32,6 +34,8 @@ interface Layer {
   meshes: THREE.Mesh[];
   geo: THREE.InstancedBufferGeometry | null;
   visible: boolean;
+  /** The graph drawn (kept so a palette change can restyle the layer). */
+  graph: Graph | null;
 }
 
 const LIFT = 0.0045; // above the tallest gel (floor height 0.003 times a small swell)
@@ -58,6 +62,12 @@ export class NetworkOverlay {
   has(name: string): boolean { return this.layers.has(name); }
   isOn(name: string): boolean { return this.layers.get(name)?.visible ?? false; }
 
+  /** Redraws a layer's current graph in a new style (M8 colorblind palette). */
+  restyle(name: string, style: LayerStyle): void {
+    const l = this.layers.get(name);
+    if (l) this.setLayer(name, l.graph, style);
+  }
+
   setVisible(name: string, on: boolean): void {
     const l = this.layers.get(name);
     if (l) { l.visible = on; l.group.visible = on; }
@@ -67,7 +77,7 @@ export class NetworkOverlay {
   setLayer(name: string, graph: Graph | null, style: LayerStyle): void {
     let l = this.layers.get(name);
     if (!l) {
-      l = { group: new THREE.Group(), meshes: [], geo: null, visible: true };
+      l = { group: new THREE.Group(), meshes: [], geo: null, visible: true, graph: null };
       l.group.name = `overlay-${name}`;
       this.layers.set(name, l);
       this.group.add(l.group);
@@ -76,12 +86,13 @@ export class NetworkOverlay {
     l.meshes = [];
     l.geo?.dispose();
     l.geo = null;
+    l.graph = graph;
     if (!graph || graph.edges.length === 0) return;
     const geo = this.buildGeometry(graph);
     l.geo = geo;
     const order = 10 + this.layers.size * 2;
     if (style.casing) {
-      const c = new THREE.Mesh(geo, this.material(OVERLAY_COLORS.paper, style.width + style.casing, style.casingAlpha ?? 0.45));
+      const c = new THREE.Mesh(geo, this.material(style.casingColor ?? OVERLAY_COLORS.paper, style.width + style.casing, style.casingAlpha ?? 0.45));
       c.frustumCulled = false; c.renderOrder = order;
       l.meshes.push(c); l.group.add(c);
     }

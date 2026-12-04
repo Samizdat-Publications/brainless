@@ -29,6 +29,7 @@
     "qa:stl": "node tools/qa/stl-check.mjs",
     "qa:blob": "node tools/qa/blob.mjs",
     "qa:recorder": "node tools/qa/recorder.mjs",
+    "qa:polish": "node tools/qa/polish.mjs",
     "qa:film": "node tools/qa/film.mjs",
     "critic:blind": "tsx tools/critic/blind/gemini.ts"
   },

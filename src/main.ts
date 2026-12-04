@@ -11,6 +11,15 @@ function show(text: string): void {
   if (app) app.textContent = text;
 }
 
+/** The static loading backdrop from index.html (M8 S1); the game's loading screen takes over from it. */
+function dropBootScreen(fade = false): void {
+  const b = document.getElementById('boot');
+  if (!b) return;
+  if (!fade) { b.remove(); return; }
+  b.classList.add('is-gone');
+  window.setTimeout(() => b.remove(), 450);
+}
+
 async function boot(): Promise<void> {
   let params;
   try {
@@ -23,10 +32,11 @@ async function boot(): Promise<void> {
   }
   if (!params) {
     const q = new URLSearchParams(window.location.search);
-    if (q.get('look') === '1' || q.has('preset')) await bootLook();
+    if (q.get('look') === '1' || q.has('preset')) { dropBootScreen(); await bootLook(); }
     else await bootGame();
     return;
   }
+  dropBootScreen();
   const p = params;
   // Scenario kinds and detectors register themselves on import.
   await import('./sim/dummy/counter');
@@ -46,7 +56,7 @@ async function bootGame(): Promise<void> {
   const root = document.getElementById('ui');
   if (!canvas || !root) { show('BRAINLESS'); return; }
   const { bootApp } = await import('./app/index.tsx');
-  await bootApp(root, canvas);
+  await bootApp(root, canvas, () => dropBootScreen(true));
 }
 
 async function bootLook(): Promise<void> {

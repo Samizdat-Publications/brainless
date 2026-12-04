@@ -54,10 +54,15 @@ Persistence for long-lived GPU simulations (one import: `src/core/save/index.ts`
 - GIF: gifenc in a module worker. Frames are reduced to RGB565 and stored deflated (CompressionStream); one palette per clip from a histogram of every frame (`ColorHistogram`, rare colors keep a vote), a 65536-entry nearest-color lookup (`buildLut565`), infinite loop. After the first frame only changed pixels are written (`deltaFrame`: unchanged pixels use a reserved transparent index with "do not dispose"), which keeps a 10 s clip at a few MB.
 - Dependencies: `mediabunny` and `gifenc` (pinned). No three, nothing game-specific: captions, fades and what to step live in the game.
 
+## input
+- `new KeyBindings<A>(defaults, storageKey?, storage?)`: the game names its actions and default keys (`Record<A, string[]>`, primary first). `actionFor(event.key)`, `primary(a)`, `keys(a)`, `rebind(a, key)` (a key held by another action swaps with this action's old primary; reserved keys such as Escape, Tab and Enter are refused), `reset(a?)`, `isDefault()`, `snapshot()`, `onChange(f)`. Only the differences from the defaults are stored (`serialize`, `deserialize`), so new defaults reach old saves; malformed entries are dropped.
+- `normalizeKey(key)` (single characters lower-cased, the space bar as `Space`), `keyLabel(key)` for hints, `browserStorage()` (guarded localStorage or null), `RESERVED_KEYS`.
+
 ## Not in core yet (planned)
-`input` (pointer and key rebinding, M4). The readback ring may move from `harness` to `gpu` when a second user needs it.
+Pointer rebinding. The readback ring may move from `harness` to `gpu` when a second user needs it.
 
 ## Changelog
 - 1.0.0 (M1 freeze): first frozen API.
 - 1.1.0 (M7): `save` added (GPU capture and restore, state codec, snapshot container, IndexedDB store, snapshot scheduler, device-loss hook, file helpers). New dependency: fflate 0.8.3.
 - 1.2.0 (M7): `recorder` added (MP4 through WebCodecs and Mediabunny, GIF through gifenc in a worker, fixed-fps timing helpers). New dependencies: mediabunny and gifenc (pinned).
+- 1.3.0 (M8): `input` added (key rebinding with swap-on-conflict and diff persistence). No new dependencies.

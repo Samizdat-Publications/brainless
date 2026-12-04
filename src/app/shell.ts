@@ -4,9 +4,12 @@
 import { effect } from '@preact/signals';
 import type { Look } from './tools.ts';
 import { ToolApplier, screenToDish, type DishPoint } from './tools.ts';
-import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, SANDBOX_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
+import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, SANDBOX_TOOLS, hud, loading, menuPage, mode, prefersReducedMotion, renderScaleOf, resultsSlot, settings, updateSettings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
 import { AchievedMeter, adaptStepCap, simRateFor, type SpeedId } from './speed.ts';
-import { sfx, shot } from './sfx.ts';
+import { mazeWall, organismSense, petriLid, sfx, shot } from './sfx.ts';
+import { TOOL_ACTIONS, keys, keysVersion, type GameAction } from './keys.ts';
+import { keyLabel } from '../core/input/index.ts';
+import { needsBenchmark, runBenchmark, tierForMs } from './quality.ts';
 import type { AttackKind } from './stress.ts';
 import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
 import { BLOB_DEFAULT_SPEED } from '../data/blob.ts';
@@ -64,12 +67,14 @@ export function getCanvas(): HTMLCanvasElement | null { return canvas; }
 export function currentExperimentId(): string | null { return currentExperiment; }
 
 /** URL params the app forwards to every dish (QA sizes, seeds). */
-const FORWARD = ['w', 'h', 'cap', 'size'];
+const FORWARD = ['w', 'h', 'cap', 'size', 'asyncpipe'];
 function dishQuery(q: string): string {
   const out = new URLSearchParams(q);
   const page = new URLSearchParams(location.search);
   for (const k of FORWARD) if (page.has(k) && !out.has(k)) out.set(k, page.get(k)!);
   out.set('results', '0');
+  // M8 S2: every dish opens on the desk; the run mode then eases the camera down into it.
+  out.set('view', 'bench');
   return out.toString();
 }
 
@@ -80,6 +85,8 @@ const STAGE_TEXT: Record<string, string> = {
   scene: 'Setting up the dish',
   assets: 'Laying out the bench',
   warm: 'Letting the culture grow',
+  compile: 'Preparing the shaders',
+  bench: 'Timing the graphics card',
   ready: 'Ready',
 };
 export const stageText = (k: string): string => STAGE_TEXT[k] ?? k;
@@ -101,10 +108,11 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
     const { startLook } = await import('../render/look.ts');
     const l = await startLook(canvas, null, {
       query: q,
-      onProgress: (stage, frac) => { loading.value = { ...loading.value, stage, frac }; },
+      // Progress only moves forward (a stage that discovers more work never pulls the bar back).
+      onProgress: (stage, frac) => { loading.value = { ...loading.value, stage, frac: Math.max(loading.value.frac, frac) }; },
     });
     l.keysEnabled = false; // the app owns the keyboard
-    l.setRenderScale(RENDER_SCALE[settings.value.quality]);
+    applyDisplaySettings(l);
     l.onFrame = (dt) => tick(l, dt);
     look = l; applier = new ToolApplier(l); currentDish = q;
     l.microscope.onChange = (s) => {
@@ -118,12 +126,16 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
     meter.reset();
     applyModeToLook();
     applyOverlays();
+    // First run (or ?bench=1): the 3 s quality benchmark, behind the loading screen.
+    if (needsBenchmark(settings.value)) await benchmarkQuality(l, true);
     loading.value = { ...loading.value, frac: 1, stage: 'ready', visible: false };
+    petriLid();
     return l;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error(e);
-    loading.value = { ...loading.value, visible: true, error: msg };
+    // No adapter (blocked driver, a VM): the same page as a browser without WebGPU.
+    loading.value = { ...loading.value, visible: true, error: /WebGPU (is not available|adapter)/.test(msg) ? 'webgpu' : msg };
     return null;
   }
 }
@@ -145,6 +157,8 @@ function applyModeToLook(): void {
   look.world.viewShift = m === 'menu' ? 0.2 : m === 'beat' ? BEAT_VIEW_SHIFT : run ? 0 : 0.12;
   if (!run) { look.world.setView('bench'); look.world.setLightBox(false); }
   else { look.world.setView(hud.view.value); look.world.setLightBox(hud.lightBox.value); }
+  // Reduce motion: cut straight to the new framing instead of the eased camera move.
+  if (prefersReducedMotion()) look.world.snapCamera();
   applySpeed();
 }
 
@@ -162,11 +176,12 @@ export async function boot(c: HTMLCanvasElement): Promise<void> {
   installInput();
   effect(() => { void mode.value; void hud.speed.value; void hud.view.value; void hud.lightBox.value; applyModeToLook(); });
   effect(() => { void hud.overlays.value; applyOverlays(); });
-  effect(() => { const s = RENDER_SCALE[settings.value.quality]; look?.setRenderScale(s); });
-  effect(() => { document.documentElement.classList.toggle('bl-reduce-motion', settings.value.reduceMotion); });
+  effect(() => { void settings.value; if (look) applyDisplaySettings(look); });
+  effect(() => { document.documentElement.classList.toggle('bl-reduce-motion', prefersReducedMotion()); });
+  installResume();
   // Microscope armed: the HUD draws an objective reticle in place of the pointer.
   effect(() => { if (canvas) canvas.style.cursor = hud.micro.value === 'pick' ? 'none' : ''; });
-  if (!('gpu' in navigator)) {
+  if (!(await webgpuUsable())) {
     loading.value = { ...loading.value, visible: true, error: 'webgpu' };
     return;
   }
@@ -358,7 +373,23 @@ function tick(l: Look, dt: number): void {
   }
   guideClock += dt;
   if (guideClock >= 0.5) { guideClock = 0; hud.autoGuidance.value = readPhase(l); }
+  orgClock += dt;
+  if (orgClock >= 0.25) { senseOrganism(l, orgClock); orgClock = 0; }
   for (const cb of frameCbs) cb(l, dt);
+}
+
+// ---------- M8 S7: organism sonification feed ----------
+let orgClock = 0; let orgAlive = -1; let orgSim = 0; let orgGrowth = 0;
+function senseOrganism(l: Look, dt: number): void {
+  const alive = l.sim.aliveTotal; const cap = Math.max(1, l.sim.agents.capacity);
+  const simDt = l.sim.simSeconds - orgSim; orgSim = l.sim.simSeconds;
+  const g = orgAlive > 0 && dt > 0 ? (alive - orgAlive) / Math.max(1, orgAlive) / dt : 0;
+  orgAlive = alive;
+  orgGrowth = orgGrowth * 0.7 + g * 0.3;
+  const m = mode.value;
+  const micro = hud.micro.value === 'on';
+  const closeness = !isRunMode(m) ? (m === 'menu' ? 0.35 : 0.2) : micro ? 1.3 : hud.view.value === 'macro' ? 1 : 0.6;
+  organismSense({ density: Math.min(1, alive / cap), growth: orgGrowth, rate: l.paused ? 0 : Math.max(0, simDt / dt), simSeconds: l.sim.simSeconds, closeness });
 }
 
 let lastPhase = '';
@@ -396,8 +427,12 @@ let toolHook: ((tool: ToolId, p: DishPoint) => boolean) | null = null;
 /** Level scripts: handle a tool click on the dish (return true to skip the tool's default effect). */
 export function setToolHook(fn: ((tool: ToolId, p: DishPoint) => boolean) | null): void { toolHook = fn; }
 
-const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel', y: 'tablets', u: 'bridge', i: 'fuse', o: 'env', p: 'strain', a: 'dye' };
+/** Key hint per tool (the HUD's tray labels); kept in step with the player's bindings (src/app/keys.ts). */
 export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T', tablets: 'Y', bridge: 'U', fuse: 'I', env: 'O', strain: 'P', dye: 'A' };
+function syncToolHints(): void { void keysVersion.value; for (const t of TOOL_ACTIONS) TOOL_KEY_OF[t] = keyLabel(keys.primary(t)); }
+syncToolHints();
+keys.onChange(syncToolHints);
+const TOOL_SET: ReadonlySet<string> = new Set(TOOL_ACTIONS);
 
 // ---------- live stress test (M5 task 9): the panel hears every attack made with the tools ----------
 const attackCbs = new Set<(kind: AttackKind, simSeconds: number) => void>();
@@ -466,7 +501,7 @@ function installInput(): void {
     const p = screenToDish(look, canvas, e.clientX, e.clientY);
     if (!p) { fx('flash', e.clientX, e.clientY); return; }
     // A level script may take the click instead (the maze's food blocks snap to the exits).
-    if (toolHook?.(tool, p)) { hud.toolUses.value++; sfx('drop'); fx('flash', e.clientX, e.clientY); return; }
+    if (toolHook?.(tool, p)) { hud.toolUses.value++; if (look.level === 'maze') mazeWall(); else sfx('drop'); fx('flash', e.clientX, e.clientY); return; }
     canvas.setPointerCapture(e.pointerId);
     active = { tool, last: p, start: p, sx: e.clientX, sy: e.clientY, id: e.pointerId };
     if (!LINE_TOOLS.has(tool)) {
@@ -508,25 +543,89 @@ function installInput(): void {
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const m = mode.value;
+    if (keyCapture && e.key !== 'Escape') return; // the settings page is listening for a new key
     if (e.key === 'Escape') {
+      if (keyCapture) return;
       if (hud.micro.value !== 'off') { exitMicroscope(); sfx('page'); return; }
       if (isRunMode(m) && hud.tool.value) { hud.tool.value = null; return; }
       if (m === 'menu' && menuPage.value !== 'home') { menuPage.value = 'home'; sfx('page'); return; }
       if (m !== 'menu' && m !== 'boot') { goToMenu(); sfx('page'); }
       return;
     }
-    if (!isRunMode(m)) return;
-    const k = e.key.toLowerCase();
-    if (k === '1') setView('bench');
-    else if (k === '2') setView('macro');
-    else if (k === '3' || k === 'm') toggleMicroscope();
-    else if (k === 'l') toggleLightBox();
-    else if (e.key === ' ') {
+    if (!isRunMode(m) || keyCapture) return;
+    const a: GameAction | null = keys.actionFor(e.key);
+    if (!a) return;
+    if (a === 'viewBench') setView('bench');
+    else if (a === 'viewMacro') setView('macro');
+    else if (a === 'microscope') toggleMicroscope();
+    else if (a === 'lightBox') toggleLightBox();
+    else if (a === 'pause') {
       e.preventDefault();
       if (hud.speed.value === 'pause') setSpeed(speedBeforePause);
       else { speedBeforePause = hud.speed.value; setSpeed('pause'); }
-    } else if (TOOL_KEYS[k]) selectTool(TOOL_KEYS[k]!);
+    } else if (TOOL_SET.has(a)) selectTool(a as ToolId);
     else return;
     sfx('tick');
+  });
+}
+
+// ---------- M8 settings: display, quality benchmark, key capture ----------
+/** Render scale, frame cap and overlay palette from the settings, on the live dish. */
+function applyDisplaySettings(l: Look): void {
+  const s = settings.value;
+  l.setRenderScale(renderScaleOf(s));
+  l.minFrameMs = s.frameCap > 0 ? 1000 / s.frameCap : 0;
+  l.setOverlayPalette(s.colorblind ? 'colorblind' : 'default');
+}
+
+export const benchState = { running: false };
+/**
+ * The 3 s quality benchmark (STUDIO_PIPELINE 6.4) on the live dish: times whole frames (sim, gel,
+ * scene, post, awaited on the GPU) at the High scale and picks Low, Medium, High or Ultra. During
+ * loading it reports into the loading screen; from the settings page it runs over the menu.
+ */
+export async function benchmarkQuality(l: Look | null = look, inLoading = false): Promise<number | null> {
+  if (!l || benchState.running) return null;
+  benchState.running = true;
+  try {
+    const ms = await runBenchmark(l, 3, (f) => { if (inLoading) loading.value = { ...loading.value, stage: 'bench', frac: 0.97 + 0.025 * f }; });
+    if (ms !== null) updateSettings({ benchMs: ms, quality: tierForMs(ms), qualitySource: 'auto' });
+    return ms;
+  } finally {
+    benchState.running = false;
+    applyDisplaySettings(l);
+  }
+}
+
+/** True when WebGPU can run here (?nogpu=1 forces the unavailable page for QA). */
+async function webgpuUsable(): Promise<boolean> {
+  if (new URLSearchParams(location.search).get('nogpu') === '1') return false;
+  const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
+  if (!gpu) return false;
+  try { return !!(await gpu.requestAdapter({ powerPreference: 'high-performance' })); } catch { return false; }
+}
+
+/** While the settings page waits for a new key, the game ignores the keyboard. */
+let keyCapture = false;
+export function setKeyCapture(on: boolean): void { keyCapture = on; }
+
+// ---------- M8 S8: tab-away and refocus ----------
+/**
+ * Hidden tabs get no animation frames, so the dish simply stops (the frame step is clamped to 0.1 s and
+ * the audio context suspends). On return: the achieved-speed meter restarts (no spike from the gap),
+ * the canvas is re-fitted (the window may have changed size meanwhile) and the camera and speed are
+ * re-applied. Counts are kept for QA.
+ */
+export const resumeStats = { hidden: 0, shown: 0, lastHiddenMs: 0 };
+function installResume(): void {
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); resumeStats.hidden++; organismSense(null); return; }
+    resumeStats.shown++;
+    resumeStats.lastHiddenMs = hiddenAt ? performance.now() - hiddenAt : 0;
+    meter.reset();
+    orgAlive = -1;
+    window.dispatchEvent(new Event('resize'));
+    applyModeToLook();
   });
 }

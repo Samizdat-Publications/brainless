@@ -34,8 +34,20 @@ function headless() {
 }
 
 /** Installed Chrome on the high-performance adapter (the RTX 5070 Ti Laptop GPU on this PC). */
-export function launchChrome() {
-  return chromium.launch({ channel: channel(), headless: headless(), args: [...gpuArgs(), '--force_high_performance_gpu'] });
+export function launchChrome(opts = {}) {
+  const head = opts.headed ? false : headless();
+  return chromium.launch({ channel: channel(), headless: head, args: [...gpuArgs(), '--force_high_performance_gpu', ...(opts.args ?? [])] });
+}
+
+/**
+ * Installed Chrome with a persistent profile in `dir` (the GPU shader disk cache survives between
+ * launches, as it does for a real player's second visit). Returns a BrowserContext.
+ */
+export function launchChromePersistent(dir, opts = {}) {
+  return chromium.launchPersistentContext(dir, {
+    channel: channel(), headless: headless(), args: [...gpuArgs(), '--force_high_performance_gpu'],
+    viewport: { width: opts.width ?? 1920, height: opts.height ?? 1080 }, deviceScaleFactor: 1,
+  });
 }
 
 /**
