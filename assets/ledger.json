@@ -1603,6 +1603,18 @@
       "status": "draft",
       "notes": "1 shot(s)",
       "milestone": "M7"
+    },
+    {
+      "id": "critic-2026-12-04T01-46-16-100Z",
+      "date": "2026-12-04",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m7",
+      "usd": 0.001521,
+      "output": "qa/results/critic-2026-12-04T01-46-16-100Z.json",
+      "status": "draft",
+      "notes": "1 shot(s)",
+      "milestone": "M7"
     }
   ]
 }
