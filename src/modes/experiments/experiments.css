@@ -30,6 +30,9 @@
 .bl-country { font: 500 0.82rem/1 var(--mono); padding: 0.5rem 0.7rem; border: var(--u) solid var(--ink-35); border-radius: calc(3 * var(--u)); background: transparent; cursor: pointer; }
 .bl-country:hover { border-color: var(--ink); }
 .bl-country.is-on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.bl-brief-agency { font-style: italic; border-left: calc(2 * var(--u)) solid var(--ink-35); padding-left: 0.6rem; }
+.bl-choice { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 1rem; align-items: center; }
+.bl-choice-title { width: 100%; font: 500 0.78rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.75; }
 .bl-country-note { width: 100%; font-size: 0.86rem; margin-top: 0.2rem; }
 
 /* ---------- microcassette memo ---------- */

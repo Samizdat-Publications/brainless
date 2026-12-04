@@ -28,6 +28,7 @@
     "setup": "Tanya Latty and Madeleine Beekman offered plasmodia a choice of three oatmeal agar discs, 28 mm across, of different quality. In the easy version the discs held 10%, 6% and 2% oatmeal; in the hard version 10%, 8% and 6%. Some molds chose in dim light, about 43 lux, and others under bright light, about 6600 lux, which they find stressful. A second experiment used 24 hours without food as the stress instead.",
     "finding": "On the hard choice, stressed molds tended to decide faster; on the easy choice it went the other way and light slowed them down. Across all molds, quick decisions were more likely to land on the worst disc, so speed came at a cost in accuracy. Light by itself did not measurably change how often molds picked the best disc, and hungry molds picked it more often. Overall, 79% chose the richest disc when the choice was easy, and 54% when it was hard.",
     "inGame": "Run the three-way choice with and without the lamp, on the hard set. You pass when stressed molds decide faster. Gold asks for the full trade-off, faster and less often right, which in the paper showed up across individual fast deciders rather than as an effect of light alone.",
+    "agency": "Your call: how bright the lamp is over the stressed dishes. A brighter lamp than the paper's 6600 lux hurries the mold more and costs it accuracy; a dimmer one less.",
     "numbers": [
       { "label": "Discs", "value": "28 mm across", "approximate": false },
       { "label": "Easy choice", "value": "10%, 6% and 2% oatmeal", "approximate": false },
