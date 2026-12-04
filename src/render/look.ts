@@ -542,7 +542,6 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   /** runSteps in flight, and real seconds since the last drawn frame while it is (see frame()). */
   let stepping = 0;
   let sinceDraw = 0;
-  let stepsSinceUpdate = 0;
   // Per-frame sim budget (PLAN 2.4, T8): the step block of each clock-driven frame is bracketed by two empty
   // timestamped passes; the second is named after the frame's step count, so each late-arriving sample
   // carries its own n. Cost per step is smoothed, and the step cap is the budget over that cost.
@@ -591,10 +590,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     gel.encode(enc, drawDt, prof?.writes('gel'));
     device.queue.submit([enc.finish()]);
     afterSteps?.();
-    // Colony update about every 100 sim steps (the harness's cadence) and at least every 10 frames: at the
-    // top speeds a frame holds many steps, and updating only every 10 frames left budgets 1000+ steps stale.
-    if (!api.paused && !api.externalStepping && steps > 0) stepsSinceUpdate += steps;
-    if (!api.paused && !api.externalStepping && (frameNo % 10 === 0 || stepsSinceUpdate >= 100)) { stepsSinceUpdate = 0; void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); }).catch((e: unknown) => { if (!disposed) console.warn('colony update failed', e); }); }
+    if (!api.paused && !api.externalStepping && frameNo % 10 === 0) { void sim.update({ labelEverySteps: labelEvery }).then(() => { run?.applyDueCpuEvents(); syncCpu(); }).catch((e: unknown) => { if (!disposed) console.warn('colony update failed', e); }); }
     // Consolidation on the scenario's schedule, readbacks async and the solver in the worker, so no frame waits for it.
     if (!api.paused && !api.externalStepping && consolidation?.due(sim)) void consolidation.start(sim).catch((e: unknown) => { if (!disposed) console.warn('consolidation failed', e); });
     // Dye flow follows the network: recomputed every DYE_FLOW_EVERY sim steps while dye is present (worker, async).
