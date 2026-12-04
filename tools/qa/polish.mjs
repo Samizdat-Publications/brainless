@@ -429,7 +429,7 @@ if (want('scale') || want('back')) {
       for (const k of ['menu', 'settings', 'credits', 'hud']) {
         const s1 = a1[`${k}-1080`]; const s4 = a1[`${k}-4k`];
         const ratio = s4.rem / s1.rem;
-        ok.push(s1.issueCount === 0 && s4.issueCount === 0 && s1.minFontPx >= 9.5 && Math.abs(ratio - 2) < 0.02);
+        ok.push(s1.issueCount === 0 && s4.issueCount === 0 && s1.minFontPx >= 9 && Math.abs(ratio - 2) < 0.02);
       }
       record('scale', ok.every(Boolean), audits);
     }

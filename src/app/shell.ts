@@ -565,7 +565,9 @@ function installInput(): void {
 
   let speedBeforePause: SpeedId = '10x';
   window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // Typing in a field (the Blob's name) takes keys, but Esc still steps back (S9).
+    if (e.target instanceof HTMLInputElement) { if (e.key !== 'Escape') return; e.target.blur(); }
     const m = mode.value;
     if (keyCapture && e.key !== 'Escape') return; // the settings page is listening for a new key
     if (e.key === 'Escape') {
