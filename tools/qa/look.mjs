@@ -13,7 +13,7 @@ import { dirname } from 'node:path';
 import { launchChrome, openPage } from './browser.mjs';
 
 export async function withLook(query, fn, opts = {}) {
-  const server = await createServer({ server: { port: 5206, strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+  const server = await createServer({ server: { port: Number(process.env.BRAINLESS_QA_PORT ?? 5206), strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
   await server.listen();
   const base = server.resolvedUrls.local[0].replace(/\/$/, '');
   const b = await launchChrome();
@@ -21,9 +21,12 @@ export async function withLook(query, fn, opts = {}) {
     const w = opts.width ?? 2560; const h = opts.height ?? 1440;
     const { page, errors } = await openPage(b, `${base}/?look=1&w=${w}&h=${h}&live=0&${query}`, { width: w, height: h });
     const t0 = Date.now();
+    let reloads = 0;
     for (;;) {
       const st = await page.evaluate(() => ({ ready: window.__LOOK__?.ready ?? false, error: window.__LOOK__?.error }));
       if (st.ready) break;
+      // A cold Vite server re-optimizes its deps on the first load and fails that import: load again.
+      if (st.error && /dynamically imported module/.test(st.error) && reloads < 3) { reloads++; errors.length = 0; await new Promise((r) => setTimeout(r, 3000)); await page.reload({ waitUntil: 'load', timeout: 120000 }).catch(() => page.goto(page.url(), { waitUntil: 'load', timeout: 120000 })); continue; }
       if (st.error) throw new Error(st.error);
       if (Date.now() - t0 > 600000 || (errors.length > 0 && Date.now() - t0 > 30000)) throw new Error(`timeout or page error: ${errors.slice(0, 3).join(' | ')}`);
       await new Promise((r) => setTimeout(r, 200));

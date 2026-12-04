@@ -7,7 +7,7 @@ import { dirname } from 'node:path';
 import { launchChrome, openPage } from './browser.mjs';
 
 export async function withApp(query, fn, opts = {}) {
-  const server = await createServer({ server: { port: 5207, strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+  const server = await createServer({ server: { port: Number(process.env.BRAINLESS_QA_PORT ?? 5207), strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
   await server.listen();
   const base = server.resolvedUrls.local[0].replace(/\/$/, '');
   const b = await launchChrome();

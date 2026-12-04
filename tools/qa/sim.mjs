@@ -102,7 +102,7 @@ async function main() {
     root: ROOT,
     logLevel: 'warn',
     clearScreen: false,
-    server: { port: 5201, strictPort: false, host: '127.0.0.1', hmr: false },
+    server: { port: Number(process.env.BRAINLESS_QA_PORT ?? 5201), strictPort: false, host: '127.0.0.1', hmr: false },
   });
   await server.listen();
   const baseUrl = server.resolvedUrls?.local?.[0] ?? `http://127.0.0.1:${server.config.server.port}/`;

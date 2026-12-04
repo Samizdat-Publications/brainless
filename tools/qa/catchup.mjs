@@ -271,7 +271,7 @@ async function main(base) {
 }
 
 mkdirSync(resolve('qa/results'), { recursive: true });
-const server = await createServer({ server: { port: 5251, strictPort: false, host: '127.0.0.1', hmr: false, watch: { ignored: ['**/qa/**', '**/docs/**'] } }, logLevel: 'error' });
+const server = await createServer({ server: { port: Number(process.env.BRAINLESS_QA_PORT ?? 5251), strictPort: false, host: '127.0.0.1', hmr: false, watch: { ignored: ['**/qa/**', '**/docs/**'] } }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 try { await main(base); } finally { await server.close(); }
