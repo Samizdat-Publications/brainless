@@ -92,7 +92,7 @@ export async function startBeat(region?: string | null): Promise<void> {
   beat.mold.value = null;
   beat.result.value = null;
   beat.moldHours.value = 0;
-  reading = false; ourCap = -1; natCap = 160; stepDebt = 0; pumping = false;
+  reading = false; stepDebt = 0; pumping = false;
   beat.fastForwarding.value = false;
   const l = await startBeatDish(attempt, bm.token);
   if (!l) return;
@@ -111,9 +111,9 @@ export function seal(): void {
 export function unseal(): void { if (beat.phase.value === 'sealed') beat.phase.value = 'drawing'; }
 
 /**
- * Runs the mold to hour 26 at the top speed. The dish is held at each consolidation point until that
- * consolidation is back (frame below), as the harness does, so the result matches the D3 detector's:
- * free-running 1000x outruns the consolidation worker and leaves the Tokyo network unpruned.
+ * Runs the mold to hour 26 at the top speed. The dish steps in harness order (frame below), so the result
+ * matches the D3 detector's: free-running 1000x outruns the consolidation worker and leaves the Tokyo
+ * network unpruned.
  */
 export function fastForward(): void {
   if (beat.mold.value || mode.value !== 'beat') return;
@@ -122,10 +122,7 @@ export function fastForward(): void {
 }
 
 let reading = false;
-/** The shell's adapted step cap, and the value this mode last wrote over it. */
-let natCap = 160; let ourCap = -1;
-
-/** Region dishes: steps owed to the pump and whether a runSteps call is in flight. */
+/** Steps owed to the pump, and whether a runSteps call is in flight. */
 let stepDebt = 0; let pumping = false;
 const PUMP_MAX = 400;
 
@@ -134,33 +131,20 @@ function frame(l: Look, dt = 0): void {
   beat.moldHours.value = Math.min(MOLD_HOURS, l.sim.simSeconds / 3600);
   if (beat.mold.value || reading) return;
   const left = MOLD_TICKS - l.sim.stepIndex;
-  if (beat.map.value.token) {
-    // A Map Lab region steps in harness order through runSteps, as Map Lab itself does (its consolidation
-    // every 40 steps is awaited inside the call); holding the free-running loop at each one instead left
-    // every readback waiting on a frame and the dish crawled.
-    l.externalStepping = true;
-    if (left > 0 || pumping) {
-      const sps = l.sim.params[0]?.secondsPerStep ?? 2;
-      if (hud.speed.value === 'pause') stepDebt = 0;
-      else stepDebt = Math.min(PUMP_MAX, stepDebt + (simRateFor(hud.speed.value) * dt) / sps);
-      const n = Math.min(Math.floor(stepDebt), left);
-      if (!pumping && n > 0) {
-        stepDebt -= n; pumping = true;
-        void l.runSteps(n, { keepHistory: true }).catch(() => {}).finally(() => { pumping = false; });
-      }
-      return;
+  // Harness order at any speed: the dish steps through runSteps (events, steps, colony update, each
+  // consolidation awaited), as the level flows and Map Lab do, and stops exactly at the detector's step.
+  // M8: this replaced holding the free-running loop at each consolidation point, where every readback
+  // waited on a rendered frame and the dish crawled (about 2 s per consolidation, every 40 steps).
+  l.externalStepping = true;
+  if (left > 0 || pumping) {
+    const sps = l.sim.params[0]?.secondsPerStep ?? 2;
+    if (hud.speed.value === 'pause') stepDebt = 0;
+    else stepDebt = Math.min(PUMP_MAX, stepDebt + (simRateFor(hud.speed.value) * dt) / sps);
+    const n = Math.min(Math.floor(stepDebt), left);
+    if (!pumping && n > 0) {
+      stepDebt -= n; pumping = true;
+      void l.runSteps(n, { keepHistory: true }).catch(() => {}).finally(() => { pumping = false; });
     }
-  } else if (l.maxSpf !== ourCap) natCap = l.maxSpf; // the shell re-adapted it this second
-  if (left > 0) {
-    // Harness order at any speed: the next frame's steps stop at the next consolidation point (and at
-    // the detector's step), and the dish holds there while a consolidation is in flight.
-    const c = l.consolidation;
-    const due = c ? c.stepsUntilDue(l.sim) : Infinity;
-    const hold = !!c && c.busy && due === 0;
-    const speedPaused = hud.speed.value === 'pause';
-    if (!speedPaused) l.paused = hold;
-    ourCap = Math.max(1, Math.min(natCap, left, due > 0 ? due : natCap));
-    l.maxSpf = ourCap;
     return;
   }
   // Hour 26: stop the dish and read the network the way D3 does, from a consolidation taken now.
@@ -179,7 +163,6 @@ function frame(l: Look, dt = 0): void {
       if (beat.phase.value === 'sealed') finish();
     } finally {
       reading = false;
-      if (!beat.map.value.token) { l.maxSpf = natCap; ourCap = -1; }
     }
   })();
 }
