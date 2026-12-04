@@ -4,6 +4,7 @@
 import { FieldSet, type FieldSpec } from '../../core/fields/fieldset.ts';
 import { FieldOps, type FieldPainter } from '../../core/fields/ops.ts';
 import { AgentBuffers, COUNTER_BIRTH_REQ, type AgentSeed } from '../../core/agents/agents.ts';
+import { makeShape, samplePoints, stampColonized } from './inoculum.ts';
 import { makeLaneLayout, laneCount, laneDish, laneAt, dishToField, type LaneLayout } from '../../core/lanes/lanes.ts';
 import type { TimestampProfiler } from '../../core/gpu/timestamps.ts';
 import { defaultParams, packParams, PARAM_COUNT, type Params } from './params.ts';
@@ -420,16 +421,23 @@ export class PhysarumSim {
     const seeds: AgentSeed[] = [];
     let s = (this.seed * 2654435761) >>> 0;
     const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+    // Each inoculum is a torn scrap, not a stamped disc (inoculum.ts): a few ragged lobes, sizes varied
+    // when there are several, with arrival times stamped from the lobe cores out so the vein guide drains
+    // into a filled blob instead of a hollow ring.
+    const colonized = new Float32Array(this.size * this.size);
+    const vary = list.length > 1;
     for (const ino of list) {
       const lane = ino.lane ?? 0;
       const t = this.layout.tile;
       const ox = (lane % this.layout.side) * t; const oy = Math.floor(lane / this.layout.side) * t;
-      for (let k = 0; k < ino.agents; k++) {
-        const r = ino.radius * t * Math.sqrt(rnd());
-        const a = rnd() * Math.PI * 2;
-        seeds.push({ x: ox + ino.x * t + r * Math.cos(a), y: oy + ino.y * t + r * Math.sin(a), heading: rnd() * Math.PI * 2, state: (lane & 127) << 1 });
+      const scale = vary ? 0.8 + 0.4 * rnd() : 1;
+      const shape = makeShape(ox + ino.x * t, oy + ino.y * t, ino.radius * t * scale, rnd);
+      for (const [x, y] of samplePoints(shape, Math.round(ino.agents * scale * scale), rnd)) {
+        seeds.push({ x, y, heading: rnd() * Math.PI * 2, state: (lane & 127) << 1 });
       }
+      stampColonized(shape, colonized, this.size);
     }
+    this.fields.upload('colonized', colonized);
     this.agents.reset(seeds);
     this.aliveTotal = seeds.length;
     this.tracker.reset();

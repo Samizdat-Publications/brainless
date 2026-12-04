@@ -2,6 +2,7 @@
 // PhysarumRun like any level preset, and src/modes/blob uses the calibration constants.
 import D1_NETWORK from '../../qa/scenarios/d1-network.json';
 import type { SpeedId } from '../app/speed.ts';
+import { FREE_PLAY_OVERRIDES } from './freeplay.ts';
 
 /** Sim seconds per step: the D1 organism's own tuning (D-020: per-hour rates were tuned at 2 s per step). */
 export const BLOB_SECONDS_PER_STEP = 2;
@@ -37,6 +38,8 @@ export const BLOB_SCENARIO: Record<string, unknown> = {
   secondsPerStep: BLOB_SECONDS_PER_STEP,
   humidity: BLOB_START_HUMIDITY,
   overrides: {
+    // Free-play calibration (src/data/freeplay.ts): it lives for days on a few oats, not hours.
+    ...FREE_PLAY_OVERRIDES,
     // The Blob never dies (DESIGN 4): sporulation is terminal in the sim, so it is off on this dish.
     sporulation: 0,
     // Drying agar is not a periodic stress here: the anticipation model (level 8) measures stress against
