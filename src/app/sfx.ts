@@ -46,17 +46,19 @@ if (typeof window !== 'undefined') {
     if (k && !seenPhases.has(g.phase)) { seenPhases.add(g.phase); discovery(k); }
     else seenPhases.add(g.phase);
   });
-  // A new line in the guidance card is written in pencil.
+  // A new phase in the guidance card is written in pencil. Only the phase: since the status line follows the
+  // oats live its text changes every few seconds, and a scribble on each change was heard by the blind
+  // critic (r02) as a harsh chatter with no visible cause.
   effect(() => {
     const g = guidance.value;
-    const key = g ? `${g.phase}|${g.line}` : '';
+    const key = g ? g.phase : '';
     if (!key || key === lastGuide) return;
     const first = lastGuide === '';
     lastGuide = key;
     const now = performance.now();
-    if (first || !RUN.has(mode.peek()) || now - lastPencil < 1500) return;
+    if (first || !RUN.has(mode.peek()) || now - lastPencil < 20000) return;
     lastPencil = now;
-    playOneShot('pencil-scribble', { gainDb: -6 });
+    playOneShot('pencil-scribble', { gainDb: -12 });
   });
   // Saving a picture (poster plate, results image) sounds a camera shutter. Every save in the game
   // goes through a temporary <a download> in the page, so one listener covers them all.
