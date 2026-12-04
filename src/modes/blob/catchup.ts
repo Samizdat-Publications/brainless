@@ -118,6 +118,7 @@ class Keeper {
   constructor(sim: PhysarumSim, sinceWake: number, private readonly log: CatchUpState['log']) {
     this.lastRelax = sim.simSeconds;
     this.lastStatus = statusOf(sim);
+    this.asleep = this.lastStatus === 'dormant';
     this.wokeAt = sim.simSeconds - sinceWake;
     this.floor = BLOB_FLOOR_AGENTS;
     for (const f of sim.food) {
@@ -126,7 +127,12 @@ class Keeper {
     }
   }
 
+  /** True from a dormant note until the Blob wakes (one note per sleep, however the pieces flicker). */
+  private asleep = false;
+
   private note(kind: CatchUpEventKind, t: number, note?: string): void {
+    if (kind === 'dormant') { if (this.asleep) return; this.asleep = true; }
+    if (kind === 'revived') this.asleep = false;
     this.notes.push({ simSeconds: t, kind, ...(note ? { note } : {}) });
     this.log(kind, note, t);
   }
