@@ -3,7 +3,7 @@
 // cache, like a first visit), then times the cold start to the menu and each mode entry after it:
 // maze, Map Lab, The Blob, Tokyo, maze again. For each entry it reports the wall time from the call to the
 // mode running with the loading card gone, and how long the "Preparing the shaders" stage took.
-// Usage: node tools/qa/modeload.mjs [--out=qa/modeload.json] [--region=ohio]
+// Usage: node tools/qa/modeload.mjs [--out=qa/shots/m8/modeload.json] [--region=ohio]
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -11,7 +11,7 @@ import { preview } from 'vite';
 import { launchChromePersistent } from './browser.mjs';
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`${k}=`)) ?? `=${d}`).split('=').slice(1).join('=');
-const OUT = arg('--out', 'qa/modeload.json');
+const OUT = arg('--out', 'qa/shots/m8/modeload.json');
 const REGION = arg('--region', 'ohio');
 const server = await preview({ preview: { port: 5251, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
@@ -37,8 +37,15 @@ async function entry(page, name, start, m) {
   const c0 = await page.evaluate(() => window.__APP__.getLook()?.pipelines.compiles?.().length ?? 0);
   const sameRenderer = await page.evaluate(() => { const r = window.__APP__.getLook()?.world.renderer; window.__MLR__ = r; return !!r; });
   const t0 = Date.now();
-  await start();
-  await page.waitForFunction(ready, m, { timeout: 600000, polling: 50 });
+  try {
+    await start();
+    await page.waitForFunction(ready, m, { timeout: 600000, polling: 50 });
+  } catch (e) {
+    await page.screenshot({ path: OUT.replace(/\.json$/, `-${name}-FAILED.png`) });
+    console.log(`${name} failed:`, String(e).slice(0, 300), JSON.stringify(await page.evaluate(() => ({ mode: window.__APP__.mode.value, loading: window.__APP__.loading.value, ml: !!window.__MAPLAB__ }))));
+    res.entries.push({ name, failed: String(e).slice(0, 200) });
+    return;
+  }
   const ms = Date.now() - t0;
   const st = await stages(page, n);
   const pipes = await page.evaluate((c) => {
