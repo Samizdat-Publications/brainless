@@ -3,15 +3,15 @@
 Sources: blind critic round r00 (`qa/critic/r00/summary.md`, Gemini 57.75, Claude 49.5), PLAN.md M8 tasks, M6 and M7 known gaps. Each item has an owner track. Status: open, fixed (commit), or dropped (reason).
 
 ## T1 Organism look (sim and gel; top priority)
-- O1 Maze start is filled with identical spiky star stamps; seed irregular, varied plasmodium fragments that spread and fuse (Claude level 00:20).
-- O2 Square slime patches with hard straight edges; branches cut off at rectangle edges (simulation domain or painter edges showing) (Claude level 00:24, level-02-run).
-- O3 Sandbox inoculum is a hollow octagonal ring with perfectly radial branches; make it an irregular blob with asymmetric spread.
-- O4 Light box view washes out or hides the slime; it must read with strong contrast when backlit (both critics).
-- O5 The title-screen culture withers within a minute; keep it healthy and growing (both critics).
-- O6 An unattended Sandbox colony dies by about hour 12; free play should stay alive and foraging (recorder builder, Claude sandbox).
-- O7 Maze pruning reads as a jump (full network at hour 4, one tube at hour 5); dead ends should visibly retract over hours near the published timing.
-- O8 Fruiting-body stalks lean far over in Macro (M5 gap).
-- O9 Harsh specular hotspot over the upper left of the dish in Macro (both critics).
+- O1 Maze start is filled with identical spiky star stamps; seed irregular, varied plasmodium fragments that spread and fuse (Claude level 00:20). Status: fixed (53979e7). Every inoculum is a torn scrap of a few ragged lobes, sizes varied, with arrival times stamped core-out (src/sim/physarum/inoculum.ts, D-025); the maze pieces fuse into one irregular sheet.
+- O2 Square slime patches with hard straight edges; branches cut off at rectangle edges (simulation domain or painter edges showing) (Claude level 00:24, level-02-run). Status: fixed (b06baf7). The food-block wells are superellipses, not rectangles (MAZE_PAD_CORNERS painted as plastic and drawn as film).
+- O3 Sandbox inoculum is a hollow octagonal ring with perfectly radial branches; make it an irregular blob with asymmetric spread. Status: fixed (53979e7). The inoculum is a knotted, lobed blob; trunks drain into its cores, no ring, no radial spokes.
+- O4 Light box view washes out or hides the slime; it must read with strong contrast when backlit (both critics). Status: fixed (a5601b9). Light box: all gel filters lemon, tube walls draw dark amber, cores glow, the LED plate grades to the rim, the lamp dims to a third.
+- O5 The title-screen culture withers within a minute; keep it healthy and growing (both critics). Status: fixed (1faa827, 53979e7). The menu culture runs at 1x on the free-play calibration: 70,000 agents and a dish-wide network after 20 real minutes (tools/qa/title.mjs).
+- O6 An unattended Sandbox colony dies by about hour 12; free play should stay alive and foraging (recorder builder, Claude sandbox). Status: fixed (53979e7). Free-play calibration (src/data/freeplay.ts, D-025): an unattended Sandbox is a 53,000-agent network at sim hour 24 (it died at 14 before); a fed Blob eats every reachable oat.
+- O7 Maze pruning reads as a jump (full network at hour 4, one tube at hour 5); dead ends should visibly retract over hours near the published timing. Status: fixed (b06baf7). Consolidation eases in over 3 sim hours (solverRamp): the mesh thins to tubes between hours 4.5 and 7, near the paper's 4 h and 8 h; D2 5 of 5.
+- O8 Fruiting-body stalks lean far over in Macro (M5 gap). Status: fixed (1764eb2). Fruiting bodies lean toward the macro lens, so each head sits over its foot on a short stalk.
+- O9 Harsh specular hotspot over the upper left of the dish in Macro (both critics). Status: fixed (e534d29, 58d9d6b). Around the lamp's mirror point the gel highlight is broad and dim and the lid is rougher; no starburst.
 
 ## T2 Experiments and results
 - E1 Results plate: remove "scored by the same detector the QA harness runs"; plain in-world wording. **Fixed (845197d):** plain footnotes on every plate.
