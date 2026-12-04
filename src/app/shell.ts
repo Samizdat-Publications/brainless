@@ -87,6 +87,7 @@ const STAGE_TEXT: Record<string, string> = {
   assets: 'Laying out the bench',
   warm: 'Letting the culture grow',
   compile: 'Preparing the shaders',
+  shaders: 'Preparing the shaders',
   bench: 'Timing the graphics card',
   ready: 'Ready',
 };
@@ -109,6 +110,9 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
     const { startLook } = await import('../render/look.ts');
     const l = await startLook(canvas, null, {
       query: q,
+      // The camera waits on the bench while the card is up, then eases into the dish (reveal), so the
+      // last compile pass draws that framing behind the card.
+      settleView: 'bench',
       // Progress only moves forward (a stage that discovers more work never pulls the bar back).
       onProgress: (stage, frac) => { loading.value = { ...loading.value, stage, frac: Math.max(loading.value.frac, frac) }; },
     });

@@ -129,8 +129,14 @@ export interface LookOptions {
   query?: string | URLSearchParams;
   /** Load progress: a stage key and the overall fraction 0..1 (GPU init, sim, scene, assets, warm-up). */
   onProgress?: (stage: LookStage, frac: number) => void;
+  /**
+   * The view the compile stage ends on and leaves the camera in (the app passes 'bench', where its
+   * camera starts before easing into the dish). The other view compiles first; the last pass reports
+   * the 'shaders' stage, while the loading card lets the dish show through.
+   */
+  settleView?: ViewName;
 }
-export type LookStage = 'gpu' | 'sim' | 'scene' | 'assets' | 'warm' | 'compile' | 'ready';
+export type LookStage = 'gpu' | 'sim' | 'scene' | 'assets' | 'warm' | 'compile' | 'shaders' | 'ready';
 
 /** App-shell hooks on the look API (M4). */
 export interface LookShellApi {
@@ -747,14 +753,18 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     const startView = world.view;
     let overran = false;
     const watchdogMs = num('cwd', COMPILE_WATCHDOG_MS); // ?cwd=ms forces the fallback early (qa:reload --watchdog)
-    for (const v of [startView, startView === 'bench' ? 'macro' : 'bench'] as ViewName[]) {
+    // Without a settle view (the bare look build) the order stays: the start view, then the other one.
+    const lastView: ViewName = opts.settleView ?? (startView === 'bench' ? 'macro' : 'bench');
+    const passes: ViewName[] = [lastView === 'bench' ? 'macro' : 'bench', lastView];
+    for (const [pass, v] of passes.entries()) {
+      const stage: LookStage = opts.settleView && pass === 1 ? 'shaders' : 'compile';
       world.setView(v); world.snapCamera();
       let calm = 0;
       for (;;) {
         frame(1 / 60);
         await frameOrTimeout();
         const elapsed = performance.now() - t0;
-        progress('compile', 0.82 + 0.15 * compileFraction(warmth.created(), warmth.pending(), elapsed));
+        progress(stage, 0.82 + 0.15 * compileFraction(warmth.created(), warmth.pending(), elapsed));
         calm = warmth.pending() === 0 ? calm + 1 : 0;
         if (calm >= 3) break;
         if (elapsed > watchdogMs) {
@@ -766,7 +776,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       }
       if (overran) break;
     }
-    world.setView(startView); world.snapCamera();
+    world.setView(opts.settleView ?? startView); world.snapCamera();
     api.paused = held;
   }
   api.pipelines = warmth;

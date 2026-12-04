@@ -68,6 +68,12 @@ export interface FloorUniforms {
 function blankMask(): THREE.DataTexture {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.colorSpace = THREE.NoColorSpace;
+  // Filtered like the level masks that replace it (render/level.ts): a nearest-filtered texture compiles
+  // to a different shader (textureLoad, no sampler), so swapping in a level mask recompiled the floor.
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.flipY = false;
   t.needsUpdate = true;
   return t;
 }
