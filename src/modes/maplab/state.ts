@@ -34,6 +34,10 @@ export const ml = {
   live: signal<Score | null>(null),
   final: signal<Score | null>(null),
   busy: signal<string | null>(null),
+  /** Export progress, 0 to 1, while a poster prints (null otherwise). */
+  progress: signal<number | null>(null),
+  /** The printed poster, shown in a preview before it is saved (M8 M4). */
+  poster: signal<{ url: string; blob: Blob; name: string } | null>(null),
   bests: signal<Record<string, Best>>({}),
 };
 
@@ -48,6 +52,7 @@ export const todayToken = (): string => `daily-${utcDate()}`;
 /** Opens the picker (loads the world data the first time). */
 export async function openMapLab(): Promise<void> {
   ml.bests.value = readBests();
+  closePoster();
   mode.value = 'maplab';
   if (!ml.world.value) {
     ml.busy.value = 'Unrolling the world map';
@@ -181,14 +186,31 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 export async function exportPoster(): Promise<void> {
   const l = getLook(); const map = ml.map.value;
   if (!l || !map || ml.busy.value) return;
-  ml.busy.value = 'Printing the poster';
+  closePoster();
+  ml.busy.value = 'Printing the poster'; ml.progress.value = 0;
   try {
     const [{ renderPoster }, gel] = await Promise.all([import('../../maplab/poster.ts'), l.gelGrid()]);
-    const s = ml.live.value ?? await scoreNow(l, map);
-    const blob = await renderPoster({ map, grid: gel.grid, w: gel.w, score: s, roads: hud.overlays.value.rail });
-    download(blob, `brainless-${slug(map.title)}-poster.png`);
-    showToast('Poster saved: a 3600 by 4800 pixel plate of this network.');
-  } finally { ml.busy.value = null; }
+    const s = ml.live.value ?? await scoreNow(l, map); // the network printed is the one on the dish now
+    const blob = await renderPoster({
+      map, grid: gel.grid, w: gel.w, score: s, roads: hud.overlays.value.rail,
+      onProgress: (f, what) => { ml.progress.value = f; ml.busy.value = what; },
+    });
+    ml.progress.value = 1;
+    ml.poster.value = { url: URL.createObjectURL(blob), blob, name: `brainless-${slug(map.title)}-poster.png` };
+  } finally { ml.busy.value = null; ml.progress.value = null; }
+}
+
+/** Saves the previewed poster as a PNG and says where it went. */
+export function savePoster(): void {
+  const p = ml.poster.value;
+  if (!p) return;
+  download(p.blob, p.name);
+  showToast(`Poster saved to your downloads folder as ${p.name} (3600 by 4800 pixels).`);
+}
+
+export function closePoster(): void {
+  const p = ml.poster.value;
+  if (p) { ml.poster.value = null; window.setTimeout(() => URL.revokeObjectURL(p.url), 1000); }
 }
 
 export async function exportStl(): Promise<void> {
@@ -201,10 +223,10 @@ export async function exportStl(): Promise<void> {
     const c = checkStl(buf);
     if (!c.ok) { showToast('The relief did not close cleanly, so it was not saved.'); return; }
     download(new Blob([buf], { type: 'model/stl' }), `brainless-${slug(map.title)}-relief.stl`);
-    showToast(`STL saved: ${c.size[0].toFixed(0)} by ${c.size[1].toFixed(0)} mm plate, watertight.`);
+    showToast(`STL saved to your downloads folder: a ${c.size[0].toFixed(0)} by ${c.size[1].toFixed(0)} mm plate, watertight, ready to slice.`);
   } finally { ml.busy.value = null; }
 }
 
 // QA hook (tools/qa/maplab.mjs drives the real screens and reads the score from here).
 declare global { interface Window { __MAPLAB__?: Record<string, unknown> } }
-if (typeof window !== 'undefined') window.__MAPLAB__ = { ml, choose, grow, openMapLab, exportPoster, exportStl };
+if (typeof window !== 'undefined') window.__MAPLAB__ = { ml, choose, grow, openMapLab, exportPoster, savePoster, closePoster, exportStl };

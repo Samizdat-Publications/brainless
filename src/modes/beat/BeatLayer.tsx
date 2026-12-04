@@ -1,4 +1,5 @@
-// Beat the Mold, the pen page (D-018): a notebook map of the same 36 towns beside the live dish.
+// Beat the Mold, the pen page (D-018): a notebook map of the same towns beside the live dish (Tokyo's 36,
+// or a Map Lab region's, M8).
 // Click a town, then another, to lay straight track (the pen stays on the last town, so a route is a
 // run of clicks); drag from town to town does the same, for touch. Click a line to lift it. Pointer
 // events throughout, so mouse, pen and touch all work. Track snaps to the nearest town.
@@ -7,23 +8,25 @@ import { useRef, useState } from 'preact/hooks';
 import { useEffect } from 'preact/hooks';
 import { mode } from '../../app/state.ts';
 import { sfx } from '../../app/sfx.ts';
-import { TOKYO } from '../../data/tokyo.ts';
 import { Button, Label, Pencil, Stamp, Tape, cx } from '../../ui/kit/kit.tsx';
 import { beat, addEdge, removeEdge, undo, clearAll, seal, unseal, fastForward, isConnected, canEdit, MOLD_HOURS } from './state.ts';
-import { largestLinked, trackLength, TOWNS, TOWN_MST } from './score.ts';
-import { MapBase, TP, TOWN_NAMES, HUB, VIEWBOX, labelAt } from './map.tsx';
+import { largestLinked, trackLength } from './score.ts';
+import { MapBase, VIEWBOX, labelAt } from './map.tsx';
+import type { BeatMap } from './context.ts';
 
-/** Snap radius in SVG units (dish units times 1000); the closest towns are 21 apart. */
+/** Snap radius in SVG units (the nearest town within it wins; Tokyo's closest towns are 21 apart). */
 const SNAP = 30;
 const DRAG = 9;
 
-function nearestTown(x: number, y: number, r = SNAP): number | null {
+function nearestTown(bm: BeatMap, x: number, y: number, r = SNAP): number | null {
   let best: number | null = null; let bd = r;
-  TP.forEach(([tx, ty], i) => { const d = Math.hypot(tx - x, ty - y); if (d <= bd) { bd = d; best = i; } });
+  bm.tp.forEach(([tx, ty], i) => { const d = Math.hypot(tx - x, ty - y); if (d <= bd) { bd = d; best = i; } });
   return best;
 }
 
 function PenMap() {
+  const bm = beat.map.value;
+  const TP = bm.tp; const HUB = bm.hub;
   const svg = useRef<SVGSVGElement>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -48,7 +51,7 @@ function PenMap() {
     if (!editable || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const p = toSvg(e); if (!p) return;
     e.preventDefault();
-    const t = nearestTown(p[0], p[1]);
+    const t = nearestTown(bm, p[0], p[1]);
     if (t !== null) {
       down.current = { town: t, x: p[0], y: p[1], id: e.pointerId };
       svg.current?.setPointerCapture(e.pointerId);
@@ -61,14 +64,14 @@ function PenMap() {
   const onMove = (e: PointerEvent) => {
     const p = toSvg(e); if (!p) return;
     setCursor(p);
-    setHover(editable ? nearestTown(p[0], p[1]) : null);
-    if (!down.current) setHoverEdge(editable && nearestTown(p[0], p[1]) === null ? edgeOf(e) : null);
+    setHover(editable ? nearestTown(bm, p[0], p[1]) : null);
+    if (!down.current) setHoverEdge(editable && nearestTown(bm, p[0], p[1]) === null ? edgeOf(e) : null);
   };
   const onUp = (e: PointerEvent) => {
     const d = down.current; down.current = null;
     if (!d || d.id !== e.pointerId) return;
     const p = toSvg(e); if (!p) return;
-    const t = nearestTown(p[0], p[1]);
+    const t = nearestTown(bm, p[0], p[1]);
     const dragged = Math.hypot(p[0] - d.x, p[1] - d.y) > DRAG;
     if (dragged) {
       // Drag from town to town: one length of track; the pen rests on the town it ended on.
@@ -90,7 +93,7 @@ function PenMap() {
   return (
     <svg ref={svg} class={cx('bl-bm-map', editable && 'is-editable', hoverEdge !== null && 'is-lifting')} viewBox={VIEWBOX}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { down.current = null; }} onPointerLeave={onLeave}>
-      <MapBase id="bl-bm-pen">
+      <MapBase id="bl-bm-pen" bm={bm}>
         <g class="bl-bm-edges">
           {edges.map(([a, b], i) => (
             <g key={`${a}-${b}`} class={cx('bl-bm-edge', hoverEdge === i && 'is-hover')}>
@@ -105,7 +108,7 @@ function PenMap() {
             <g class={cx('bl-bm-town', linked.has(i) && 'is-linked', i === from && 'is-pen', i === hover && 'is-hover', i === HUB && 'is-hub')} data-town={i}>
               <circle cx={x} cy={y} r={i === HUB ? 10 : 6.5} class="bl-bm-dot" />
               {(i === from || i === hover) && <circle cx={x} cy={y} r={i === HUB ? 17 : 13} class="bl-bm-ring" />}
-              {(() => { const L = labelAt(i, x, y, i === HUB ? 14 : 11); return <text x={L.x} y={L.y} text-anchor={L.anchor} class="bl-bm-name">{TOWN_NAMES[i]}</text>; })()}
+              {(() => { const L = labelAt(bm, i, x, y, i === HUB ? 14 : 11); return <text x={L.x} y={L.y} text-anchor={L.anchor} class="bl-bm-name">{bm.names[i]}</text>; })()}
             </g>
           ))}
         </g>
@@ -114,17 +117,16 @@ function PenMap() {
   );
 }
 
-function km(dish: number): string { return Math.round(dish * TOKYO.kmPerUnit).toLocaleString('en-US'); }
-
 function Readout() {
+  const bm = beat.map.value;
   const edges = beat.edges.value;
-  const len = trackLength(edges);
-  const linked = largestLinked(edges);
+  const len = trackLength(edges, bm.towns);
+  const linked = largestLinked(edges, bm.towns.length);
   return (
     <div class="bl-bm-readout">
-      <div><Label>Track</Label><span class="bl-bm-val">{km(len)}<small> km</small></span></div>
-      <div><Label>Cost</Label><span class="bl-bm-val">{edges.length ? (len / TOWN_MST).toFixed(2) : '0.00'}<small> x the shortest tree</small></span></div>
-      <div><Label>Towns linked</Label><span class={cx('bl-bm-val', linked === TOWNS.length && 'is-done')}>{linked}<small> of {TOWNS.length}</small></span></div>
+      <div><Label>Track</Label><span class="bl-bm-val">{Math.round(len * bm.kmPerUnit).toLocaleString('en-US')}<small> km</small></span></div>
+      <div><Label>Cost</Label><span class="bl-bm-val">{edges.length ? (len / bm.mst).toFixed(2) : '0.00'}<small> x the shortest tree</small></span></div>
+      <div><Label>Towns linked</Label><span class={cx('bl-bm-val', linked === bm.towns.length && 'is-done')}>{linked}<small> of {bm.towns.length}</small></span></div>
     </div>
   );
 }
@@ -132,11 +134,12 @@ function Readout() {
 function MoldStatus() {
   const h = beat.moldHours.value;
   const done = beat.mold.value;
+  const n = beat.map.value.towns.length;
   return (
     <div class="bl-bm-mold">
       <div class="bl-bm-mold-line">
         <span class="bl-guide-dot" />
-        {done ? <>The mold finished its network at hour {Math.round(MOLD_HOURS)}, reaching {done.reached} of 36 towns. It is waiting for you.</>
+        {done ? <>The mold finished its network at hour {Math.round(MOLD_HOURS)}, reaching {done.reached} of {n} towns. It is waiting for you.</>
           : beat.fastForwarding.value ? <>Fast forwarding the mold: hour {Math.floor(h)} of {Math.round(MOLD_HOURS)}.</>
           : <>The mold is growing its own network in the dish: hour {Math.floor(h)} of {Math.round(MOLD_HOURS)}.</>}
       </div>
@@ -148,7 +151,8 @@ function MoldStatus() {
 function Actions() {
   const phase = beat.phase.value;
   const edges = beat.edges.value;
-  const left = TOWNS.length - largestLinked(edges);
+  const n = beat.map.value.towns.length;
+  const left = n - largestLinked(edges, n);
   const ok = isConnected();
   if (phase === 'sealed') {
     return (
@@ -183,13 +187,15 @@ export function BeatLayer() {
     return () => window.removeEventListener('keydown', key, { capture: true });
   }, [on]);
   if (!on) return null;
+  const bm = beat.map.value;
+  const n = bm.towns.length;
   return (
     <div class="bl-bm">
-      <div class="bl-bm-page bl-card bl-paper bl-grid" data-beat-page>
+      <div class="bl-bm-page bl-card bl-paper bl-grid" data-beat-page data-beat-map={bm.key}>
         <Tape x="44%" y="-0.7rem" angle={-3} />
-        <div class="bl-bm-head"><Label>Beat the Mold</Label><span class="bl-folio">Tokyo, 36 towns</span></div>
-        <h2 class="bl-h2 bl-bm-title">Draw your railway</h2>
-        <p class="bl-bm-lede">Click a town, then the next, to lay track; the pen stays on the last town. Click a line to lift it. Link all 36, cheaply, with short trips and some spare routes.</p>
+        <div class="bl-bm-head"><Label>Beat the Mold</Label><span class="bl-folio">{bm.title}, {n} towns</span></div>
+        <h2 class="bl-h2 bl-bm-title">Draw your {bm.network}</h2>
+        <p class="bl-bm-lede">Click a town, then the next, to lay {bm.token ? 'road' : 'track'}; the pen stays on the last town. Click a line to lift it. Link all {n}, cheaply, with short trips and some spare routes.{bm.token ? ' Hatched ground is sea, lakes, high ground or outside the region: the mold keeps off it.' : ''}</p>
         <PenMap />
         <Readout />
         <MoldStatus />

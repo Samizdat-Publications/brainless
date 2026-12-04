@@ -1,7 +1,7 @@
 // `npm run qa:maplab`: plays Map Lab through the real screens (PLAN M6) and captures its sign-off media.
 //   main menu > Map Lab > checks the daily challenge card > picks Ohio > Grow it > top speed until the
-//   day-one judgement (26 sim hours) > on to hour 48 > real roads and town names on > S11 screenshot > Poster (PNG
-//   download) > STL relief (download, then the manifold check) > Other region > a custom window from a
+//   day-one judgement (26 sim hours) > on to hour 48 > real roads and town names on > S11 screenshot > Poster (print
+//   progress, then its preview, then Save poster: PNG download, M8) > STL relief (download, then the manifold check) > Other region > a custom window from a
 //   click on the world map.
 //   Options: --region <token> (default ohio), --shot-hours 48, --w 2560 --h 1440, --out qa/shots/m6
 // Writes qa/results/maplab.json. Exit 1 on any failure or console error.
@@ -69,7 +69,31 @@ try {
   await sleep(2500);
   await page.screenshot({ path: `${OUT}/S11-maplab-${REGION}-roads.png` });
   step('S11', { path: `${OUT}/S11-maplab-${REGION}-roads.png` });
-  const [poster] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.getByRole('button', { name: 'Poster' }).click()]);
+  // M8 checks: the judged score is the headline, the panel's hour is the clock's, one road toggle.
+  const panel = await page.evaluate(() => ({
+    headline: document.querySelector('[data-ml-headline]')?.getAttribute('data-ml-headline'),
+    big: document.querySelector('.bl-ml-big')?.textContent,
+    judged: `${Math.round(window.__MAPLAB__.ml.final.value.road * 100)}%`,
+    live: document.querySelector('[data-ml-live]')?.textContent ?? '',
+    clock: document.querySelector('.bl-clock-hour')?.textContent ?? '',
+    railPill: [...document.querySelectorAll('.bl-pills .bl-chip')].some((c) => /Motorways|Real rail/.test(c.textContent ?? '')),
+    labelsShown: [...document.querySelectorAll('.bl-labels span')].filter((x) => x.style.opacity === '1').length,
+    labels: document.querySelectorAll('.bl-labels span').length,
+  }));
+  const clockHour = /Hour\s*(\d+)/.exec(panel.clock)?.[1]; const liveHour = /hour (\d+)/.exec(panel.live)?.[1];
+  step('panel', panel);
+  if (panel.headline !== 'judged' || panel.big !== panel.judged) throw new Error(`headline is not the judged score: ${panel.big} vs ${panel.judged}`);
+  if (clockHour !== liveHour) throw new Error(`panel hour ${liveHour} does not match the clock ${clockHour}`);
+  if (panel.railPill) throw new Error('a second road toggle is still in the Overlays card');
+  await page.getByRole('button', { name: 'Poster' }).click();
+  await waitFor(page, () => !!document.querySelector('[data-ml-busy] .bl-ml-prog') || !!document.querySelector('.bl-ml-poster-img'), null, 30000, 'poster progress');
+  step('poster progress', { seen: await page.evaluate(() => document.querySelector('[data-ml-busy]')?.textContent ?? 'already done') });
+  await waitFor(page, () => document.querySelector('.bl-ml-poster-img')?.complete, null, 120000, 'poster preview');
+  await sleep(600);
+  await page.screenshot({ path: `${OUT}/maplab-${REGION}-poster-preview.png` });
+  const [poster] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.getByRole('button', { name: 'Save poster' }).click()]);
+  const toast = await waitFor(page, () => window.__APP__.hud.toast.value, null, 10000, 'poster toast');
+  if (!/downloads folder/.test(toast)) throw new Error(`poster toast does not say where it went: ${toast}`);
   const posterPath = `${OUT}/poster-${REGION}.png`;
   await poster.saveAs(posterPath);
   const png = readFileSync(posterPath);

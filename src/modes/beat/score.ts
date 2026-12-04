@@ -1,5 +1,5 @@
 // Beat the Mold (D-018): pure scoring helpers for the player's hand-drawn network. No DOM, no GPU.
-// The player's graph is the 36 Tokyo towns joined by straight track (chord lengths), scored with the
+// The player's graph is the map's towns (Tokyo's 36 by default, or a Map Lab region's) joined by straight track (chord lengths), scored with the
 // same Tero et al. 2010 metrics (src/analysis/metrics.ts, scoreNetwork) the mold is scored with.
 import type { Graph, NetworkMetrics } from '../../analysis/graph.ts';
 import { scoreNetwork, type NetworkScore } from '../../analysis/metrics.ts';
@@ -68,8 +68,8 @@ export function reachedTowns(g: Graph): number {
   return best;
 }
 
-export function scorePlayer(edges: readonly Edge[]): NetworkScore {
-  return scoreNetwork(playerGraph(edges), TOWNS);
+export function scorePlayer(edges: readonly Edge[], towns: readonly Point[] = TOWNS): NetworkScore {
+  return scoreNetwork(playerGraph(edges, towns), towns);
 }
 
 /** Values closer than this count as a tie (the plate shows two decimals). */
