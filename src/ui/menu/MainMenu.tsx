@@ -1,10 +1,11 @@
 // Main menu (shot S9): an open lab notebook over the dimmed live dish on the bench. The left page is
 // the title page; the right page is the contents and the pages it opens (Experiments, Settings,
-// Credits). Map Lab, The Blob and Beat the Mold open notebook stubs until their milestones.
+// Credits) and opens the modes.
 import './menu.css';
 import type { ComponentChildren } from 'preact';
 import { menuPage, mode, hud, settings, updateSettings, type MenuPage, type QualityTier } from '../../app/state.ts';
-import { listExperiments, openStub, startExperiment, startSandbox, goToMenu } from '../../app/shell.ts';
+import { listExperiments, startExperiment, startSandbox, goToMenu } from '../../app/shell.ts';
+import { openBlob } from '../../modes/blob/state.ts';
 import { openMapLab } from '../../modes/maplab/state.ts';
 import { clockParts } from '../../app/speed.ts';
 import { sfx } from '../../app/sfx.ts';
@@ -40,7 +41,7 @@ function Contents() {
         <Entry n="I" title="Experiments" note="Nine published studies, set up on your bench" onClick={() => go('experiments')} />
         <Entry n="II" title="Sandbox" note="One living dish and every tool on the tray" onClick={() => void startSandbox()} />
         <Entry n="III" title="Map Lab" note="Cities become oats, mountains and sea become light" onClick={() => void openMapLab()} />
-        <Entry n="IV" title="The Blob" note="A culture of your own to feed and keep" later onClick={() => openStub('blob')} />
+        <Entry n="IV" title="The Blob" note="A culture of your own to feed and keep" onClick={() => void openBlob()} />
         <Entry n="V" title="Beat the Mold" note="Draw a rail network against it, same cities" onClick={() => void startBeat()} />
       </ol>
       <ol class="bl-entries is-minor">
@@ -184,16 +185,11 @@ export function MainMenu() {
   );
 }
 
-const STUBS: Record<'maplab' | 'blob' | 'beat', { title: string; body: string; note: string }> = {
+const STUBS: Record<'maplab' | 'beat', { title: string; body: string; note: string }> = {
   maplab: {
     title: 'Map Lab',
     body: 'Pick any region on Earth. Its cities become oat flakes, its mountains and sea become light the mold avoids, and the network it grows can be laid over the real roads and rail.',
     note: 'This page opens in a later build.',
-  },
-  blob: {
-    title: 'The Blob',
-    body: 'A culture of your own to keep on the bench. Feed it, name it and let it explore while you are away. Leave it hungry and it dries into a sclerotium; a drop of water wakes it.',
-    note: 'It arrives in a later build.',
   },
   beat: {
     title: 'Beat the Mold',
@@ -204,7 +200,7 @@ const STUBS: Record<'maplab' | 'blob' | 'beat', { title: string; body: string; n
 
 export function StubPage() {
   const m = mode.value;
-  if (m !== 'blob' && m !== 'beat') return null;
+  if (m !== 'beat') return null;
   const s = STUBS[m];
   return (
     <div class="bl-stub">

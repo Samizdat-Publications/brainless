@@ -1,0 +1,133 @@
+// The Blob's screens: the naming card on the first visit, a loading card while the dish is restored, and
+// the panel beside the live dish (name, age in sim days, state, journal, .blob export and import). The
+// run HUD (clock, tray, views) sits around it; the tray offers tweezers, pipette and projector.
+import { useState } from 'preact/hooks';
+import { Button, Label, Pencil, Stamp, Tape, cx } from '../../ui/kit/kit.tsx';
+import { sfx } from '../../app/sfx.ts';
+import { bl, exportBlob, importBlob, leaveBlob, nameBlob, type BlobEvent, type BlobStatus } from './state.ts';
+import './blob.css';
+
+const STATUS: Record<BlobStatus, { stamp: string; line: string }> = {
+  active: { stamp: 'Active', line: 'Exploring the agar and feeding.' },
+  hungry: { stamp: 'Hungry', line: 'Nothing to eat for a while. Drop an oat with the tweezers.' },
+  drying: { stamp: 'Hungry', line: 'Hungry and drying out. Feed it or water it to keep it moving.' },
+  dormant: { stamp: 'Dormant', line: 'Dried into a sclerotium. It is resting, not dead: drip water on it to wake it.' },
+  reviving: { stamp: 'Waking', line: 'The water reached it. The crust is softening back into a moving plasmodium.' },
+  empty: { stamp: 'Empty', line: 'Nothing is moving on the agar.' },
+};
+
+const EVENT_TEXT: Record<BlobEvent['kind'], string> = {
+  born: 'Set out on fresh agar',
+  named: 'Named',
+  fed: 'Fed an oat',
+  watered: 'Watered',
+  lit: 'Light on the agar',
+  dormant: 'Went dormant',
+  revived: 'Revived',
+  split: 'Split in two',
+  fused: 'Fused back together',
+  sporulated: 'Sporulated',
+  exported: 'Saved to a file',
+  imported: 'Brought back from a file',
+};
+
+/** "Day 2, 05:14" from sim seconds (day 1 is the first sim day). */
+export function simStamp(s: number): string {
+  const d = Math.floor(s / 86400) + 1;
+  const h = Math.floor((s % 86400) / 3600); const m = Math.floor((s % 3600) / 60);
+  return `Day ${d}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function eventLine(e: BlobEvent): string {
+  const base = e.kind === 'named' && e.note ? `Named ${e.note}` : EVENT_TEXT[e.kind];
+  const times = e.count && e.count > 1 ? ` (${e.count} times)` : '';
+  const note = e.note && e.kind !== 'named' ? `, ${e.note}` : '';
+  return `${base}${times}${note}`;
+}
+
+function NameCard() {
+  const [name, setName] = useState('');
+  const ok = name.trim().length > 0;
+  const submit = () => { if (ok) { sfx('page'); void nameBlob(name); } };
+  return (
+    <div class="bl-blob-center">
+      <div class="bl-blob-name bl-card bl-paper bl-index bl-enter">
+        <Tape x="44%" y="-0.7rem" angle={-3} />
+        <div class="bl-blob-head"><Label>The Blob</Label><Stamp ink angle={-6}>New culture</Stamp></div>
+        <h2 class="bl-h2">A culture of your own</h2>
+        <p class="bl-blob-body">A small plasmodium on fresh agar, with three oats to start. It lives on this bench from now on: feed it, water it, and it will be here when you come back. Leave it hungry and it dries into a sclerotium. It never dies.</p>
+        <label class="bl-blob-field">
+          <Label>Its name</Label>
+          <input type="text" maxLength={24} value={name} placeholder="Write a name" autoFocus
+            onInput={(e) => setName((e.target as HTMLInputElement).value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} />
+        </label>
+        <div class="bl-blob-actions">
+          <Button quiet onClick={() => void importBlob()}>Import a .blob</Button>
+          <Button quiet onClick={() => leaveBlob()} hotkey="Esc">Back</Button>
+          <Button onClick={submit} disabled={!ok}>Name it</Button>
+        </div>
+        {bl.error.value ? <Pencil class="bl-blob-err">{bl.error.value}</Pencil> : null}
+      </div>
+    </div>
+  );
+}
+
+function savedAgo(t: number): string {
+  if (!t) return 'not saved yet this session';
+  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  return s < 5 ? 'saved just now' : s < 90 ? `saved ${s} s ago` : `saved ${Math.round(s / 60)} min ago`;
+}
+
+function Panel() {
+  const rec = bl.record.value;
+  if (!rec) return null;
+  const st = STATUS[bl.status.value];
+  const sim = bl.simSeconds.value;
+  const age = sim / 86400;
+  const events = rec.events.slice(-7).reverse();
+  void bl.saves.value;
+  return (
+    <div class="bl-blob-panel bl-card bl-paper bl-index">
+      <span class="bl-tape bl-blob-tape" />
+      <div class="bl-blob-head"><Label>The Blob</Label><Stamp angle={-5} class={cx('bl-blob-stamp', `is-${bl.status.value}`)}>{st.stamp}</Stamp></div>
+      <h3 class="bl-blob-title" data-blob-name>{rec.name}</h3>
+      <div class="bl-blob-stats">
+        <span><b data-blob-age>{age.toFixed(age < 10 ? 2 : 1)}</b> sim days old</span>
+        <span>{simStamp(sim)}</span>
+      </div>
+      <p class="bl-blob-line">{st.line}</p>
+      <div class="bl-blob-journal">
+        <Label>Journal</Label>
+        <ol>
+          {events.map((e) => <li key={`${e.realMs}-${e.kind}`}><span class="bl-blob-when">{simStamp(e.simSeconds)}</span><span>{eventLine(e)}</span></li>)}
+        </ol>
+      </div>
+      <div class="bl-blob-actions">
+        <Button quiet onClick={() => void exportBlob()} disabled={!!bl.busy.value}>Export .blob</Button>
+        <Button quiet onClick={() => void importBlob()} disabled={!!bl.busy.value}>Import .blob</Button>
+      </div>
+      <div class="bl-blob-foot">{bl.busy.value ? `${bl.busy.value}...` : savedAgo(bl.lastSaved.value)}</div>
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <div class="bl-blob-center">
+      <div class="bl-blob-name bl-card bl-paper bl-index bl-enter">
+        <div class="bl-blob-head"><Label>The Blob</Label></div>
+        <p class="bl-blob-body">{bl.phase.value === 'error' ? (bl.error.value ?? 'The dish could not be set out.') : 'Lifting the lid on your culture...'}</p>
+        {bl.phase.value === 'error' ? <div class="bl-blob-actions"><Button onClick={() => leaveBlob()}>Back to the notebook</Button></div> : null}
+      </div>
+    </div>
+  );
+}
+
+export function BlobLayer() {
+  const p = bl.phase.value;
+  if (p === 'naming') return <NameCard />;
+  if (p === 'loading' || p === 'error') return <Loading />;
+  if (p === 'live') return <Panel />;
+  return null;
+}

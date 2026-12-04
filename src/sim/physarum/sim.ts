@@ -307,8 +307,8 @@ export class PhysarumSim {
     // Colony table (64 x 16 f32) followed by last step's per-cell occupancy (u32, N^2) for the exclusion test.
     // Then one f32 per food object: its nutrient balancing preference b (agents read it when sensing a food disk).
     // Then one f32 per colony slot: the anticipatory slowdown (0 = none).
-    this.tableBuf = device.createBuffer({ label: 'phys.colonies+occ+bal+antic', size: (this.foodBalOffset + MAX_FOOD + ANTIC_WORDS) * 4, usage: U.STORAGE | U.COPY_DST });
-    this.foodBuf = device.createBuffer({ label: 'phys.food', size: MAX_FOOD * 16, usage: U.STORAGE | U.COPY_DST });
+    this.tableBuf = device.createBuffer({ label: 'phys.colonies+occ+bal+antic', size: (this.foodBalOffset + MAX_FOOD + ANTIC_WORDS) * 4, usage: U.STORAGE | U.COPY_DST | U.COPY_SRC });
+    this.foodBuf = device.createBuffer({ label: 'phys.food', size: MAX_FOOD * 16, usage: U.STORAGE | U.COPY_DST | U.COPY_SRC });
     this.cutBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
     this.cutRBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
     this.staging = device.createBuffer({ size: S_WORDS * 4 + 32, usage: U.MAP_READ | U.COPY_DST });
@@ -1553,6 +1553,73 @@ export class PhysarumSim {
     for (const c of colonies) if (!big || c.cells > big.cells) big = c;
     if (big) { for (let k = 0; k < 16; k++) t[k] = t[big.slot * 16 + k] ?? 0; t[14] = big.slot; }
     this.device.queue.writeBuffer(this.tableBuf, 0, t);
+  }
+
+  // ---------- persistence (M7, The Blob; src/core/save) ----------
+
+  /**
+   * Every GPU buffer that holds dish state, for core/save captureGpu and restoreGpu: both field arenas,
+   * the agent SoA, counters, free list and birth queue, the step words, the colony table (with the per-cell
+   * occupancy and food preferences) and the food list. Params and layout are rebuilt from the CPU side.
+   */
+  persistBuffers(): { name: string; buffer: GPUBuffer }[] {
+    const a = this.agents;
+    return [
+      { name: 'gpu.fieldsF32', buffer: this.fields.arenaF32 }, { name: 'gpu.fieldsU32', buffer: this.fields.arenaU32 },
+      { name: 'gpu.agentPos', buffer: a.pos }, { name: 'gpu.agentHeading', buffer: a.heading }, { name: 'gpu.agentState', buffer: a.state },
+      { name: 'gpu.agentCounters', buffer: a.counters }, { name: 'gpu.agentFree', buffer: a.freeList }, { name: 'gpu.agentBirths', buffer: a.births },
+      { name: 'gpu.simState', buffer: this.simState }, { name: 'gpu.table', buffer: this.tableBuf }, { name: 'gpu.food', buffer: this.foodBuf },
+    ];
+  }
+
+  /** CPU-side keys saved by persistCpu (public and private fields of this class). */
+  private static readonly PERSIST_KEYS = [
+    'stepIndex', 'frontWindowSteps', 'labelThreshold', 'alivePerSlot', 'aliveTotal', 'lastLabelingStep', 'birthsFailed',
+    'humidity', 'laneIntake', 'temperature', 'laneHunger', 'laneMove', 'laneAgentSteps', 'bridges', 'laneSessions', 'pulseLog',
+    'slotLight', 'laneLight', 'choices', 'sporulations', 'anticSlow', 'food', 'params',
+    'lastUpdateStep', 'prevRepel', 'prevLight', 'laneCommitted', 'foodEvidence', 'sporeClocks', 'pendingSpores', 'sporeTaken',
+    'prevMove', 'prevSteps', 'lastBridgePaint', 'fuseStrips', 'pulse', 'pendingAssign', 'antic', 'needsLabel', 'lastLabelStep',
+    'nextFoodId', 'solverStamp', 'pendingInitialBudget', 'balSent', 'lastSlotGrid',
+  ] as const;
+
+  /** Everything on the CPU the dish needs to resume exactly (plain values, typed arrays, Maps; see core/save codec). */
+  persistCpu(): Record<string, unknown> {
+    const self = this as unknown as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const k of PhysarumSim.PERSIST_KEYS) out[k] = self[k];
+    out.tracker = this.tracker.persist();
+    return out;
+  }
+
+  /**
+   * Restores persistCpu output into this sim (built with the same size, capacity, lanes and seed). Call
+   * restoreGpu with persistBuffers() too; then params, layout, humidity, temperature and food are
+   * re-uploaded on the next step.
+   */
+  restoreCpu(s: Readonly<Record<string, unknown>>, assign: (target: object, data: Readonly<Record<string, unknown>>, keys: readonly string[]) => void): void {
+    const params = s.params as Params[] | undefined;
+    if (params && params.length !== this.params.length) throw new Error(`restore: ${params.length} lanes saved, this dish has ${this.params.length}`);
+    const keys = PhysarumSim.PERSIST_KEYS.filter((k) => k !== 'params' && k !== 'food' && k !== 'laneIntake');
+    assign(this, s, keys);
+    if (params) params.forEach((p, i) => Object.assign(this.params[i]!, p));
+    if (Array.isArray(s.food)) { this.food.length = 0; this.food.push(...(s.food as FoodObject[])); }
+    if (Array.isArray(s.laneIntake)) (s.laneIntake as LaneIntake[]).forEach((v, i) => { if (this.laneIntake[i]) Object.assign(this.laneIntake[i]!, v); });
+    if (s.tracker) this.tracker.restore(s.tracker as Record<string, unknown>);
+    this.lastLabeling = null;
+    this.updating = false;
+    this.humidityDirty = true; this.temperatureDirty = true; this.foodDirty = true;
+    this.writeLayout(); this.writeParams();
+  }
+
+  /**
+   * Agar drying (The Blob): moves the humidity mirror toward `target` by `frac` (0..1) everywhere, then
+   * re-uploads it. Water the player drips fades back to the dish's base humidity this way.
+   */
+  relaxHumidity(target: number, frac: number): void {
+    const f = Math.max(0, Math.min(1, frac));
+    if (f <= 0) return;
+    for (let i = 0; i < this.humidity.length; i++) this.humidity[i] = this.humidity[i]! + (target - this.humidity[i]!) * f;
+    this.humidityDirty = true;
   }
 
   destroy(): void {

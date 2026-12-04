@@ -9,6 +9,7 @@ import { AchievedMeter, adaptStepCap, simRateFor, type SpeedId } from './speed.t
 import { sfx } from './sfx.ts';
 import type { AttackKind } from './stress.ts';
 import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
+import { BLOB_DEFAULT_SPEED } from '../data/blob.ts';
 
 // ---------- experiments registry (the level flow registers real levels over these) ----------
 export interface ExperimentDef {
@@ -124,7 +125,7 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
 // ---------- modes ----------
 /** Frame shift in Beat the Mold (negative moves the dish right). */
 export const BEAT_VIEW_SHIFT = -0.19;
-const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox', 'beat', 'mapgrow']);
+const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox', 'beat', 'mapgrow', 'blob']);
 export const isRunMode = (m: Mode): boolean => RUN_MODES.has(m);
 
 function applyModeToLook(): void {
@@ -200,8 +201,34 @@ export async function startExperiment(levelId: string): Promise<boolean> {
   return true;
 }
 
-/** The Blob and Beat the Mold: notebook stubs over the dish until their milestones. */
-export function openStub(m: 'blob' | 'beat'): void { mode.value = m; }
+/** Beat the Mold's old notebook stub (kept for the QA hooks; Beat now has its own layer). */
+export function openStub(m: 'beat'): void { mode.value = m; }
+
+/** The Blob's tray (DESIGN 4): oats, water and light. */
+export const BLOB_TOOLS: readonly ToolId[] = ['tweezers', 'pipette', 'projector'];
+
+/**
+ * The Blob (PLAN M7, src/modes/blob): its one dish (the 'blob' preset), in the 'blob' run mode. The mode
+ * restores the saved organism into this dish before it steps. `fresh` rebuilds the dish even when it is
+ * already loaded (an import or a new Blob).
+ */
+export async function startBlobDish(fresh = false): Promise<Look | null> {
+  if (fresh) currentDish = '';
+  const l = await loadDish('preset=blob&view=macro&seed=1', 'The Blob');
+  if (!l) return null;
+  currentExperiment = null;
+  hud.toolsAllowed.value = BLOB_TOOLS;
+  hud.tool.value = null;
+  hud.guidanceOverride.value = null;
+  resultsSlot.value = null;
+  hud.view.value = 'macro'; hud.lightBox.value = false;
+  hud.speed.value = BLOB_DEFAULT_SPEED;
+  mode.value = 'blob';
+  return l;
+}
+
+/** Redraws player light on the agar from a lit raster (w x w over the dish), after a restore. */
+export function paintLightVisual(lit: Uint8Array, w: number): void { applier?.light.paintGrid(lit, w); }
 
 /** Map Lab tools: light (to close a pass), salt and the scalpel for the stress test, tweezers for extra towns. */
 export const MAPLAB_TOOLS: readonly ToolId[] = ['tweezers', 'projector', 'salt', 'scalpel'];

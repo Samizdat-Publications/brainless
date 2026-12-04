@@ -190,6 +190,22 @@ export class ColonyTracker {
     return this.byId.get(id);
   }
 
+  /** Everything needed to continue tracking after a reload (M7 persistence): records, last grid, id and slot pools. */
+  persist(): Record<string, unknown> {
+    return { byId: new Map([...this.byId].map(([k, c]) => [k, { ...c }])), prevGrid: this.prevGrid, nextId: this.nextId, freeSlots: [...this.freeSlots], pendingFree: [...this.pendingFree], hFuseBias: this.hFuseBias };
+  }
+
+  /** Inverse of persist(). */
+  restore(s: Readonly<Record<string, unknown>>): void {
+    this.byId.clear();
+    for (const [k, c] of (s.byId as Map<number, ColonyRecord> | undefined) ?? []) this.byId.set(k, { ...c });
+    this.prevGrid = (s.prevGrid as Int32Array | null | undefined) ?? null;
+    this.nextId = (s.nextId as number | undefined) ?? 1;
+    this.freeSlots = [...((s.freeSlots as number[] | undefined) ?? [])];
+    this.pendingFree = [...((s.pendingFree as number[] | undefined) ?? [])];
+    this.hFuseBias = (s.hFuseBias as number | undefined) ?? 0;
+  }
+
   /** Forget everything (new dish). */
   reset(): void {
     this.byId.clear();
