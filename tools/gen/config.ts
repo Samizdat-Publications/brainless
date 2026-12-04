@@ -5,6 +5,8 @@
 export const GEMINI_IMAGE_MODEL = 'gemini-nano-banana-2.1';
 /** Gemini Flash model used by the screenshot critic. */
 export const GEMINI_CRITIC_MODEL = 'gemini-3.8-flash';
+/** Gemini model for the blind video critic (tools/critic/blind): the newest model on the key, verified 2026-12-03. */
+export const GEMINI_BLIND_MODEL = 'gemini-4-neon';
 export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
 
 export const MESHY_BASE_URL = 'https://api.meshy.ai/openapi';

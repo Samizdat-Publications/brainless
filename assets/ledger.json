@@ -2523,6 +2523,17 @@
       "status": "draft",
       "notes": "tools/gen/audio/batch.ts check",
       "milestone": "M7"
+    },
+    {
+      "id": "critic-blind-r00-2026-12-04T02-09-35-457Z",
+      "date": "2026-12-04",
+      "tool": "Gemini blind critic",
+      "model": "gemini-4-neon",
+      "prompt": "blind video critic, round r00, rubric v1",
+      "usd": 0.460684,
+      "output": "qa/critic/r00/gemini.json",
+      "status": "draft",
+      "notes": "4 tour(s): menu, level, sandbox, maplab"
     }
   ]
 }

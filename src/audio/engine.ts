@@ -50,6 +50,7 @@ function build(): Engine | null {
     bus.organism.connect(bus.master);
     const v = volumes.peek();
     for (const b of BUS_IDS) bus[b].gain.value = sliderToGain(v[b]);
+    filmAttach(ctx, bus.master);
     return { ctx, bus, duck };
   } catch {
     return null;
@@ -58,7 +59,67 @@ function build(): Engine | null {
 
 function notify(): void {
   const running = engine?.ctx.state === 'running';
+  if (running) filmMaybeStart();
   for (const f of listeners) f(running);
+}
+
+// ---------- film tap (QA only, ?film=1) ----------
+// tools/qa/film.mjs records gameplay tours. With film=1 in the URL the master bus also feeds a
+// MediaStreamAudioDestinationNode and a MediaRecorder; the tool calls window.__FILM__.start() when
+// the screencast starts and pulls the recording out with stop(). Without film=1 none of this exists.
+
+interface FilmTap { dest: MediaStreamAudioDestinationNode | null; rec: MediaRecorder | null; chunks: Blob[]; startedAt: number | null; calledAt: number | null; stoppedAt: number | null; want: boolean; mime: string }
+/**
+ * The recording plus wall-clock times (ms since the epoch): calledAt when MediaRecorder.start() was
+ * called, startedAt when its start event fired (late in Chrome), stoppedAt when stop() was called. The
+ * recording's last sample is at stoppedAt, so the film tool anchors it there.
+ */
+export interface FilmAudio { base64: string | null; mime: string; startedAt: number | null; calledAt: number | null; stoppedAt: number | null }
+declare global { interface Window { __FILM__?: { start(): void; stop(): Promise<FilmAudio>; state(): { want: boolean; recording: boolean; startedAt: number | null; calledAt: number | null } } } }
+
+const FILM_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('film') === '1';
+const film: FilmTap = { dest: null, rec: null, chunks: [], startedAt: null, calledAt: null, stoppedAt: null, want: false, mime: 'audio/webm;codecs=opus' };
+
+function filmAttach(ctx: AudioContext, master: GainNode): void {
+  if (!FILM_ON) return;
+  film.dest = ctx.createMediaStreamDestination();
+  master.connect(film.dest);
+}
+
+function filmMaybeStart(): void {
+  if (!FILM_ON || !film.want || film.rec || !film.dest || engine?.ctx.state !== 'running') return;
+  const rec = new MediaRecorder(film.dest.stream, { mimeType: film.mime, audioBitsPerSecond: 160000 });
+  rec.ondataavailable = (e) => { if (e.data.size > 0) film.chunks.push(e.data); };
+  rec.onstart = () => { film.startedAt = performance.timeOrigin + performance.now(); };
+  film.rec = rec;
+  film.calledAt = performance.timeOrigin + performance.now();
+  rec.start(1000);
+}
+
+function blobToBase64(b: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).replace(/^data:[^,]*,/, ''));
+    r.onerror = () => rej(new Error('film: could not read the audio recording'));
+    r.readAsDataURL(b);
+  });
+}
+
+if (FILM_ON && typeof window !== 'undefined') {
+  window.__FILM__ = {
+    start(): void { film.want = true; filmMaybeStart(); },
+    async stop(): Promise<FilmAudio> {
+      film.want = false;
+      const rec = film.rec;
+      if (!rec) return { base64: null, mime: film.mime, startedAt: null, calledAt: null, stoppedAt: null };
+      if (rec.state !== 'inactive') await new Promise<void>((r) => { rec.onstop = () => r(); film.stoppedAt = performance.timeOrigin + performance.now(); rec.stop(); });
+      film.rec = null;
+      const blob = new Blob(film.chunks, { type: film.mime });
+      film.chunks = [];
+      return { base64: blob.size ? await blobToBase64(blob) : null, mime: film.mime, startedAt: film.startedAt, calledAt: film.calledAt, stoppedAt: film.stoppedAt };
+    },
+    state: () => ({ want: film.want, recording: !!film.rec, startedAt: film.startedAt, calledAt: film.calledAt }),
+  };
 }
 
 function unlock(): void {
@@ -69,7 +130,7 @@ function unlock(): void {
   if (engine.ctx.state !== 'running') void engine.ctx.resume().then(notify, () => { /* not allowed yet */ });
   // A context the browser lets start running straight away (autoplay allowed) never resumes, so
   // tell the listeners now or the score and the voice players would wait for a state change.
-  else if (fresh) notify();
+  else { if (fresh) notify(); filmMaybeStart(); }
   if (duckHolds > 0) applyDuck();
 }
 
