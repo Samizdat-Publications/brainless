@@ -12,7 +12,7 @@ import type { Kind } from './runner.ts';
 import type { MedalTier } from './medals.ts';
 import { parseVoScript, spokenSeconds } from './vo.ts';
 import { useVoMemo, type VoPlayer } from '../../audio/index.ts';
-import { sfx } from '../../app/sfx.ts';
+import { resultsCue, sfx } from '../../app/sfx.ts';
 import VO_MD from '../../../docs/VO_SCRIPT.md?raw';
 import card1 from '../../../assets/art/cards/level1.jpg';
 import card2 from '../../../assets/art/cards/level2.jpg';
@@ -172,6 +172,8 @@ export function ResultsView(p: { data: PlateData; level: LevelDef; medal: MedalT
     let played = false;
     return effect(() => { if (!played && tape.state.value === 'ready') { played = true; tape.play(); } });
   }, [tape]);
+  // A results stinger (and the stamp and medal chime) as the plate comes up, under the reaction.
+  useEffect(() => { resultsCue(p.reaction, p.medal !== null); }, []);
   return (
     <div class="bl-resview" data-flow="results" data-medal={p.medal ?? 'none'}>
       <div class="bl-plate-wrap bl-card"><ResultsPlate data={p.data} /></div>

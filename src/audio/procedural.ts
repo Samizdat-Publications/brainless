@@ -3,7 +3,7 @@
 // and toggle ticks that will stay procedural. Quiet on purpose; routed into the sfx bus.
 import { jitter } from './math.ts';
 
-export type UiSfx = 'tick' | 'tap' | 'page' | 'drop' | 'paint' | 'cut';
+export type UiSfx = 'tick' | 'tap' | 'page' | 'drop' | 'paint' | 'cut' | 'toggle' | 'slider' | 'open' | 'close';
 
 const SHAPE: Record<UiSfx, { freq: number; q: number; gain: number; dur: number }> = {
   tick: { freq: 3200, q: 1.2, gain: 0.25, dur: 0.04 },   // hover and toggles: a pencil tick
@@ -12,6 +12,10 @@ const SHAPE: Record<UiSfx, { freq: number; q: number; gain: number; dur: number 
   drop: { freq: 600, q: 2.5, gain: 0.5, dur: 0.08 },     // an oat on agar
   paint: { freq: 2400, q: 0.7, gain: 0.18, dur: 0.06 },  // pipette, light, salt
   cut: { freq: 4200, q: 3, gain: 0.35, dur: 0.05 },      // scalpel
+  toggle: { freq: 2600, q: 1.5, gain: 0.3, dur: 0.05 },  // tick boxes and switches
+  slider: { freq: 3600, q: 2, gain: 0.15, dur: 0.03 },   // slider detents
+  open: { freq: 1100, q: 0.6, gain: 0.35, dur: 0.1 },    // a card or drawer opening
+  close: { freq: 800, q: 0.6, gain: 0.35, dur: 0.1 },    // a card or drawer closing
 };
 
 const noiseFor = new WeakMap<BaseAudioContext, AudioBuffer>();
