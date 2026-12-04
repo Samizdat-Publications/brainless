@@ -84,7 +84,13 @@ function addEvent(kind: BlobEventKind, note?: string): void {
   const events = rec.events.slice();
   const last = events[events.length - 1];
   const foldable = kind === 'fed' || kind === 'watered' || kind === 'lit' || kind === 'split' || kind === 'fused';
-  if (foldable && last && last.kind === kind && t - last.simSeconds <= FOLD_SECONDS) {
+  // Splits and fusions come in bursts (a strand pinching off and rejoining): one line per 3 sim hours of them.
+  const shape = kind === 'split' || kind === 'fused';
+  const prevShape = shape ? [...events].reverse().find((e) => e.kind === kind) : undefined;
+  if (prevShape && t - prevShape.simSeconds <= 3 * 3600) {
+    const i = events.lastIndexOf(prevShape);
+    events[i] = { ...prevShape, count: (prevShape.count ?? 1) + 1 };
+  } else if (foldable && last && last.kind === kind && t - last.simSeconds <= FOLD_SECONDS) {
     events[events.length - 1] = { ...last, count: (last.count ?? 1) + 1, simSeconds: t };
   } else {
     events.push({ kind, simSeconds: t, realMs: Date.now(), ...(note ? { note } : {}) });
