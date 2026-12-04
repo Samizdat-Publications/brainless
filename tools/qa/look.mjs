@@ -38,6 +38,22 @@ export async function withLook(query, fn, opts = {}) {
   }
 }
 
+/**
+ * Render pipelines compile asynchronously (src/render/async-pipelines.ts) and an object whose pipeline is
+ * not ready is skipped, so a shot right after a sim run could miss the agar floor. Draw frames until no
+ * pipeline is pending (at most 30 s), then a few more.
+ */
+export async function settlePipelines(page) {
+  await page.evaluate(async () => {
+    const L = window.__LOOK__; const t0 = performance.now(); let calm = 0;
+    while (performance.now() - t0 < 30000 && calm < 4) {
+      await L.frames(1);
+      await new Promise((r) => setTimeout(r, 30));
+      calm = (L.pipelines?.pending() ?? 0) === 0 ? calm + 1 : 0;
+    }
+  });
+}
+
 export async function runActions(page, actions, log = console.log) {
   const out = {};
   for (const a of actions) {
@@ -77,6 +93,7 @@ export async function runActions(page, actions, log = console.log) {
     if (a.perf) { out.perf = await page.evaluate((n) => window.__LOOK__.perf(n), a.perf); log('perf', JSON.stringify(out.perf)); }
     if (a.shot) {
       mkdirSync(dirname(a.shot), { recursive: true });
+      await settlePipelines(page);
       await page.locator('#c').screenshot({ path: a.shot });
       log('shot', a.shot);
     }

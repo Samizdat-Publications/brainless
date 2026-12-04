@@ -5,7 +5,7 @@
 //   node tools/qa/health.mjs "preset=growth&seed=3" --hours 24 --every 1 [--shots 2,12,24] [--out qa/shots/m8/organism/health] [--tag before]
 //   --feed x,y;x,y   oats (dish units) added at hour 0 (the Blob test: a handful of oats)
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { withLook } from './look.mjs';
+import { withLook, settlePipelines } from './look.mjs';
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
@@ -59,6 +59,7 @@ await withLook(`${query}&pause=1`, async (page, errors) => {
 async function snap(page, h) {
   await page.evaluate((z) => { const L = window.__LOOK__; L.setZoom(z, 0, 0, true); }, zoom);
   await page.evaluate(() => window.__LOOK__.frames(20));
+  await settlePipelines(page);
   const p = `${out}/${tag}-h${String(h).padStart(2, '0')}.png`;
   await page.locator('#c').screenshot({ path: p });
   console.log('shot', p);

@@ -222,9 +222,14 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const dnx = dFdx(nW); const dny = dFdy(nW);
     const kVar = min(dot(dnx, dnx).add(dot(dny, dny)).mul(U.specAA), float(0.25));
     const filt = (r: THREE.Node<'float'>) => sqrt(sqrt(r.mul(r).mul(r).mul(r).add(kVar)));
-    const baseR = mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic);
+    // The desk lamp is a shaded bulb, not a point: around its mirror point (the upper left of the dish
+    // in Macro) the gel's highlight spreads into a broad, dim sheen instead of a white starburst through
+    // bloom (O9). mirrorZone is 1 where the flat agar would mirror the lamp into the camera.
+    const Hflat = normalize(normalize(U.lampPos.sub(positionWorld)).add(normalize(cameraPosition.sub(positionWorld))));
+    const mirrorZone = smoothstep(0.992, 0.9992, Hflat.y);
+    const baseR = max(mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic), mirrorZone.mul(0.26));
     const rough = clamp(filt(baseR), 0.08, 0.95);
-    const ccRough = clamp(filt(float(0.06)), 0.04, 0.95);
+    const ccRough = clamp(filt(max(float(0.1), mirrorZone.mul(0.24))), 0.04, 0.95);
 
     // Light box: backlight through agar, then through the gel. Thick tubes go deep orange.
     // Backlit path length is longer (light crosses the whole gel), so absorption is stronger.
@@ -241,7 +246,9 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const expo = mix(float(70), float(20), clamp(fp.sub(1.0), 0.0, 1.0));
     const lampLin = vec3(...lin(0xffd8a0).toArray());
     const nh = max(dot(nW, Hw), float(0));
-    const glintTerm = lampLin.mul(pow(nh, expo)).mul(gelAmt).mul(U.glint).mul(1.6);
+    // Capped: where the gel lies on the lamp's mirror point (upper left of the dish in Macro) the uncapped
+    // lobe summed to a white starburst through bloom (O9); capped it stays a wet ridge highlight.
+    const glintTerm = lampLin.mul(min(pow(nh, expo).mul(1.6), float(0.5))).mul(gelAmt).mul(U.glint).mul(float(1).sub(mirrorZone.mul(0.8)));
     // Wet agar: a broad, faint sheen of the lamp so the bare surface reads as glossy, not void.
     const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox));
     // Light pool: light falling on clear agar lights the agar and the surface below it. Warm
@@ -254,17 +261,17 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const pool = poolCol.mul(core.mul(0.45).add(rimL.mul(0.15)).add(lit.mul(0.03))).mul(float(1).sub(U.lightBox.mul(0.75)));
     // Plastic catches a broad lamp sheen of its own.
     const filmSheen = lampLin.mul(pow(nh, float(24))).mul(plastic).mul(0.1).mul(float(1).sub(U.lightBox));
-    return { albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen).add(inkGlow) };
+    return { mirrorZone, albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen).add(inkGlow) };
   };
 
   const r = shade();
   mat.colorNode = vec4(r.albedo.mul(float(1).sub(U.lightBox.mul(0.85))), 1.0);
   mat.normalNode = transformNormalToView(r.nW);
   mat.roughnessNode = r.rough;
-  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35)), 0.0, 1.0);
+  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35)), 0.0, 1.0).mul(float(1).sub(r.mirrorZone.mul(0.6)));
   mat.clearcoatRoughnessNode = r.ccRough;
   mat.emissiveNode = r.emissive;
-  mat.specularIntensityNode = float(1);
+  mat.specularIntensityNode = float(1).sub(r.mirrorZone.mul(0.7));
 
   const geo = new THREE.CircleGeometry(DISH_R, 256);
   const mesh = new THREE.Mesh(geo, mat);
