@@ -113,7 +113,10 @@ async function main() {
   try {
     browser = await launchChrome();
     // Adapter gate once, on the plain game page, before any scenario runs.
-    const probe = await openPage(browser, baseUrl);
+    // A cold Vite server can time out or fail the first load while it optimizes deps: try again.
+    let probe = null;
+    for (let i = 0; i < 3 && !probe; i++) probe = await openPage(browser, baseUrl).catch((e) => { console.log(`probe load retry: ${String(e).split(String.fromCharCode(10))[0]}`); return null; });
+    if (!probe) throw new Error('could not load the game page');
     const adapter = await assertAdapter(probe.page, { requireNvidia: true });
     summary.adapter = { vendor: adapter.vendor, architecture: adapter.architecture, device: adapter.device, description: adapter.description };
     await probe.context.close();

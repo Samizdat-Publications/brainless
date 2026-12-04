@@ -1,4 +1,4 @@
-// Free-play organism calibration (M8 T1, DECISIONS D-024). The scored levels and the detector
+// Free-play organism calibration (M8 T1, DECISIONS D-025). The scored levels and the detector
 // scenarios keep their own per-hour rates (D-020). The dishes nobody scores and that run for many sim
 // hours (the culture behind the menus, the Sandbox, The Blob) use these overrides on the D1 organism:
 // - metabolicPerHour 0.06: a starving plasmodium loses about half its mass in 12 sim hours instead of
