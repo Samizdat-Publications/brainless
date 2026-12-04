@@ -7,7 +7,9 @@ export type Volumes = Record<BusId, number>;
 
 export const BUS_IDS: readonly BusId[] = ['master', 'music', 'ambience', 'sfx', 'voice', 'organism'];
 /** Organism sonification starts low (ART_AUDIO 5). */
-export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.6, ambience: 0.6, sfx: 0.8, voice: 0.9, organism: 0.3 };
+// Organism sonification is off by default and ambience a little lower (blind critic r02: a harsh buzz
+// and rattle under the music); both can be raised in Settings.
+export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.6, ambience: 0.45, sfx: 0.8, voice: 0.9, organism: 0 };
 
 const KEY = 'brainless.audio.v1';
 /** The M4 shell kept master, music and effects in the general settings; seed from them once. */

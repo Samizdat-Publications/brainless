@@ -1,5 +1,5 @@
 // Organism sonification (PLAN M8 task 2, ART_AUDIO 5): the quiet sound of the mold itself, on the
-// organism bus (default 30%). Three layers, all procedural and subtle:
+// organism bus (off by default since 1.0: the r02 blind critic heard it as a harsh buzz; Settings can raise it). Three layers, all procedural and subtle:
 //   - granular gel: short band-passed noise grains, a wet crackle whose density follows how much living
 //     gel is on the agar and how fast the clock runs;
 //   - oscillator swell: two low detuned sines breathing with the shuttle-streaming rhythm (Physarum's
@@ -35,7 +35,9 @@ export function grainRate(s: OrganismState): number {
 
 /** Swell level 0..1: the streaming phase, lifted while growing (pure, for tests). */
 export function swellLevel(s: OrganismState): number {
-  if (s.density <= 0) return 0;
+  // Silent while paused: a held low tone over a paused dish, a brief or a results plate read as a buzz to the
+  // blind critic (r02).
+  if (s.density <= 0 || s.rate <= 0) return 0;
   const phase = 0.5 + 0.5 * Math.sin((2 * Math.PI * s.simSeconds) / STREAM_PERIOD_S);
   const grow = Math.max(0, Math.min(1, s.growth * 40));
   return Math.min(1, (0.25 + 0.45 * phase + 0.3 * grow) * Math.min(1, 0.3 + s.density * 2)) * Math.min(1.2, s.closeness);
