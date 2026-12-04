@@ -139,12 +139,13 @@ export function resultsCue(reaction: 'matched' | 'beat' | 'missed', medal: boole
 type Scene = 'menu' | 'lab' | null;
 const sceneOf = (m: Mode): Scene => (m === 'boot' ? null : m === 'menu' ? 'menu' : 'lab');
 /** Ambience stems and their trims in dB: room tone always, rain under it, rare events further down. */
-// The rain and distant-building stems are left out for 1.0: a listening check (Gemini audio) heard the rain
-// as harsh rattling static from start to end and the building stem as loud metallic clangs, which the r02
-// blind critic heard as a buzz and rattle under the music. Room tone and the incubator are clean.
-const MENU_AMB = ['room-tone'] as const;
-const LAB_AMB = ['room-tone', 'incubator'] as const;
-const LAB_AMB_DB = [0, -9] as const;
+// The distant-building stem is left out (a listening check heard loud metallic clangs). The rain was
+// re-recorded for 1.0.1: the first take sounded like rattling static, and any rain take normalized to the
+// beds' -20 LUFS showed a sizzle, so the new file sits at -26 LUFS and plays untrimmed (about 6 dB under
+// the room tone); the listening check rates it calm, nothing harsh.
+const MENU_AMB = ['room-tone', 'rain'] as const;
+const LAB_AMB = ['room-tone', 'rain', 'incubator'] as const;
+const LAB_AMB_DB = [0, 0, -9] as const;
 const WARM = [
   'stinger-matched', 'stinger-beat', 'stinger-missed', 'stinger-discovery', 'medal-chime', 'stamp', 'discovery-chime',
   'ui-hover', 'ui-click', 'toggle', 'slider-tick', 'card-open', 'card-close', 'page-turn',
@@ -163,7 +164,7 @@ function applyScene(): void {
   if (s === null) { void setMusic(null); void setAmbience([]); return; }
   if (s === 'menu') {
     void setMusic('menu-theme', 3);
-    void setAmbience(MENU_AMB, 3, [0]);
+    void setAmbience(MENU_AMB, 3, [0, 0]);
   } else {
     void setMusic(labTurn++ % 2 === 0 ? 'lab-loop-a' : 'lab-loop-b', 3);
     void setAmbience(LAB_AMB, 3, LAB_AMB_DB);
