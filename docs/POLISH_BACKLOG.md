@@ -26,7 +26,7 @@ Sources: blind critic round r00 (`qa/critic/r00/summary.md`, Gemini 57.75, Claud
 - E10 Experiments list: one subtitle style, fits without a scrollbar, completion and medal per row. **Fixed (845197d):** one "authors year, journal" subtitle, nine rows that fit without a scrollbar, best medal or "tried" per row.
 - E11 Player agency (Gemini): levels feel like "click twice and fast-forward". Add at least one meaningful decision or constraint per level where the paper allows it (design note first). **Partly fixed (845197d):** design note `docs/AGENCY.md`; Tokyo has a budget of three light strokes. Maze food timing, level 9 lamp brightness and level 5 start positions are proposed there and need `qa:sim` sweeps first.
 
-- E12 Levels 5 to 9 results plates: the Fig. 1 panels draw empty (found by T2, open).
+- E12 Levels 5 to 9 results plates: the Fig. 1 panels draw empty (found by T2). **Fixed (E12/E13 branch):** Fig. 1a is the run's own dish, the two conditions photographed from the thickness readback at two moments (runner snapshots, `src/modes/experiments/lab-figs.ts`), with the trap walls, food and lamp drawn in; Fig. 1b is the kind of figure the paper drew, redrawn in the plate style with the run's series: escapes over time with the paper's 96% and 33% (5), intake in the protein and carbohydrate plane with the food rails and the 2 to 1 rail (6), crossing delay by day with the fused pair and the naive mold (7), speed through the pulses with the due times (8), decisions over time, calm against lamp (9). Tested for overlaps in `lab-figs.test.ts`.
 - E13 Agency items proposed in docs/AGENCY.md but not built: maze food timing, level 9 lamp brightness, level 5 start positions (each needs a qa:sim sweep, open).
 
 ## T3 Map Lab and Beat the Mold
