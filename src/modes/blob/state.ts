@@ -11,10 +11,12 @@ import { hud, mode } from '../../app/state.ts';
 import { getLook, goToMenu, onDishFrame, paintLightVisual, setToolHook, showToast, startBlobDish } from '../../app/shell.ts';
 import type { Look } from '../../app/tools.ts';
 import { simRateFor } from '../../app/speed.ts';
-import { ColonyState, type ColonyRecord } from '../../sim/physarum/colonies/tracker.ts';
 import type { FoodKind } from '../../render/food.ts';
 import { BLOB_DRY_HUMIDITY, BLOB_DRY_TAU_HOURS, BLOB_FLOOR_AGENTS, BLOB_FLOOR_GRACE_HOURS, BLOB_SNAPSHOT_MS } from '../../data/blob.ts';
-import { catchUp, type CatchUpResult } from './catchup.ts';
+import { awaySimSeconds, catchUp, type CatchUpProgress, type CatchUpResult } from './catchup.ts';
+import { neverDiesCheck, statusOf, type BlobStatus } from './rules.ts';
+import { TimelapsePlayer, timelapseFrames, type FrameSource, type KeyframeStore } from './timelapse.ts';
+export type { BlobStatus } from './rules.ts';
 
 /** Snapshot format of the Blob (bump on any change to the saved fields; old saves are refused with a message). */
 export const BLOB_FORMAT = 1;
@@ -22,8 +24,6 @@ export const BLOB_FORMAT = 1;
 export const BLOB_MAGIC = 'BRNBLOB1';
 const DB_NAME = 'brainless';
 const SLOT = 'blob';
-/** Starving this long (sim seconds) reads as hungry, before the state machine starts drying it. */
-const HUNGRY_AFTER = 2 * 3600;
 /** Repeats of the same kind of event within this many sim seconds fold into one journal line. */
 const FOLD_SECONDS = 30 * 60;
 /** A colony this big (agents) counts as a piece of the Blob in split and fuse events. */
@@ -32,7 +32,8 @@ const MAX_EVENTS = 400;
 /** Most steps one pump call may run (keeps the frame responsive at 100x). */
 const PUMP_MAX = 600;
 
-export type BlobEventKind = 'born' | 'named' | 'fed' | 'watered' | 'lit' | 'dormant' | 'revived' | 'split' | 'fused' | 'sporulated' | 'exported' | 'imported';
+export type BlobEventKind = 'born' | 'named' | 'fed' | 'watered' | 'lit' | 'dormant' | 'revived' | 'split' | 'fused' | 'sporulated' | 'exported' | 'imported'
+  | 'found' | 'finished' | 'hungry' | 'away';
 export interface BlobEvent { kind: BlobEventKind; simSeconds: number; realMs: number; count?: number; note?: string }
 export interface BlobRecord {
   format: number;
@@ -45,8 +46,10 @@ export interface BlobRecord {
   stepIndex: number;
   events: BlobEvent[];
 }
-export type BlobStatus = 'active' | 'hungry' | 'drying' | 'dormant' | 'reviving' | 'empty';
-export type BlobPhase = 'idle' | 'loading' | 'naming' | 'live' | 'error';
+/** 'away': the catch-up and the time-lapse are running (the dish does not step, the tools rest). */
+export type BlobPhase = 'idle' | 'loading' | 'naming' | 'live' | 'away' | 'error';
+/** The time-lapse as it plays: position 0..1, the sim time shown, and whether it is easing into the live dish. */
+export interface TimelapseView { u: number; simSeconds: number; start: number; end: number; easing: boolean; paused: boolean }
 
 export const bl = {
   phase: signal<BlobPhase>('idle'),
@@ -61,6 +64,12 @@ export const bl = {
   error: signal<string | null>(null),
   /** The last catch-up on load (for the while-you-were-away line). */
   away: signal<CatchUpResult | null>(null),
+  /** The catch-up in progress (null when none). */
+  catchup: signal<CatchUpProgress | null>(null),
+  /** The time-lapse in progress (null when none). */
+  timelapse: signal<TimelapseView | null>(null),
+  /** True while a recorded time-lapse can be replayed. */
+  canReplay: signal(false),
   /** Sim step and seconds the last restore put back (QA compares them with the snapshot's record). */
   restored: signal<{ step: number; simSeconds: number; alive: number } | null>(null),
 };
@@ -77,10 +86,10 @@ async function openStore(): Promise<SaveStore | null> {
 }
 
 // ---------- journal ----------
-function addEvent(kind: BlobEventKind, note?: string): void {
+function addEvent(kind: BlobEventKind, note?: string, at?: number, realMs = Date.now()): void {
   const rec = bl.record.value;
   if (!rec) return;
-  const t = liveLook?.sim.simSeconds ?? rec.simSeconds;
+  const t = at ?? liveLook?.sim.simSeconds ?? rec.simSeconds;
   const events = rec.events.slice();
   const last = events[events.length - 1];
   const foldable = kind === 'fed' || kind === 'watered' || kind === 'lit' || kind === 'split' || kind === 'fused';
@@ -93,31 +102,21 @@ function addEvent(kind: BlobEventKind, note?: string): void {
   } else if (foldable && last && last.kind === kind && t - last.simSeconds <= FOLD_SECONDS) {
     events[events.length - 1] = { ...last, count: (last.count ?? 1) + 1, simSeconds: t };
   } else {
-    events.push({ kind, simSeconds: t, realMs: Date.now(), ...(note ? { note } : {}) });
+    events.push({ kind, simSeconds: t, realMs, ...(note ? { note } : {}) });
   }
   while (events.length > MAX_EVENTS) events.splice(1, 1); // keep the birth line
   bl.record.value = { ...rec, events };
 }
 
 // ---------- status ----------
-function biggest(cols: readonly ColonyRecord[]): ColonyRecord | undefined {
-  let b: ColonyRecord | undefined;
-  for (const c of cols) if (!b || c.alive > b.alive) b = c;
-  return b;
-}
+/** The Blob's state for the HUD, from its colonies (the D9 state machine, rules.ts). */
+export function readStatus(l: Look): BlobStatus { return statusOf(l.sim); }
 
-/** The Blob's state for the HUD, from its colonies (the D9 state machine). */
-export function readStatus(l: Look): BlobStatus {
-  const sim = l.sim;
-  const cols = sim.tracker.colonies.filter((c) => c.alive > 0);
-  if (cols.length === 0) return sim.aliveTotal > 0 || sim.stepIndex < 400 ? 'active' : 'empty';
-  const main = biggest(cols)!;
-  if (cols.every((c) => c.state === ColonyState.SCLEROTIUM)) return 'dormant';
-  if (main.state === ColonyState.REVIVING) return 'reviving';
-  if (main.state === ColonyState.SCLEROTIUM) return 'dormant';
-  if (main.state === ColonyState.DRYING) return 'drying';
-  if (main.starveSeconds >= HUNGRY_AFTER) return 'hungry';
-  return 'active';
+/** Sim seconds since the Blob last woke (born, revived or imported). */
+function sinceWake(l: Look): number {
+  const rec = bl.record.value;
+  const woke = rec ? [...rec.events].reverse().find((e) => e.kind === 'revived' || e.kind === 'born' || e.kind === 'imported') : undefined;
+  return woke ? l.sim.simSeconds - woke.simSeconds : Infinity;
 }
 
 /**
@@ -128,21 +127,8 @@ export function readStatus(l: Look): BlobStatus {
  * sclerotium until the player waters it.
  */
 function neverDies(l: Look, st: BlobStatus): void {
-  const sim = l.sim;
-  const rec = bl.record.value;
-  if (!rec || st === 'dormant' || st === 'reviving' || sim.aliveTotal >= BLOB_FLOOR_AGENTS) return;
-  const cols = sim.tracker.colonies.filter((c) => c.alive > 0);
-  if (cols.length === 0) return;
-  const woke = [...rec.events].reverse().find((e) => e.kind === 'revived' || e.kind === 'born' || e.kind === 'imported');
-  if (woke && sim.simSeconds - woke.simSeconds < BLOB_FLOOR_GRACE_HOURS * 3600) return;
-  const p = sim.params[0]!;
-  const lw = sim.size / 8; // label grid width
-  for (const c of cols) {
-    if (c.state !== ColonyState.ACTIVE && c.state !== ColonyState.DRYING) continue;
-    c.state = ColonyState.SCLEROTIUM; c.dryness = 1;
-    c.massBudget = Math.max(1, c.alive * p.scleroMassFraction);
-    sim.paint({ channel: 'humidity', shape: { circle: [c.cx / lw, c.cy / lw, 0.07] }, value: BLOB_DRY_HUMIDITY, mode: 'set' });
-  }
+  if (!bl.record.value) return;
+  if (!neverDiesCheck(l.sim, st, BLOB_FLOOR_AGENTS, sinceWake(l), BLOB_FLOOR_GRACE_HOURS * 3600)) return;
   lastStatus = 'dormant';
   addEvent('dormant', 'too hungry to keep moving');
 }
@@ -308,19 +294,154 @@ async function loadSaved(): Promise<Snapshot | null> {
   return unpackSnapshot(rec.bytes, { magic: BLOB_MAGIC });
 }
 
-/** Applies the time away since the record's lastSeen (the catch-up hook), then snapshots. */
+const fmtDays = (s: number) => { const d = s / 86400; return d >= 1 ? `${d.toFixed(d < 10 ? 1 : 0)} sim days` : `${(s / 3600).toFixed(1)} sim hours`; };
+
+/**
+ * Applies the time away since the record's lastSeen (the catch-up hook): the Blob lives through it on a
+ * coarse copy of the dish behind the "while you were away" card, the result is snapshotted at once, and
+ * the recorded time-lapse plays before the dish runs live again.
+ */
 async function applyAway(l: Look): Promise<void> {
   const rec = bl.record.value;
-  if (!rec) return;
+  if (!rec) { bl.phase.value = 'live'; return; }
   const ms = Math.max(0, Date.now() - rec.lastSeen);
-  const res = await catchUp({ look: l, sim: l.sim, log: (k, note) => addEvent(k, note) }, ms);
-  bl.away.value = res;
+  const simAway = awaySimSeconds(ms);
+  if (simAway < 60) { bl.phase.value = 'live'; return; }
+  bl.phase.value = 'away';
+  dropReplay();
+  bl.catchup.value = { phase: 'prepare', simDone: 0, simTotal: simAway, elapsedMs: 0, k: 2 };
+  const draw = l.minDrawInterval;
+  l.minDrawInterval = 0.5; // the dish behind the card redraws twice a second while the GPU is busy
+  let res: CatchUpResult;
+  try {
+    await pumpIdle();
+    const t0Real = rec.lastSeen; const t0Sim = l.sim.simSeconds;
+    res = await catchUp({
+      look: l, sim: l.sim, sinceWake: sinceWake(l),
+      // journal entries at their sim time, with the real time they would have happened at (6 sim s per real s)
+      log: (k, note, t) => addEvent(k, note, t, Math.round(t0Real + (((t ?? t0Sim) - t0Sim) / 6) * 1000)),
+      onProgress: (p) => { bl.catchup.value = p; },
+    }, ms);
+  } catch (e) {
+    console.error('catch-up failed', e);
+    bl.catchup.value = null; bl.phase.value = 'live';
+    showToast('The time away could not be simulated; the Blob carries on from where you left it.');
+    return;
+  } finally { l.minDrawInterval = draw; }
+  lastRelaxSim = l.sim.simSeconds;
+  lastStatus = readStatus(l); lastLabelStep = l.sim.lastLabelingStep;
+  bl.status.value = lastStatus; bl.alive.value = l.sim.aliveTotal; bl.simSeconds.value = l.sim.simSeconds;
+  addEvent('away', `${fmtDays(res.simulated)} caught up`);
+  bl.away.value = res; bl.catchup.value = null;
+  await saveNow('manual');
+  if (res.keyframes && res.keyframes.frames.length > 1) {
+    replay = { store: res.keyframes, res };
+    bl.canReplay.value = true;
+    await playTimelapse(l);
+  }
+  bl.phase.value = 'live';
   if (res.wentDormant) showToast(`${rec.name} dried into a sclerotium while you were away. A few drops of water will wake it.`);
+}
+
+// ---------- the "while you were away" time-lapse ----------
+/** Recorded away run kept for replay while the mode is open (keyframes on the GPU, about 1 MB each). */
+let replay: { store: KeyframeStore; res: CatchUpResult } | null = null;
+let tl: { l: Look; player: TimelapsePlayer; t: number; dur: number; easing: boolean; paused: boolean; done: () => void } | null = null;
+const EASE_S = 1.6;
+
+/** Time-lapse length in real seconds: 10 to 18 s, longer for longer absences. */
+export function timelapseSeconds(simSpan: number): number { return Math.max(10, Math.min(18, 8 + 1.5 * (simSpan / 86400))); }
+
+function dropReplay(): void {
+  if (tl) finishTimelapse();
+  replay?.store.destroy();
+  replay = null; bl.canReplay.value = false;
+}
+
+function playTimelapse(l: Look): Promise<void> {
+  if (!replay) return Promise.resolve();
+  if (tl) finishTimelapse();
+  const player = new TimelapsePlayer(l, replay.store);
+  player.attach(); player.setTime(0);
+  const dur = timelapseSeconds(player.span.end - player.span.start);
+  return new Promise((resolve) => {
+    tl = { l, player, t: 0, dur, easing: false, paused: false, done: resolve };
+    publishTimelapse();
+  });
+}
+
+function publishTimelapse(): void {
+  if (!tl) { bl.timelapse.value = null; return; }
+  const u = tl.easing ? 1 : Math.min(1, tl.t / tl.dur);
+  const s = tl.player.span;
+  bl.timelapse.value = { u, simSeconds: tl.player.simAt(u), start: s.start, end: s.end, easing: tl.easing, paused: tl.paused };
+}
+
+function finishTimelapse(): void {
+  if (!tl) return;
+  const t = tl; tl = null;
+  t.player.destroy();
+  t.l.gel.resetHistory();
+  bl.timelapse.value = null;
+  t.done();
+}
+
+onDishFrame((l, dt) => {
+  if (!tl || l !== tl.l) return;
+  if (!tl.paused) tl.t += dt;
+  if (!tl.easing) {
+    tl.player.setTime(tl.t / tl.dur);
+    if (tl.t >= tl.dur + 0.35) { tl.easing = true; tl.t = 0; }
+  } else {
+    const a = Math.min(1, tl.t / EASE_S);
+    tl.player.setLive(a * a * (3 - 2 * a));
+    if (a >= 1) { finishTimelapse(); return; }
+  }
+  publishTimelapse();
+});
+
+/** Skips to the ease into the live dish. */
+export function skipTimelapse(): void { if (tl && !tl.easing) { tl.easing = true; tl.t = 0; tl.paused = false; } }
+
+/** Plays the recorded time-lapse again (from the panel, or from the start while it plays). */
+export async function replayTimelapse(): Promise<void> {
+  const l = liveLook;
+  if (!l || !replay) return;
+  if (tl) { tl.t = 0; tl.easing = false; tl.paused = false; tl.player.setLive(0); publishTimelapse(); return; }
+  if (bl.phase.value !== 'live') return;
+  bl.phase.value = 'away';
+  await pumpIdle();
+  await playTimelapse(l);
+  bl.phase.value = 'live';
+}
+
+/** QA: holds the time-lapse at position u (0..1), or releases it (null). */
+function holdTimelapse(u: number | null): void {
+  if (!tl) return;
+  if (u === null) { tl.paused = false; publishTimelapse(); return; }
+  tl.paused = true; tl.easing = false; tl.t = u * tl.dur; tl.player.setLive(0); tl.player.setTime(u); publishTimelapse();
+}
+
+/** The recorded time-lapse as frames for the recorder (null when there is none): one ImageBitmap per frame. */
+export function timelapseFrameSource(fps = 30): FrameSource | null {
+  const l = liveLook;
+  if (!l || !replay || tl) return null;
+  const player = new TimelapsePlayer(l, replay.store);
+  const seconds = timelapseSeconds(player.span.end - player.span.start);
+  const src = timelapseFrames(l, player, { seconds, fps });
+  return {
+    ...src,
+    async *frames() {
+      player.attach();
+      try { yield* src.frames(); } finally { player.destroy(); }
+    },
+  };
 }
 
 function installHooks(l: Look): void {
   setToolHook((tool) => {
-    if (mode.value !== 'blob' || bl.phase.value !== 'live') return false;
+    if (mode.value !== 'blob') return false;
+    if (bl.phase.value === 'away') return true; // the dish rests while the time away plays out
     if (tool === 'tweezers') addEvent('fed');
     else if (tool === 'pipette') addEvent('watered');
     else if (tool === 'projector') addEvent('lit');
@@ -344,11 +465,12 @@ export async function openBlob(): Promise<void> {
     const cur = getLook();
     if (cur && cur === liveLook && bl.record.value && bl.phase.value === 'live') {
       await startBlobDish();
-      await applyAway(cur);
       startScheduler();
+      await applyAway(cur);
       return;
     }
     stopScheduler();
+    dropReplay();
     bl.phase.value = 'loading'; bl.error.value = null; bl.away.value = null;
     let snap: Snapshot | null = null;
     try { snap = await loadSaved(); } catch (e) { console.warn('Blob save unreadable', e); bl.error.value = 'The saved Blob could not be read, so a fresh dish was set out.'; }
@@ -358,9 +480,8 @@ export async function openBlob(): Promise<void> {
     installHooks(l);
     if (snap) {
       bl.record.value = await restoreInto(l, snap);
-      bl.phase.value = 'live';
-      await applyAway(l);
       startScheduler();
+      await applyAway(l);
       void saveNow('manual');
     } else {
       bl.record.value = null;
@@ -446,6 +567,7 @@ export function leaveBlob(): void {
 let wasBlob = false;
 effect(() => {
   const m = mode.value;
+  if (wasBlob && m !== 'blob') dropReplay();
   if (wasBlob && m !== 'blob' && bl.phase.value === 'live' && scheduler) {
     const s = scheduler;
     void s.trigger('manual').finally(() => { if (mode.value !== 'blob' && scheduler === s) stopScheduler(); });
@@ -455,4 +577,22 @@ effect(() => {
 
 // QA hook (tools/qa/blob.mjs).
 declare global { interface Window { __BLOB__?: Record<string, unknown> } }
-if (typeof window !== 'undefined') window.__BLOB__ = { bl, openBlob, nameBlob, saveNow, exportBlob, importBytes, readStatus, getScheduler: () => scheduler };
+/** QA: moves the stored snapshot's last-seen time back by `ms` (a fake absence). The mode must not be open. */
+async function shiftLastSeen(ms: number): Promise<number | null> {
+  const s = await openStore();
+  const rec = s ? await s.get(SLOT) : null;
+  if (!s || !rec) return null;
+  const snap = await unpackSnapshot(rec.bytes, { magic: BLOB_MAGIC });
+  const b = snap.meta.blob as BlobRecord;
+  const next: BlobRecord = { ...b, lastSeen: b.lastSeen - ms };
+  const bytes = await pack({ meta: { ...snap.meta, blob: next }, entries: snap.entries });
+  await writeStore(bytes, next);
+  return next.lastSeen;
+}
+
+if (typeof window !== 'undefined') {
+  window.__BLOB__ = {
+    bl, openBlob, nameBlob, saveNow, exportBlob, importBytes, readStatus, getScheduler: () => scheduler,
+    shiftLastSeen, skipTimelapse, replayTimelapse, holdTimelapse, timelapseFrameSource, timelapseSeconds,
+  };
+}

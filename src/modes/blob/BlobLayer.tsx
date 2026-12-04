@@ -4,7 +4,8 @@
 import { useState } from 'preact/hooks';
 import { Button, Label, Pencil, Stamp, Tape, cx } from '../../ui/kit/kit.tsx';
 import { sfx } from '../../app/sfx.ts';
-import { bl, exportBlob, importBlob, leaveBlob, nameBlob, type BlobEvent, type BlobStatus } from './state.ts';
+import { bl, exportBlob, importBlob, leaveBlob, nameBlob, replayTimelapse, skipTimelapse, type BlobEvent, type BlobStatus } from './state.ts';
+import type { CatchUpNote } from './catchup.ts';
 import './blob.css';
 
 const STATUS: Record<BlobStatus, { stamp: string; line: string }> = {
@@ -29,6 +30,10 @@ const EVENT_TEXT: Record<BlobEvent['kind'], string> = {
   sporulated: 'Sporulated',
   exported: 'Saved to a file',
   imported: 'Brought back from a file',
+  found: 'Found an oat',
+  finished: 'Finished an oat',
+  hungry: 'Ran out of food',
+  away: 'While you were away',
 };
 
 /** "Day 2, 05:14" from sim seconds (day 1 is the first sim day). */
@@ -104,6 +109,7 @@ function Panel() {
         </ol>
       </div>
       <div class="bl-blob-actions">
+        {bl.canReplay.value ? <Button quiet onClick={() => void replayTimelapse()}>Replay time-lapse</Button> : null}
         <Button quiet onClick={() => void exportBlob()} disabled={!!bl.busy.value}>Export .blob</Button>
         <Button quiet onClick={() => void importBlob()} disabled={!!bl.busy.value}>Import .blob</Button>
       </div>
@@ -124,10 +130,71 @@ function Loading() {
   );
 }
 
+const daysText = (s: number) => { const d = s / 86400; return d >= 1 ? `${d.toFixed(d < 10 ? 1 : 0)} sim days` : `${(s / 3600).toFixed(1)} sim hours`; };
+const realText = (ms: number) => { const h = ms / 3600_000; return h >= 48 ? `${Math.round(h / 24)} days` : h >= 1 ? `${h.toFixed(h < 10 ? 1 : 0)} hours` : `${Math.round(ms / 60_000)} minutes`; };
+
+/** The calm card while the time away is simulated: real progress through the sim days. */
+function CatchUpCard() {
+  const p = bl.catchup.value;
+  const rec = bl.record.value;
+  if (!p || !rec) return null;
+  const frac = p.simTotal > 0 ? Math.min(1, p.simDone / p.simTotal) : 0;
+  const away = Date.now() - rec.lastSeen;
+  const line = p.phase === 'prepare' ? 'Setting the dish under the time-lapse camera...'
+    : p.phase === 'return' ? 'Lifting the lid...'
+    : `${simStamp(rec.simSeconds + p.simDone)} on the bench`;
+  return (
+    <div class="bl-blob-center">
+      <div class="bl-blob-name bl-blob-away bl-card bl-paper bl-index bl-enter" data-blob-catchup>
+        <Tape x="40%" y="-0.7rem" angle={2} />
+        <div class="bl-blob-head"><Label>While you were away</Label><Stamp angle={-4}>{daysText(p.simTotal)}</Stamp></div>
+        <h2 class="bl-h2">{rec.name} kept living</h2>
+        <p class="bl-blob-body">You were gone about {realText(Math.max(0, away))}. On the bench that is {daysText(p.simTotal)}, and the culture is living through it now.</p>
+        <div class="bl-blob-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frac * 100)}>
+          <span style={{ width: `${(frac * 100).toFixed(1)}%` }} />
+        </div>
+        <div class="bl-blob-meter-line"><span>{line}</span><span>{Math.round(frac * 100)}%</span></div>
+      </div>
+    </div>
+  );
+}
+
+function noteText(n: CatchUpNote): string {
+  const base = EVENT_TEXT[n.kind];
+  return n.note ? `${base}, ${n.note}` : base;
+}
+
+/** Overlay on the time-lapse: name, day counter, the moments as small notes, skip and replay. */
+function TimelapseOverlay() {
+  const t = bl.timelapse.value;
+  const rec = bl.record.value;
+  const res = bl.away.value;
+  if (!t || !rec) return null;
+  const notes = (res?.notes ?? []).filter((n) => n.simSeconds <= t.simSeconds + 1).slice(-5);
+  return (
+    <div class={cx('bl-tl', t.easing && 'is-easing')} data-blob-timelapse>
+      <div class="bl-tl-top bl-card bl-paper bl-index">
+        <Label>While you were away</Label>
+        <div class="bl-tl-name">{rec.name}</div>
+        <div class="bl-tl-day" data-tl-day>{simStamp(t.simSeconds)}</div>
+        <div class="bl-tl-track"><span style={{ width: `${(t.u * 100).toFixed(1)}%` }} /></div>
+      </div>
+      <ol class="bl-tl-notes">
+        {notes.map((n) => <li key={`${n.simSeconds}-${n.kind}`} class="bl-tl-note bl-card bl-paper"><span class="bl-blob-when">{simStamp(n.simSeconds)}</span><span>{noteText(n)}</span></li>)}
+      </ol>
+      <div class="bl-tl-actions">
+        <Button quiet onClick={() => void replayTimelapse()}>Replay</Button>
+        <Button onClick={() => skipTimelapse()} disabled={t.easing}>Skip</Button>
+      </div>
+    </div>
+  );
+}
+
 export function BlobLayer() {
   const p = bl.phase.value;
   if (p === 'naming') return <NameCard />;
   if (p === 'loading' || p === 'error') return <Loading />;
+  if (p === 'away') return bl.timelapse.value ? <TimelapseOverlay /> : <CatchUpCard />;
   if (p === 'live') return <Panel />;
   return null;
 }

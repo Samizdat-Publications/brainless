@@ -1611,6 +1611,9 @@ export class PhysarumSim {
     this.writeLayout(); this.writeParams();
   }
 
+  /** Re-uploads the colony table from the tracker (after a state transfer between dish resolutions, rescale.ts). */
+  syncTable(): void { this.uploadTable(this.tracker.colonies); }
+
   /**
    * Agar drying (The Blob): moves the humidity mirror toward `target` by `frac` (0..1) everywhere, then
    * re-uploads it. Water the player drips fades back to the dish's base humidity this way.

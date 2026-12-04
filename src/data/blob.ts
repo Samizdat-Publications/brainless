@@ -23,6 +23,13 @@ export const BLOB_SNAPSHOT_MS = 60_000;
 /** Offline mapping for catch-up (TECH 6): one real hour away is six sim hours, capped at seven sim days. */
 export const BLOB_AWAY_SIM_PER_REAL = 6;
 export const BLOB_AWAY_CAP_SIM_SECONDS = 7 * 24 * 3600;
+/** Wall-time budget of the offline catch-up (ms). Over it, the run moves to a coarser grid (D-023). */
+export const BLOB_CATCHUP_BUDGET_MS = 50_000;
+/** Absences shorter than this (sim seconds) are caught up on the full-resolution dish, with no time-lapse. */
+export const BLOB_CATCHUP_FULL_MAX = 3600;
+/** Keyframes the catch-up records for the time-lapse (rgba8 at BLOB_KEYFRAME_SIZE squared, 1 MB each). */
+export const BLOB_TIMELAPSE_FRAMES = 180;
+export const BLOB_KEYFRAME_SIZE = 512;
 
 /** The Blob's dish: the D1 dish (1024 field, 90 mm, 6000-agent inoculum) with three oats; no sporulation. */
 export const BLOB_SCENARIO: Record<string, unknown> = {

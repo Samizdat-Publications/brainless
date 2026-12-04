@@ -1,0 +1,236 @@
+// "While you were away" time-lapse (PLAN M7 task 4, QA shot S12). The offline catch-up (catchup.ts) records
+// keyframes of the coarse dish: its thickness export (R thickness, G vein strength, B front-ness, A slime)
+// packed into an rgba8 texture array, plus how much of each oat is left. Playback writes the keyframes,
+// interpolated in time and upsampled, into the live dish's own export texture in place of the sim export
+// (look.exportOverride), so the time-lapse is drawn by the real gel field, floor shader, lighting and props.
+// The ease into the live dish crossfades the last keyframe into the live export.
+//
+// timelapseFrames() hands the playback out frame by frame as ImageBitmaps, the generic interface the
+// MP4 and GIF recorder (built in parallel) can consume later.
+import type { Look } from '../../app/tools.ts';
+import type { FoodView } from '../../render/food.ts';
+
+const PACK_WGSL = /* wgsl */ `
+struct U { layer: u32, outW: u32, p0: u32, p1: u32 };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var src: texture_2d<f32>;
+@group(0) @binding(2) var smp: sampler;
+@group(0) @binding(3) var dst: texture_storage_2d_array<rgba8unorm, write>;
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.outW || g.y >= u.outW) { return; }
+  let uv = (vec2f(g.xy) + 0.5) / f32(u.outW);
+  let v = textureSampleLevel(src, smp, uv, 0.0);
+  textureStore(dst, vec2i(g.xy), i32(u.layer), clamp(v, vec4f(0.0), vec4f(1.0)));
+}
+`;
+
+const PLAY_WGSL = /* wgsl */ `
+struct U { la: u32, lb: u32, t: f32, live: f32, N: u32, p0: u32, p1: u32, p2: u32 };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var kf: texture_2d_array<f32>;
+@group(0) @binding(2) var smp: sampler;
+@group(0) @binding(3) var liveTex: texture_2d<f32>;
+@group(0) @binding(4) var dst: texture_storage_2d<rgba16float, write>;
+@compute @workgroup_size(16, 16)
+fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.N || g.y >= u.N) { return; }
+  let uv = (vec2f(g.xy) + 0.5) / f32(u.N);
+  let a = textureSampleLevel(kf, smp, uv, i32(u.la), 0.0);
+  let b = textureSampleLevel(kf, smp, uv, i32(u.lb), 0.0);
+  var v = mix(a, b, u.t);
+  if (u.live > 0.0) { v = mix(v, textureLoad(liveTex, vec2i(g.xy), 0), u.live); }
+  textureStore(dst, vec2i(g.xy), v);
+}
+`;
+
+/** One recorded moment of the away run. */
+export interface Keyframe {
+  simSeconds: number;
+  /** Remaining fraction of each food, in the dish's food-list order. */
+  food: Float32Array;
+}
+
+/** Keyframes of the coarse run on the GPU (rgba8 texture array at `size` squared) plus their food state. */
+export class KeyframeStore {
+  readonly texture: GPUTexture;
+  readonly frames: Keyframe[] = [];
+  private readonly device: GPUDevice;
+  private readonly pipe: GPUComputePipeline;
+  private readonly ubuf: GPUBuffer;
+  private readonly sampler: GPUSampler;
+  private readonly view: GPUTextureView;
+  private bg: { src: GPUTexture; bg: GPUBindGroup } | null = null;
+
+  constructor(device: GPUDevice, readonly size: number, readonly capacity: number) {
+    this.device = device;
+    this.texture = device.createTexture({
+      label: 'blob.keyframes', size: [size, size, Math.max(1, capacity)], format: 'rgba8unorm', dimension: '2d',
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    this.view = this.texture.createView({ dimension: '2d-array' });
+    this.pipe = device.createComputePipeline({ label: 'blob.kf-pack', layout: 'auto', compute: { module: device.createShaderModule({ code: PACK_WGSL }), entryPoint: 'main' } });
+    this.ubuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+  }
+
+  get full(): boolean { return this.frames.length >= this.capacity; }
+
+  /** Packs `src` (a thickness export, rgba16float) into the next layer. Encode in its own submit. */
+  capture(enc: GPUCommandEncoder, src: GPUTexture, frame: Keyframe): void {
+    if (this.full) return;
+    if (!this.bg || this.bg.src !== src) {
+      this.bg = {
+        src, bg: this.device.createBindGroup({
+          layout: this.pipe.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: { buffer: this.ubuf } }, { binding: 1, resource: src.createView() }, { binding: 2, resource: this.sampler }, { binding: 3, resource: this.view }],
+        }),
+      };
+    }
+    this.device.queue.writeBuffer(this.ubuf, 0, new Uint32Array([this.frames.length, this.size, 0, 0]));
+    const p = enc.beginComputePass({ label: 'blob.kf-pack' });
+    p.setPipeline(this.pipe); p.setBindGroup(0, this.bg.bg);
+    p.dispatchWorkgroups(Math.ceil(this.size / 16), Math.ceil(this.size / 16));
+    p.end();
+    this.frames.push(frame);
+  }
+
+  destroy(): void { this.texture.destroy(); this.ubuf.destroy(); }
+}
+
+/** An event shown as a notebook note at its moment of the time-lapse. */
+export interface TimelapseNote { simSeconds: number; text: string }
+
+/**
+ * Plays a KeyframeStore into the live dish: setTime(u) picks the moment (0..1 over the recorded span),
+ * setLive(a) crossfades toward the live export. While attached, the look draws the keyframes instead of the
+ * sim export.
+ */
+export class TimelapsePlayer {
+  private readonly device: GPUDevice;
+  private readonly pipe: GPUComputePipeline;
+  private readonly ubuf: GPUBuffer;
+  private readonly liveCopy: GPUTexture;
+  private readonly bg: GPUBindGroup;
+  private readonly words = new ArrayBuffer(32);
+  private u = 0;
+  private live = 0;
+  private foodTemplate: FoodView[];
+  private lastFoodKey = '';
+
+  constructor(private readonly look: Look, readonly store: KeyframeStore) {
+    const device = look.device;
+    this.device = device;
+    const N = look.sim.size;
+    this.liveCopy = device.createTexture({ label: 'blob.live-copy', size: [N, N], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    this.pipe = device.createComputePipeline({ label: 'blob.kf-play', layout: 'auto', compute: { module: device.createShaderModule({ code: PLAY_WGSL }), entryPoint: 'main' } });
+    this.ubuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+    this.bg = device.createBindGroup({
+      layout: this.pipe.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.ubuf } }, { binding: 1, resource: store.texture.createView({ dimension: '2d-array' }) },
+        { binding: 2, resource: sampler }, { binding: 3, resource: this.liveCopy.createView() }, { binding: 4, resource: look.sim.thickness.createView() },
+      ],
+    });
+    const size = look.sim.size;
+    this.foodTemplate = look.sim.food.map((f) => ({ id: f.id, kind: look.foodKinds.get(f.id) ?? 'oat', ratio: f.P0 / Math.max(1e-6, f.P0 + f.C0), x: f.x / size, y: f.y / size, radius: f.r / size, remaining: 1 }));
+  }
+
+  /** Recorded span in sim seconds (first to last keyframe). */
+  get span(): { start: number; end: number } {
+    const f = this.store.frames;
+    return { start: f[0]?.simSeconds ?? 0, end: f[f.length - 1]?.simSeconds ?? 0 };
+  }
+
+  /** Sim time at playback position u (0..1). */
+  simAt(u: number): number { const s = this.span; return s.start + (s.end - s.start) * Math.max(0, Math.min(1, u)); }
+
+  attach(): void {
+    this.look.exportOverride = (enc) => this.encode(enc);
+    this.look.gel.resetHistory();
+  }
+
+  detach(): void {
+    if (this.look.exportOverride) this.look.exportOverride = null;
+    this.look.syncFood();
+  }
+
+  setTime(u: number): void { this.u = Math.max(0, Math.min(1, u)); this.syncFood(); }
+  setLive(a: number): void { this.live = Math.max(0, Math.min(1, a)); if (this.live > 0) this.look.syncFood(); }
+
+  private frameAt(): { a: number; b: number; t: number } {
+    const n = this.store.frames.length;
+    if (n <= 1) return { a: 0, b: 0, t: 0 };
+    const target = this.simAt(this.u);
+    const f = this.store.frames;
+    let i = 0;
+    while (i < n - 2 && f[i + 1]!.simSeconds <= target) i++;
+    const s0 = f[i]!.simSeconds; const s1 = f[i + 1]!.simSeconds;
+    return { a: i, b: i + 1, t: s1 > s0 ? Math.max(0, Math.min(1, (target - s0) / (s1 - s0))) : 0 };
+  }
+
+  private syncFood(): void {
+    if (this.live > 0) return;
+    const { a, b, t } = this.frameAt();
+    const fa = this.store.frames[a]?.food; const fb = this.store.frames[b]?.food;
+    if (!fa || !fb) return;
+    const views = this.foodTemplate.map((v, i) => ({ ...v, remaining: (fa[i] ?? 1) * (1 - t) + (fb[i] ?? 1) * t }));
+    const key = views.map((v) => v.remaining.toFixed(3)).join(',');
+    if (key === this.lastFoodKey) return;
+    this.lastFoodKey = key;
+    this.look.world.food.sync(views);
+  }
+
+  private encode(enc: GPUCommandEncoder): void {
+    const sim = this.look.sim;
+    if (this.live > 0) {
+      sim.encodeExport(enc);
+      enc.copyTextureToTexture({ texture: sim.thickness }, { texture: this.liveCopy }, [sim.size, sim.size]);
+    }
+    const { a, b, t } = this.frameAt();
+    const u32 = new Uint32Array(this.words); const f32 = new Float32Array(this.words);
+    u32[0] = a; u32[1] = b; f32[2] = t; f32[3] = this.live; u32[4] = sim.size;
+    this.device.queue.writeBuffer(this.ubuf, 0, this.words);
+    const p = enc.beginComputePass({ label: 'blob.kf-play' });
+    p.setPipeline(this.pipe); p.setBindGroup(0, this.bg);
+    p.dispatchWorkgroups(Math.ceil(sim.size / 16), Math.ceil(sim.size / 16));
+    p.end();
+  }
+
+  destroy(): void {
+    this.detach();
+    void this.device.queue.onSubmittedWorkDone().then(() => { this.liveCopy.destroy(); this.ubuf.destroy(); });
+  }
+}
+
+/** A finite run of frames (the generic recorder interface: frames() yields one ImageBitmap per frame). */
+export interface FrameSource {
+  width: number;
+  height: number;
+  fps: number;
+  count: number;
+  frames(): AsyncGenerator<ImageBitmap, void, void>;
+}
+
+/**
+ * The time-lapse as a FrameSource: renders each frame through the live look (exact positions, fixed dt)
+ * and grabs the canvas. `onFrame(u)` lets the caller update its overlay (day counter, notes) per frame.
+ */
+export function timelapseFrames(look: Look, player: TimelapsePlayer, opts: { seconds: number; fps?: number; onFrame?: (u: number) => void }): FrameSource {
+  const fps = opts.fps ?? 30;
+  const count = Math.max(2, Math.round(opts.seconds * fps));
+  const canvas = look.world.renderer.domElement as HTMLCanvasElement;
+  return {
+    width: canvas.width, height: canvas.height, fps, count,
+    async *frames() {
+      for (let i = 0; i < count; i++) {
+        const u = i / (count - 1);
+        player.setTime(u);
+        opts.onFrame?.(u);
+        await look.frames(1, 1 / fps);
+        yield await createImageBitmap(canvas);
+      }
+    },
+  };
+}
