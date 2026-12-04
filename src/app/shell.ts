@@ -6,7 +6,7 @@ import type { Look } from './tools.ts';
 import { ToolApplier, screenToDish, type DishPoint } from './tools.ts';
 import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, SANDBOX_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
 import { AchievedMeter, adaptStepCap, simRateFor, type SpeedId } from './speed.ts';
-import { sfx } from './sfx.ts';
+import { sfx, shot } from './sfx.ts';
 import type { AttackKind } from './stress.ts';
 import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
 import { BLOB_DEFAULT_SPEED } from '../data/blob.ts';
@@ -319,7 +319,7 @@ async function enterMicroscopeAt(p: DishPoint): Promise<void> {
   const ok = await look.microscope.enter(p.x, p.y, { reduceMotion: settings.value.reduceMotion });
   if (!ok) showToast('That is bare agar. Click on a yellow tube to look inside it.');
 }
-export function toggleLightBox(): void { hud.lightBox.value = !hud.lightBox.value; }
+export function toggleLightBox(): void { hud.lightBox.value = !hud.lightBox.value; shot('lightbox-click', 'toggle'); }
 export function selectTool(t: ToolId | null): void {
   if (t && !hud.toolsAllowed.value.includes(t)) return;
   if (hud.micro.value === 'pick') hud.micro.value = 'off';
@@ -476,7 +476,8 @@ function installInput(): void {
       else if (tool === 'salt') attack('salt');
       else if (tool === 'projector') attack('light');
       if ((tool === 'tweezers' || tool === 'tablets') && Object.entries(hud.overlays.value).some(([k, v]) => v && k !== 'light' && k !== 'rail' && k !== 'labels')) look.refreshProximity();
-      sfx(tool === 'tweezers' || tool === 'tablets' ? 'drop' : 'paint');
+      if (tool === 'salt') shot('salt-sprinkle', 'paint');
+      else sfx(tool === 'tweezers' || tool === 'tablets' ? 'drop' : 'paint');
       hud.toolUses.value++;
     }
     fx('flash', e.clientX, e.clientY);

@@ -63,9 +63,13 @@ function notify(): void {
 
 function unlock(): void {
   if (document.visibilityState === 'hidden') return;
+  const fresh = !engine;
   engine ??= build();
   if (!engine) return;
   if (engine.ctx.state !== 'running') void engine.ctx.resume().then(notify, () => { /* not allowed yet */ });
+  // A context the browser lets start running straight away (autoplay allowed) never resumes, so
+  // tell the listeners now or the score and the voice players would wait for a state change.
+  else if (fresh) notify();
   if (duckHolds > 0) applyDuck();
 }
 
@@ -214,7 +218,10 @@ export function playOneShot(id: string, o: OneShotOpts = {}): boolean {
 }
 
 /** Recorded sample for each UI cue once it exists; otherwise the procedural tick. */
-const UI_SAMPLE: Partial<Record<UiSfx, string>> = { page: 'page-turn', drop: 'tweezers-oat', paint: 'pipette-drip', cut: 'scalpel-slice' };
+const UI_SAMPLE: Partial<Record<UiSfx, string>> = {
+  tick: 'ui-hover', tap: 'ui-click', page: 'page-turn', drop: 'tweezers-oat', paint: 'pipette-drip', cut: 'scalpel-slice',
+  toggle: 'toggle', slider: 'slider-tick', open: 'card-open', close: 'card-close',
+};
 
 /** UI and tool feedback: every click and tool use calls this. */
 export function uiSound(kind: UiSfx): void {
