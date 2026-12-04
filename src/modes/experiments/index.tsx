@@ -123,6 +123,7 @@ function showBrief(expId: string, level: LevelDef, run: LevelRun): void {
   resultsSlot.value = (
     <BriefView level={level} kind={SPECS[expId]!.kind} country={flow.value.country} map={currentMap}
       onCountry={(c) => void pickCountry(c)}
+      onChoice={(id) => { run.choice = id; }}
       onBegin={() => { resultsSlot.value = null; flow.value = { ...flow.value, phase: 'run' }; run.begin(); hud.guidanceOverride.value = run.guidance(() => void run.finish()); }}
       onBack={() => goToMenu('experiments')} />
   );

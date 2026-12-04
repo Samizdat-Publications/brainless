@@ -120,6 +120,8 @@ export interface PaperCard {
   finding: string;
   /** What this level asks of the player, and how it is judged. */
   inGame: string;
+  /** The player's own decision in this run, in one line (docs/AGENCY.md); shown on the brief. */
+  agency?: string;
   numbers: CardNumber[];
   citations: Citation[];
   /** Ink illustration (ART_AUDIO A9). */

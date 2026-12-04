@@ -321,6 +321,21 @@ export class PhysarumRun {
     return n;
   }
 
+  /**
+   * Moves the first pending GPU event with this action to `tick` (not before the current step), keeping the
+   * schedule in order. Returns false when no such event is pending. Level 2 uses it when the player puts
+   * the food blocks in before the scenario's hour (docs/AGENCY.md).
+   */
+  retimeEvent(action: ScenarioEvent['action'], tick: number): boolean {
+    const i = this.gpuEvents.findIndex((e) => e.action === action);
+    if (i < 0) return false;
+    const [e] = this.gpuEvents.splice(i, 1);
+    const moved = { ...e!, tick: Math.max(this.sim.stepIndex, Math.round(tick)) };
+    const j = this.gpuEvents.findIndex((x) => x.tick > moved.tick);
+    this.gpuEvents.splice(j < 0 ? this.gpuEvents.length : j, 0, moved);
+    return true;
+  }
+
   /** Steps until the next GPU event (Infinity when none is left). Step no further than this before applyDueGpuEvents. */
   stepsToNextEvent(): number {
     const next = this.gpuEvents[0]?.tick;

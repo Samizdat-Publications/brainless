@@ -10,6 +10,7 @@ import { detectD6, measureD6, metricsD6 } from '../../sim/physarum/detectors/d6.
 import { detectD7, measureD7, metricsD7 } from '../../sim/physarum/detectors/d7.ts';
 import { detectD8, measureD8, metricsD8 } from '../../sim/physarum/detectors/d8.ts';
 import type { RunMetrics } from './medals.ts';
+import type { PlateChart, PlateTile } from '../../ui/results/plate.tsx';
 
 /** What the plate draws for a lab level: two lanes side by side and named numbers (NaN when not measured). */
 export interface LabRecord {
@@ -21,6 +22,10 @@ export interface LabRecord {
   values: Record<string, number>;
   /** Fig. 1 panels (filled by the runner from the visible network). */
   panels?: LabPanel[];
+  /** Fig. 1a: the dish photographed at two moments (lab-figs.ts labTiles, filled by the runner). */
+  tiles?: PlateTile[];
+  /** Fig. 1b: the paper's kind of figure with the run's series (lab-figs.ts labChart). */
+  chart?: PlateChart;
 }
 
 export interface LabJudgement { pass: boolean; metrics: RunMetrics; lab: LabRecord }
