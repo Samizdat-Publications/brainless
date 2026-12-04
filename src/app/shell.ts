@@ -1,7 +1,8 @@
 // The app shell (PLAN M4 task 1): owns the live dish (one look build at a time on the shared canvas),
 // switches modes, drives the HUD state from the sim clock, and routes pointer and key input to the
 // tools. Public hooks for the level flow are re-exported from src/app/index.ts.
-import { effect } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
+import { audioContext } from '../audio/engine.ts';
 import type { Look } from './tools.ts';
 import { TOOL_SPEC, ToolApplier, placementProblem, screenToDish, type DishPoint } from './tools.ts';
 import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, SANDBOX_TOOLS, hud, loading, menuPage, mode, prefersReducedMotion, renderScaleOf, resultsSlot, settings, updateSettings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
@@ -211,7 +212,26 @@ export async function boot(c: HTMLCanvasElement): Promise<void> {
     return;
   }
   const l = await loadDish('preset=growth&seed=3&view=bench&warm=1600', 'Preparing the lab');
-  if (l) { menuPage.value = 'home'; mode.value = 'menu'; await reveal(); }
+  if (l) { await enterGate(); menuPage.value = 'home'; mode.value = 'menu'; await reveal(); }
+}
+
+/**
+ * 1.0.1: browsers keep a page silent until the first click, so the first loading screen ends on an
+ * "Enter the lab" button: that click starts the music and the welcome line with the menu instead of
+ * half a minute later (the blind critic heard 28 s of silence). Skipped when sound already runs, and for
+ * automated QA (webdriver) unless the page is being filmed (?film=1), where the film tool clicks it.
+ */
+export const entryGate = signal(false);
+async function enterGate(): Promise<void> {
+  const automated = navigator.webdriver && !new URLSearchParams(location.search).has('film');
+  if (automated || audioContext()) return;
+  entryGate.value = true;
+  await new Promise<void>((done) => {
+    const go = (): void => { window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go); done(); };
+    window.addEventListener('pointerdown', go);
+    window.addEventListener('keydown', go);
+  });
+  entryGate.value = false;
 }
 
 /** Main menu over the current dish (no reload). */

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
-// Multi-page: the game (index.html) plus the M0 spike pages under spike/.
+// The game (index.html); dev-only pages (spike/, debug.html) are served by the dev server only.
 export default defineConfig({
   // Agent worktrees (.claude/worktrees) and QA output live inside the repo: keep them out of the watcher
   // and the dependency scan, or the first page load waits about 40 s while Vite crawls them.
@@ -15,10 +15,9 @@ export default defineConfig({
     target: 'es2023',
     rollupOptions: {
       input: {
+        // The release build is the game only. The M0 spike pages and the debug page still run on the dev
+        // server (it serves any .html), but they are not shipped to the public site.
         main: resolve(import.meta.dirname, 'index.html'),
-        bench: resolve(import.meta.dirname, 'spike/bench.html'),
-        scene: resolve(import.meta.dirname, 'spike/scene.html'),
-        debug: resolve(import.meta.dirname, 'debug.html'),
       },
     },
   },

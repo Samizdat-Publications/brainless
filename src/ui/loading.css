@@ -67,3 +67,5 @@
   .bl-nogpu { grid-template-columns: 1fr; padding: 2rem; }
   .bl-nogpu-card, .bl-nogpu-media { justify-self: center; }
 }
+.bl-ld-enter { display: flex; align-items: center; justify-content: space-between; margin-top: 0.7rem; font: 500 0.8rem/1.2 var(--mono); letter-spacing: 0.06em; color: var(--ink-60, var(--ink)); animation: bl-ld-enter-in 420ms ease both; }
+@keyframes bl-ld-enter-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 (2026-12-04)
+- Public release at https://brainless.stewartgregerson.workers.dev.
+- Sound: a new rain recording (the first sounded like rattling static), mixed softly under the room tone; the distant-building loop stays out; the organism sonification is off by default (Settings can raise it); painted light clicks instead of dripping; the pencil sound marks a new phase instead of every status update.
+- The first loading screen ends on an "Enter the lab" button, so music and the welcome line start with the menu (browsers keep a page silent until the first click).
+- The release build ships the game only (the developer debug and spike pages stay on the dev server).
+
 ## 1.0.0 (2026-12-04)
 
 The first complete version of BRAINLESS.

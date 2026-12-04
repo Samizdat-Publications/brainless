@@ -264,7 +264,14 @@ async function waitFor(page, pred, a, timeout, what) {
     await sleep(200);
   }
 }
-const atMenu = (page) => waitFor(page, () => window.__APP__?.mode?.value === 'menu' && !window.__APP__.loading.value.visible, null, 600000, 'main menu');
+// A cold start ends on the "Enter the lab" button (1.0.1: the click that lets the browser play sound);
+// a first-time player clicks it, so the tour does too.
+const atMenu = async (page) => {
+  const gate = page.locator('.bl-ld-enter button');
+  await waitFor(page, () => (window.__APP__?.mode?.value === 'menu' && !window.__APP__.loading.value.visible) || !!document.querySelector('.bl-ld-enter button'), null, 600000, 'main menu or the entry button');
+  if (await gate.count()) { await sleep(1200); await gate.click(); }
+  await waitFor(page, () => window.__APP__?.mode?.value === 'menu' && !window.__APP__.loading.value.visible, null, 600000, 'main menu');
+};
 const entry = (page, title) => page.locator('[data-layer="menu"] .bl-entry', { hasText: title }).first();
 // The clock offers only the speeds a dish reaches (M8 T5): the top chip reads "Max" (or "Max 14x"),
 // so a 100x or 1000x ask falls back to it when that chip is not offered.

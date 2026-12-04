@@ -4,7 +4,9 @@
 
 BRAINLESS is a slime mold lab game for the web. You keep a living *Physarum polycephalum* in a petri dish on a night-time university lab bench, and you recreate the real experiments that made this brainless organism famous: it solves mazes, rebuilds the Tokyo rail network, remembers where it has been, balances its diet, learns to ignore a bitter bridge and anticipates a cold snap. Every result is checked against the published paper, and the results plate shows your run next to the real finding.
 
-Version 1.0.0. Private repository of Samizdat Publications.
+**Play it:** https://brainless.stewartgregerson.workers.dev (Chrome or Edge with WebGPU)
+
+Version 1.0.1, by Samizdat Publications.
 
 ## What is in the game
 - **Experiments:** nine levels, each a real published experiment (Nakagaki 2000, Tero 2010, Reid 2012, Dussutour 2010, Boisseau 2016, Vogel and Dussutour 2016, Saigusa 2008, Latty and Beekman 2011), with medals, a voice memo from the lab director and a journal plate of your result against the paper's.
@@ -36,8 +38,11 @@ cd "C:\Users\stewa\Documents\Claude\Brainless"; npm run build; npm run preview
 
 Stop either one with Ctrl+C in that PowerShell window.
 
-## Putting it online (not done yet)
-The release build in `dist\` is a set of static files. `deploy\wrangler.jsonc` is ready to serve them from Cloudflare Workers, the same way your other web games are served. Nothing has been deployed and the repository is private: both need your go-ahead.
+## Putting it online
+The game is live at https://brainless.stewartgregerson.workers.dev, served by Cloudflare Workers from the static release build (`deploy\wrangler.jsonc`). To publish a new version after a change:
+```powershell
+cd "C:\Users\stewa\Documents\Claude\Brainless"; npm run deploy
+```
 
 ## How it was checked
 - **Science:** twelve detectors (D1 to D12) measure the network you can see in the dish, on five random seeds each, and four of five must show the published behavior (`npm run qa:sim`). Notes on every paper and number: `docs/SCIENCE_NOTES.md`.

@@ -9,8 +9,8 @@
 import './loading.css';
 import { useEffect, useRef } from 'preact/hooks';
 import { loading } from '../app/state.ts';
-import { stageText } from '../app/shell.ts';
-import { Label, PaperCard, Stamp, Tape } from './kit/kit.tsx';
+import { entryGate, stageText } from '../app/shell.ts';
+import { Button, Label, PaperCard, Stamp, Tape } from './kit/kit.tsx';
 import { NoGpu } from './NoGpu.tsx';
 import { stepShown } from './progress.ts';
 
@@ -67,7 +67,11 @@ export function Loading() {
             <div ref={bar} class="bl-ld-bar" role="progressbar" aria-valuenow={Math.round(s * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Loading" data-shown={s.toFixed(3)}>
               <div ref={fill} class="bl-ld-fill" style={{ transform: `scaleX(${Math.max(0.02, s)})` }} />
             </div>
-            <div class="bl-ld-stage"><span>{stageText(l.stage)}</span><span ref={pctEl}>{Math.round(s * 100)}%</span></div>
+            {entryGate.value ? (
+              <div class="bl-ld-enter"><Button onClick={() => { /* the window listener opens the lab */ }}>Enter the lab</Button><span>Sound on</span></div>
+            ) : (
+              <div class="bl-ld-stage"><span>{stageText(l.stage)}</span><span ref={pctEl}>{Math.round(s * 100)}%</span></div>
+            )}
           </>
         )}
       </PaperCard>

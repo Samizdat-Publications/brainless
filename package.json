@@ -1,6 +1,6 @@
 {
   "name": "brainless",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "BRAINLESS: a scientifically faithful slime mold lab game for the web.",
@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "deploy": "npm run build && npx -y wrangler@4 deploy --config deploy/wrangler.jsonc",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "lint:text": "node tools/guards/run.mjs",
