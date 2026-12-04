@@ -23,6 +23,8 @@ const W = 2560; const H = 1440;
 const SHOTS = resolve('qa/shots/m7'); const EVIDENCE = resolve('docs/evidence/m7');
 mkdirSync(SHOTS, { recursive: true }); mkdirSync(EVIDENCE, { recursive: true });
 const DAY_MS = 24 * 3600_000;
+/** Where S12 holds the time-lapse: early, while the Blob is still foraging (dormant stretches play fast). */
+const HOLD_U = Number(arg('--hold', 0.14));
 const failures = [];
 const log = (...a) => console.log(...a);
 const check = (ok, what) => { log(`${ok ? 'PASS' : 'FAIL'}  ${what}`); if (!ok) failures.push(what); };
@@ -163,13 +165,13 @@ async function main(base) {
     check(last.simulated >= 6.95 * 86400, `simulated the whole absence (${(last.simulated / 86400).toFixed(2)} of ${(last.simAway / 86400).toFixed(2)} sim days)`);
 
     // ---- S12: mid time-lapse ----
-    await page.evaluate(() => window.__BLOB__.holdTimelapse(0.42));
+    await page.evaluate((u) => window.__BLOB__.holdTimelapse(u), HOLD_U);
     await sleep(1500);
     const tlView = await page.evaluate(() => window.__BLOB__.bl.timelapse.value);
     await shot(page, `${SHOTS}/S12-while-you-were-away.png`);
     await shot(page, `${EVIDENCE}/S12-while-you-were-away.jpg`, { type: 'jpeg', quality: 88 });
     log(`S12 at u ${tlView.u.toFixed(2)}, sim ${(tlView.simSeconds / 86400).toFixed(2)} d`);
-    check(!!tlView && Math.abs(tlView.u - 0.42) < 0.01, 'time-lapse holds mid-way for the S12 shot');
+    check(!!tlView && Math.abs(tlView.u - HOLD_U) < 0.01, 'time-lapse holds mid-way for the S12 shot');
     const overlay = await page.evaluate(() => ({ day: document.querySelector('[data-tl-day]')?.textContent ?? '', name: document.querySelector('.bl-tl-name')?.textContent ?? '', notes: document.querySelectorAll('.bl-tl-note').length, buttons: [...document.querySelectorAll('.bl-tl-actions button')].map((b) => b.textContent) }));
     check(/^Day \d+/.test(overlay.day) && overlay.name === 'Gerald', `overlay shows the name and day counter (${overlay.name}, ${overlay.day}, ${overlay.notes} notes)`);
     check(overlay.buttons.some((b) => /Skip/.test(b)) && overlay.buttons.some((b) => /Replay/.test(b)), `skip and replay buttons (${overlay.buttons.join(', ')})`);

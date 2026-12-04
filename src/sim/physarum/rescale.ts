@@ -155,6 +155,19 @@ export interface TransferOptions {
 
 export interface TransferResult { srcEntries: Record<string, Uint8Array>; agents: number }
 
+/** Cells a food disk marks on the 1/8 food grid (the rasterization in sim.ts flushUploads). */
+export function rasterArea(x: number, y: number, rad: number, size: number): number {
+  const fw = size / 8; const k = 8;
+  const rr = rad / k; const cx = x / k; const cy = y / k;
+  let n = 0;
+  for (let yy = Math.max(0, Math.floor(cy - rr)); yy <= Math.min(fw - 1, Math.ceil(cy + rr)); yy++) {
+    for (let xx = Math.max(0, Math.floor(cx - rr)); xx <= Math.min(fw - 1, Math.ceil(cx + rr)); xx++) {
+      if (Math.hypot(xx + 0.5 - cx, yy + 0.5 - cy) <= Math.max(rr, 0.75)) n++;
+    }
+  }
+  return Math.max(1, n);
+}
+
 function xorshift(seed: number): () => number {
   let s = (seed * 2654435761) >>> 0 || 1;
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -240,7 +253,13 @@ export async function transferState(device: GPUDevice, src: PhysarumSim, dst: Ph
   words.fill(NO_STEP, S_LANE_CONTACT, S_LANE_CONTACT + 128);
   words.fill(NO_STEP, S_FOOD_FIRST, S_FOOD_FIRST + MAX_FOOD);
   cpu.food.forEach((f, idx) => {
+    // Bites and attractant come from the food's cells on the 1/8 grid (sim.ts flushUploads). An oat 12 cells
+    // wide covers about 7 of them at 1024 but 1 to 4 at 512, so the bite and emission rate would swing with
+    // where the oat falls on the coarse grid: quality (which scales both) carries the area ratio instead.
+    const q0 = rasterArea(f.x, f.y, f.r, src.size) / (Math.PI * (f.r / 8) ** 2);
     f.x *= r; f.y *= r; f.r *= r;
+    const q1 = rasterArea(f.x, f.y, f.r, dst.size) / (Math.PI * (f.r / 8) ** 2);
+    f.quality = f.quality * (q0 / q1);
     f.bitesSeen = 0; f.recentBites = 0;
     f.firstBite = stepOf(f.firstBite);
     const fb = f.firstBiteStep ?? -1;

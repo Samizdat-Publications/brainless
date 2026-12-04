@@ -14,6 +14,7 @@
 //  - Absences beyond the cap: after the simulated week the agar has dried out, so the Blob encysts.
 import { captureGpu } from '../../core/save/index.ts';
 import { PhysarumSim } from '../../sim/physarum/sim.ts';
+import { ColonyState } from '../../sim/physarum/colonies/tracker.ts';
 import { scaleParams, transferState } from '../../sim/physarum/rescale.ts';
 import type { Params } from '../../sim/physarum/params.ts';
 import type { Look } from '../../app/tools.ts';
@@ -134,6 +135,12 @@ class Keeper {
     const t = sim.simSeconds;
     const dtH = (t - this.lastRelax) / 3600;
     if (dtH > 0) { sim.relaxHumidity(BLOB_DRY_HUMIDITY, 1 - Math.exp(-dtH / BLOB_DRY_TAU_HOURS)); this.lastRelax = t; }
+    // Nobody waters it while you are away: the agar under a sclerotium stays dry (the never-dies paint, kept
+    // up), so the base agar, still above wetHumidity in its first half day, cannot wake it to starve again.
+    const lw = sim.size / 8;
+    for (const c of sim.tracker.colonies) {
+      if (c.alive > 0 && c.state === ColonyState.SCLEROTIUM) sim.paint({ channel: 'humidity', shape: { circle: [c.cx / lw, c.cy / lw, 0.09] }, value: BLOB_DRY_HUMIDITY, mode: 'set' });
+    }
     const sps = sim.params[0]!.secondsPerStep;
     for (const f of sim.food) {
       if (f.firstBite >= 0 && !this.found.has(f.id)) { this.found.add(f.id); this.note('found', Math.min(t, f.firstBite * sps)); }
