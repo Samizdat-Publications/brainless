@@ -3,14 +3,15 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Milestone:** M5 done (tag `m5`): all nine levels playable with medals; D1 to D11 pass (qa:sim three full batches; D5 5 of 5 in each); dye tracer and live stress test in the Sandbox. Next: M6 Map Lab. Start a fresh session for it.
-- **Play it:** `npm run dev` in the repo, open http://127.0.0.1:5199/ : main menu, Experiments levels 1 to 4, Sandbox with the tool tray and toy box, Beat the Mold. `?look=1` opens the bare look build.
-- **ElevenLabs:** key now in the repo .env (copied from stand-in-the-door at Stewart's request). The shared account had 3,652 credits; 1,210 remain after the PI voice, 4 briefs and 12 reactions. Level 5 to 9 lines, Blob and menu lines and music wait for more credits.
-- **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK (M6 chapter added at the checkpoint).
-- **Cash spend to date:** about $3.20 (M2; ceilings: M2 $40, M4 $30, M5 $15, M8 $25)
-- **Prepaid credits used:** Meshy 0, ElevenLabs 0
-- **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3; M5 1 of 3; M6 0 of 0 (none allowed, none used)
-- **Weekly Claude quota:** 71% after M6 (Stewart's ceiling this week is 75%, reset 2026-11-26).
+- **Milestone:** M7 done (tag `m7`); M8 Polish in progress (Map Lab, results, shell and settings, toys and speed merged; organism look, results plates 5 to 9 and a reload hang in progress). Hard limits from Stewart for this run: v1.0 ready to upload by 8:00 am 2026-12-04, weekly quota at or under 40%.
+- **Play it:** `npm run dev` in the repo, open http://127.0.0.1:5199/ : main menu, nine Experiments, Sandbox with the tool tray and toy box, Map Lab, Beat the Mold on Tokyo or any Map Lab region, The Blob.
+- **Blind critics:** round r00 Gemini 57.75, Claude 49.5 (`docs/CRITIC_LOG.md`).
+- **ElevenLabs:** about 81,000 characters left this cycle after the M7 audio pass (16,998 used).
+- **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK
+- **Cash spend to date:** about $4.20 (Gemini; M7 and M8 so far about $1: critic r00 $0.46, audio checks $0.13, per-shot critics)
+- **Prepaid credits used:** Meshy 0, ElevenLabs 16,998 (M7)
+- **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3; M5 1 of 3; M6 0; M7 0
+- **Weekly Claude quota:** 20% at the M7 checkpoint (cap 40% for this run, reset 2026-12-10).
 
 ## Standing approvals from Stewart (2026-11-19)
 - The build thread may read `C:\Users\stewa\ClaudeProjects\Noclip\.env` once and copy only the Gemini, Meshy, ElevenLabs and Sketchfab keys into this repo's `.env` (gitignored, never printed).
@@ -27,6 +28,31 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | 2026-11-20 | M5 | D6 habituation and transfer by fusion passes 2 to 3 of 5 after two Opus attempts (crossing time set by the first agent across is noisy; harder slowing strands the front) | Fix within the papers' protocol, prototyped in a scratch copy | Agents on repellent act one step in dil (stochastic clock) instead of moving 1/dil as fast, which curled paths and stranded the front; scenario repelSlow 4 and fuseBias 1 (Vogel and Dussutour 2016). D6 15 of 15 in its copy. Patch in docs/evidence/m5 |
 
 ## Log
+
+### 2026-12-04: CHECKPOINT M7: The Blob
+```
+CHECKPOINT M7: The Blob
+Done:
+- Persistence (src/core/save, core 1.1.0): GPU buffer and texture capture in one submit with chunked readback, a state codec, a compressed snapshot container (fflate), a versioned IndexedDB store, snapshots every 60 s and on tab hide, a device-lost hook, .blob export and import. Kill-and-reload (qa:blob, Chrome force-killed after a snapshot): name, journal and clock restored (18.34 h against 18.39 h at the kill), agents 1496 against 1505, thickness correlation 0.97; export, wipe and import: clock exact, correlation 0.99. Live long run: alive and eating for 72 sim hours.
+- The Blob mode (D-022): name card on the first visit, the dish steps in harness order, HUD with name, age, state and a journal, tweezers, pipette and light; dormancy into a sclerotium when unfed and revival with water; it never dies. 1x is one sim hour per real minute.
+- Offline catch-up (D-023): the time away runs on a half-size dish (quarter size when the projection would pass the 57 s budget) in chunked submits, then is upsampled into the full dish with a crossfade. 7 sim days took 4.1 to 8.9 s when the Blob went dormant early; a stepped awake week took 34.6 s on a quiet GPU and 32.7 to 56.3 s on the quarter grid under load. 30 days away: dormant ("the agar dried out"), water revives it.
+- "While you were away" time-lapse (S12): the coarse run's keyframes replayed through the real gel shader in 10 to 20 s with the day counter and journal notes, Replay, Skip and Export MP4 or GIF, then an ease into the live dish; the Blob's welcome music and voice (or the dormant line).
+- Recorder (src/core/recorder, core 1.2.0): H.264 MP4 through WebCodecs and Mediabunny, GIF through gifenc in a worker, fixed 30 fps timing; Record time-lapse in the Sandbox and Map Lab. qa:recorder: MP4 13 of 13 checks (h264 High 4.0, yuv420p, 300 frames, 10.000 s, moov first, clean decode) and Windows Media Foundation decodes and re-renders every frame; GIF 10 of 10.
+- Microscope (S6): click a tube, an 850 ms dive through an iris into a phase-contrast view: cortex wall, about 23,000 particles at real depths with depth of field, parabolic flow reversing with the oscillator, a scale bar and a streaming readout. Per-shot critic 4 to 5 on every item. qa microscope flow passes.
+- Audio pass (made during M7 while ElevenLabs had credits): 24 VO lines (L5 to L9, Blob, menu; every word checked by Gemini transcription), 8 music cues, 4 ambience stems, 74 SFX and UI takes, all loudness-normalized.
+- Blind critic loop built (D-024): qa:film records real tours with sound; Gemini 4 Neon watches the videos; a Claude subagent sees only contact sheets. Round r00 (the M6 build): Gemini 57.75, Claude 49.5.
+- Fixed on the way: Vite's first page load took 40 s because it crawled the agent worktrees inside the repo (now 2 s); a CSS class collision put the time-lapse button over the view chips.
+- Independent review (Sonnet verifier): persistence, S12, S6, gates and the text rule PASS; catch-up PARTIAL (the 60 s gate shown for the dormant path; the awake week is not in qa:catchup yet); recorder and microscope were unverified by it and then passed on the merged build.
+- Checks: tsc, eslint, vitest 493/493, lint:text.
+Shots: docs/evidence/m7/S6-microscope.jpg, docs/evidence/m7/S12-while-you-were-away.jpg
+Next: M8 Polish: (1) organism look and health (O1 to O10: no stamped or square slime, light box contrast, a culture that stays alive in free play and the Blob); (2) results plates for levels 5 to 9 and the remaining agency items; (3) a blind critic round on the merged build and fixes of what it finds.
+Questions for Stewart:
+- The Blob goes dormant if unfed; a Blob under 1000 agents (outside a 6 h grace after waking) is forced into a sclerotium so it never dies, sporulation is off on the Blob dish, and its agar does not dry. OK as defaults?
+- Rain is always on in the background mix; want a settings toggle?
+Spend: about $1 Gemini cash in M7 (critic r00 $0.46, audio checks, per-shot critics); ElevenLabs 16,998 credits; Meshy 0.
+Fable calls: 0.
+Known gaps: the awake 7-day catch-up is not yet in qa:catchup (D-023's numbers are from development runs); the coarse catch-up eats less than the full dish when the full dish forages well (4 against 100 units in one comparison; organism health is M8 T1); the Intel iGPU catch-up run was not done.
+```
 
 ### 2026-11-21: CHECKPOINT M6: Map Lab
 ```
