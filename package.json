@@ -27,7 +27,8 @@
     "qa:dye": "node tools/qa/dye.mjs",
     "qa:maplab": "node tools/qa/maplab.mjs",
     "qa:stl": "node tools/qa/stl-check.mjs",
-    "qa:blob": "node tools/qa/blob.mjs"
+    "qa:blob": "node tools/qa/blob.mjs",
+    "qa:recorder": "node tools/qa/recorder.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "node tools/hooks/pre-commit.mjs",
@@ -39,6 +40,8 @@
     "@preact/signals": "2.11.4",
     "delaunator": "5.1.0",
     "fflate": "0.8.3",
+    "gifenc": "1.0.3",
+    "mediabunny": "1.66.2",
     "preact": "11.2.0",
     "three": "0.187.0"
   },

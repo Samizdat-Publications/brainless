@@ -214,8 +214,20 @@ export interface FrameSource {
 }
 
 /**
- * The time-lapse as a FrameSource: renders each frame through the live look (exact positions, fixed dt)
- * and grabs the canvas. `onFrame(u)` lets the caller update its overlay (day counter, notes) per frame.
+ * Resolves after the look's next drawn frame, running `grab` inside that frame's task (a WebGPU canvas
+ * only holds its picture until the task ends).
+ */
+export function nextRender<T>(look: Look, grab: () => T): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => { look.renderListeners.delete(cb); reject(new Error('The dish stopped drawing.')); }, 8000);
+    const cb = () => { window.clearTimeout(timer); look.renderListeners.delete(cb); try { resolve(grab()); } catch (e) { reject(e as Error); } };
+    look.renderListeners.add(cb);
+  });
+}
+
+/**
+ * The time-lapse as a FrameSource: each frame is drawn by the live look at playback position i / (n - 1)
+ * and grabbed from its canvas in the same task. `onFrame(u)` lets the caller update an overlay per frame.
  */
 export function timelapseFrames(look: Look, player: TimelapsePlayer, opts: { seconds: number; fps?: number; onFrame?: (u: number) => void }): FrameSource {
   const fps = opts.fps ?? 30;
@@ -228,8 +240,7 @@ export function timelapseFrames(look: Look, player: TimelapsePlayer, opts: { sec
         const u = i / (count - 1);
         player.setTime(u);
         opts.onFrame?.(u);
-        await look.frames(1, 1 / fps);
-        yield await createImageBitmap(canvas);
+        yield await nextRender(look, () => createImageBitmap(canvas));
       }
     },
   };

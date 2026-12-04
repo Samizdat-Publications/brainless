@@ -36,6 +36,7 @@ import { mstGraph, gabrielGraph, rngGraph, delaunayGraph } from '../analysis/pro
 import type { Graph } from '../analysis/graph.ts';
 import { TOKYO } from '../data/tokyo.ts';
 import type { ResultsPanel } from '../ui/results.ts';
+import { MicroscopeController } from './microscope-control.ts';
 
 export type OverlayName = 'rail' | 'mold' | 'mst' | 'gabriel' | 'rng' | 'delaunay';
 const OVERLAY_NAMES: OverlayName[] = ['rail', 'mold', 'mst', 'gabriel', 'rng', 'delaunay'];
@@ -102,6 +103,8 @@ export interface LookApi {
   dropDye(x: number, y: number, r: number): void;
   /** The dye flow worker (last flow: source, sinks, tubes). */
   dyeFlow: DyeFlowClient;
+  /** M7 microscope view (render/microscope-control.ts): enter(x, y) on a tube, exit(), state. */
+  microscope: MicroscopeController;
 }
 
 export interface LookOptions {
@@ -128,6 +131,14 @@ export interface LookShellApi {
   refreshProximity(): void;
   /** Called after every rendered frame with the real dt (seconds). */
   onFrame: ((dt: number) => void) | null;
+  /**
+   * Called right after each frame that was actually drawn, in the same task as the render, so the WebGPU
+   * canvas is still readable (the time-lapse recorder snapshots it here). Frames skipped while a level
+   * steps in harness order do not call it.
+   */
+  readonly renderListeners: Set<() => void>;
+  /** runSteps calls in flight (0 when nothing is stepping the sim from outside the frame loop). */
+  stepsInFlight(): number;
   /** Level flow (M4): hears every consolidation reply (with its detector-style measure). */
   readonly consolidationListeners: Set<(r: ConsolidateReply) => void>;
   /**
@@ -369,7 +380,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
     simRate: null, maxSpf: 160, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
-    consolidationListeners: new Set(), externalStepping: false, exportOverride: null, minDrawInterval: 0, foodKinds,
+    consolidationListeners: new Set(), externalStepping: false, exportOverride: null, minDrawInterval: 0, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
       for (const n of ['mst', 'gabriel', 'rng', 'delaunay'] as const) if (overlay.has(n)) overlay.setLayer(n, proximity[n]!(towns()), OVERLAY_STYLE[n]);
@@ -385,6 +396,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       results?.root.remove();
       overlay.group.removeFromParent();
       fruiting.dispose();
+      microscope.dispose();
       void device.queue.onSubmittedWorkDone().then(() => {
         world.renderer.dispose();
         gel.destroy();
@@ -507,11 +519,19 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     },
     overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(), run, consolidation, fruiting, devFruit,
     dyeFlow,
+    microscope: null as unknown as MicroscopeController,
     dropDye(x, y, r) {
       sim.dropDye(x, y, r, gel.texture);
       void dyeFlow.refresh(sim, readGel, DYE_EXTRACT).catch((e: unknown) => { if (!disposed) console.warn('dye flow failed', e); });
     },
   };
+  const microscope = new MicroscopeController({
+    world, sim, device, gelTexture: gel.texture, dishMm: run?.dishMm ?? 90,
+    isPaused: () => api.paused,
+    readGel: () => readGel(),
+    dyeField: () => (sim.dye?.active ? dyeFlow.field : null),
+  });
+  api.microscope = microscope;
   const ovQuery = q.get('ov') ?? (preset.level === 'tokyo' ? 'rail' : '');
   for (const name of ovQuery.split(',').filter(Boolean)) if ((OVERLAY_NAMES as string[]).includes(name)) setOverlay(name as OverlayName, true);
 
@@ -552,6 +572,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (dye?.active && !dyeFlow.busy && sim.stepIndex - dyeFlow.lastStep >= DYE_FLOW_EVERY) void dyeFlow.refresh(sim, readGel, DYE_EXTRACT).catch((e: unknown) => { if (!disposed) console.warn('dye flow failed', e); });
     world.floor.uniforms.time.value += dt;
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
+    microscope.update(dt);
     world.update(dt);
     fruiting.update(dt);
     overlay.update(canvas.width, canvas.height, world.view === 'macro' ? world.zoom : 1);
@@ -559,6 +580,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     analysisClock += dt;
     if (analysisClock >= 1 && !analysisBusy && (!preset.measure || preset.measure === 'd2') && (overlay.isOn('mold') || results)) { analysisClock = 0; void analyzeNow(); }
     world.render();
+    for (const cb of api.renderListeners) cb();
     frameNo++;
     api.onFrame?.(dt);
   }

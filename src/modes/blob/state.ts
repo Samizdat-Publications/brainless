@@ -15,7 +15,9 @@ import type { FoodKind } from '../../render/food.ts';
 import { BLOB_DRY_HUMIDITY, BLOB_DRY_TAU_HOURS, BLOB_FLOOR_AGENTS, BLOB_FLOOR_GRACE_HOURS, BLOB_SNAPSHOT_MS } from '../../data/blob.ts';
 import { awaySimSeconds, catchUp, type CatchUpProgress, type CatchUpResult } from './catchup.ts';
 import { neverDiesCheck, statusOf, type BlobStatus } from './rules.ts';
-import { TimelapsePlayer, timelapseFrames, type FrameSource, type KeyframeStore } from './timelapse.ts';
+import { TimelapsePlayer, nextRender, timelapseFrames, type FrameSource, type KeyframeStore } from './timelapse.ts';
+import { TIMELAPSE_FPS, canRecordMp4, encodeFrames, fadeAt, timelapseActive, type TimelapseFormat } from '../../app/timelapse.ts';
+import { fitEven } from '../../core/recorder/index.ts';
 export type { BlobStatus } from './rules.ts';
 
 /** Snapshot format of the Blob (bump on any change to the saved fields; old saves are refused with a message). */
@@ -179,7 +181,7 @@ onDishFrame((l, dt) => {
   }
   const speed = hud.speed.value;
   const sps = l.sim.params[0]?.secondsPerStep ?? 2;
-  if (speed === 'pause') { stepDebt = 0; return; }
+  if (speed === 'pause' || timelapseActive()) { stepDebt = 0; return; }
   stepDebt = Math.min(PUMP_MAX, stepDebt + (simRateFor(speed) * dt) / sps);
   if (holdPump || pumping) return;
   const n = Math.floor(stepDebt);
@@ -438,6 +440,77 @@ export function timelapseFrameSource(fps = 30): FrameSource | null {
   };
 }
 
+/**
+ * Saves the recorded time-lapse as a video through the recorder (encodeFrames): MP4, or a GIF where the
+ * browser cannot write H.264. Each frame is drawn by the live look and composed with a small caption.
+ */
+export async function exportAwayVideo(prefer: TimelapseFormat = 'mp4'): Promise<{ name: string; bytes: number; format: TimelapseFormat } | null> {
+  const l = liveLook; const rec = bl.record.value;
+  if (!l || !replay || !rec || bl.busy.value) return null;
+  const canvas = l.world.renderer.domElement as HTMLCanvasElement;
+  const wasPhase = bl.phase.value;
+  bl.phase.value = 'away';
+  bl.busy.value = 'Writing the time-lapse';
+  // The playback on screen (if any) holds while the export draws its own frames.
+  const playing = tl;
+  if (playing) { playing.paused = true; playing.player.detach(); }
+  const player = new TimelapsePlayer(l, replay.store);
+  try {
+    await pumpIdle();
+    const format: TimelapseFormat = prefer === 'mp4' && await canRecordMp4() ? 'mp4' : 'gif';
+    const fps = TIMELAPSE_FPS[format];
+    const [mw, mh] = format === 'mp4' ? [1920, 1080] : [640, 640];
+    const { width, height } = fitEven(canvas.width, canvas.height, mw, mh);
+    const seconds = timelapseSeconds(player.span.end - player.span.start);
+    const frames = Math.max(2, Math.round(seconds * fps));
+    const out = document.createElement('canvas');
+    out.width = width; out.height = height;
+    const g = out.getContext('2d', { alpha: false })!;
+    player.attach();
+    const blob = await encodeFrames({
+      format, width, height, frames,
+      source: async (i) => {
+        const u = i / (frames - 1);
+        player.setTime(u);
+        await nextRender(l, () => composeAwayFrame(g, canvas, width, height, rec.name, player.simAt(u), fadeAt(i, frames, fps)));
+        if (i % 10 === 0) bl.busy.value = `Writing the time-lapse ${Math.round((100 * i) / frames)}%`;
+        return out;
+      },
+    });
+    const name = `brainless-${slug(rec.name)}-while-you-were-away.${format}`;
+    downloadBytes(new Uint8Array(await blob.arrayBuffer()), name);
+    showToast(format === 'mp4' ? `Saved ${name}.` : `This browser cannot write H.264 video, so the time-lapse was saved as ${name}.`);
+    return { name, bytes: blob.size, format };
+  } catch (e) {
+    console.error('time-lapse export failed', e);
+    showToast('The time-lapse could not be written.');
+    return null;
+  } finally {
+    player.destroy();
+    if (playing && tl === playing) { playing.player.attach(); playing.paused = false; }
+    bl.busy.value = null;
+    if (!tl) bl.phase.value = wasPhase === 'away' ? 'live' : wasPhase;
+  }
+}
+
+/** Draws one exported frame: the dish, then BRAINLESS, the Blob's name and the day in the bottom left. */
+function composeAwayFrame(g: CanvasRenderingContext2D, src: HTMLCanvasElement, w: number, h: number, name: string, sim: number, fade: number): void {
+  g.fillStyle = '#1c2329'; g.fillRect(0, 0, w, h);
+  g.drawImage(src, 0, 0, w, h);
+  const u = h / 1080; const pad = Math.round(36 * u);
+  const titlePx = Math.max(11, Math.round(30 * u)); const linePx = Math.max(9, Math.round(19 * u));
+  const d = Math.floor(sim / 86400) + 1; const hh = Math.floor((sim % 86400) / 3600); const mm = Math.floor((sim % 3600) / 60);
+  const line = `${name.toUpperCase()}   WHILE YOU WERE AWAY   DAY ${d}, ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  const grad = g.createLinearGradient(0, h - titlePx * 4, 0, h);
+  grad.addColorStop(0, 'rgba(18, 22, 26, 0)'); grad.addColorStop(1, 'rgba(18, 22, 26, 0.55)');
+  g.fillStyle = grad; g.fillRect(0, h - titlePx * 4, w * 0.7, titlePx * 4);
+  g.fillStyle = '#f3eedf'; g.font = `600 ${titlePx}px 'Literata', Georgia, serif`;
+  g.fillText('BRAINLESS', pad, h - pad - linePx * 1.55);
+  g.fillStyle = 'rgba(243, 238, 223, 0.82)'; g.font = `500 ${linePx}px 'IBM Plex Mono', Consolas, monospace`;
+  g.fillText(line, pad, h - pad);
+  if (fade < 1) { g.fillStyle = `rgba(0, 0, 0, ${(1 - fade).toFixed(3)})`; g.fillRect(0, 0, w, h); }
+}
+
 function installHooks(l: Look): void {
   setToolHook((tool) => {
     if (mode.value !== 'blob') return false;
@@ -593,6 +666,6 @@ async function shiftLastSeen(ms: number): Promise<number | null> {
 if (typeof window !== 'undefined') {
   window.__BLOB__ = {
     bl, openBlob, nameBlob, saveNow, exportBlob, importBytes, readStatus, getScheduler: () => scheduler,
-    shiftLastSeen, skipTimelapse, replayTimelapse, holdTimelapse, timelapseFrameSource, timelapseSeconds,
+    shiftLastSeen, skipTimelapse, replayTimelapse, holdTimelapse, timelapseFrameSource, timelapseSeconds, exportAwayVideo,
   };
 }
