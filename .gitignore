@@ -14,3 +14,6 @@ qa/shots/m4/
 qa/shots/m4-s9/
 qa/shots/m5/
 qa/shots/m6/
+.claude/worktrees/
+qa/shots/*/
+qa/video/
