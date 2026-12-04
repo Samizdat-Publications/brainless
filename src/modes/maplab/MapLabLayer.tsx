@@ -204,6 +204,7 @@ export function MapLabPanel() {
   // The day-one judgement is the headline once it is in; the live value is secondary (M8 M2).
   const head = fin ?? s;
   const prog = ml.progress.value;
+  const bl = ml.baseline.value;
   return (
     <>
       <div class="bl-ml-panel bl-card bl-paper bl-index">
@@ -225,10 +226,13 @@ export function MapLabPanel() {
             <th><Tip text={TIPS.ft}><span class="bl-ml-th">Fault tol.</span></Tip></th>
           </tr></thead>
           <tbody>
-            <tr><td>Mold</td><td>{head ? f2(head.tl) : '-'}</td><td>{head ? f2(head.md) : '-'}</td><td>{head ? f2(head.ft) : '-'}</td></tr>
+            {fin ? <tr data-ml-row="day-one"><td>Mold, hour {judge} (day one)</td><td>{f2(fin.tl)}</td><td>{f2(fin.md)}</td><td>{f2(fin.ft)}</td></tr> : null}
+            {fin && s ? <tr data-ml-row="now"><td>Mold, now (hour {hour})</td><td>{f2(s.tl)}</td><td>{f2(s.md)}</td><td>{f2(s.ft)}</td></tr> : null}
+            {!fin ? <tr data-ml-row="live"><td>Mold, so far</td><td>{s ? f2(s.tl) : '-'}</td><td>{s ? f2(s.md) : '-'}</td><td>{s ? f2(s.ft) : '-'}</td></tr> : null}
             <tr class="is-real"><td>Roads</td><td>{f2(r.tl)}</td><td>{f2(r.md)}</td><td>{f2(r.ft)}</td></tr>
           </tbody>
         </table>
+        {bl ? <div class="bl-ml-context" data-ml-context>For scale on this region: random networks match {pct(bl.rand)}, the shortest tree {pct(bl.mst)}. Hour {judge} is when the Tokyo paper read its network.</div> : null}
         <div class="bl-ml-better">lower cost and travel are better; higher fault tolerance is better</div>
         <Pencil class="bl-ml-note">{fin ? 'The day-one network is recorded.' : `Live. It is judged at hour ${judge} and keeps growing after.`}{best ? ` Your best day one: ${pct(best.road)}.` : ''}</Pencil>
         <div class="bl-ml-actions">

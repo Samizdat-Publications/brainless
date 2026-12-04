@@ -215,7 +215,9 @@ function mazeVerdict(mz: RunRecord['maze']): string {
     : r.paperMm === r.shortestMm ? `The tube takes the shortest route, ${routeLabel(r)}, ${r.paperMm} mm in the paper`
       : `The tube runs through ${routeLabel(r)}, ${r.paperMm} mm in the paper against the shortest ${r.shortestMm} mm`;
   const hrs = Number.isFinite(mz.hoursAfterFood) ? `, and it was down to one tube ${fmtV(mz.hoursAfterFood, 'x1')} hours after the food (the paper: about 8)` : '';
-  return `${tube}; ${pctS(mz.retracted)} of the dead-end tube is gone${hrs}.`;
+  const onTime = Number.isFinite(mz.hoursAfterFood) && mz.hoursAfterFood >= 4 && mz.hoursAfterFood <= 8;
+  const goldHint = r && r.paperMm === r.shortestMm && mz.retracted >= 0.95 && !onTime ? ' Gold also asks for the single tube 4 to 8 hours after the food, on the paper schedule.' : '';
+  return `${tube}; ${pctS(mz.retracted)} of the dead-end tube is gone${hrs}.${goldHint}`;
 }
 
 const routeText = (r: MazeRouteInfo | null | undefined): string => (r ? routeLabel(r) : 'not joined');

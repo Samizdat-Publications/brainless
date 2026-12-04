@@ -7,7 +7,8 @@ import { hud, mode } from '../../app/state.ts';
 import { getLook, onDishFrame, showToast, startMapLabDish } from '../../app/shell.ts';
 import type { Look } from '../../app/tools.ts';
 import { highwaysOptions, measureHighways } from '../../sim/physarum/detectors/highways.ts';
-import { linkF1, townLinks } from '../../sim/physarum/detectors/d12.ts';
+import { linkF1, randomNetwork, townLinks } from '../../sim/physarum/detectors/d12.ts';
+import { mstGraph } from '../../analysis/proximity.ts';
 import { customSpec, dailySpec, mapForRegion, utcDate } from '../../maplab/regions.ts';
 import { simRateFor } from '../../app/speed.ts';
 import { setTimelapseBarrier, timelapseActive } from '../../app/timelapse.ts';
@@ -19,6 +20,7 @@ import D3_TOKYO from '../../../qa/scenarios/d3-tokyo.json';
 export const JUDGE_HOURS = (D3_TOKYO.ticks * D3_TOKYO.params.secondsPerStep) / 3600;
 
 export interface Score { hours: number; road: number; overlap: number; tl: number; md: number; ft: number; reached: number; towns: number }
+export interface Baseline { rand: number; mst: number }
 export interface Best { road: number; tl: number; md: number; ft: number; date: string }
 
 export const ml = {
@@ -33,6 +35,8 @@ export const ml = {
   map: signal<HighwayMap | null>(null),
   live: signal<Score | null>(null),
   final: signal<Score | null>(null),
+  /** Town-link match of reference networks on this region: random networks and the shortest tree (context for the score). */
+  baseline: signal<Baseline | null>(null),
   busy: signal<string | null>(null),
   /** Export progress, 0 to 1, while a poster prints (null otherwise). */
   progress: signal<number | null>(null),
@@ -94,12 +98,25 @@ export function todaySpecName(): string {
   return w ? dailySpec(w, utcDate()).name : '';
 }
 
+/** What reference networks score on this region, by the same town-link measure (cheap: 24 draws, fixed seed). */
+export function baselineFor(map: HighwayMap): Baseline {
+  const real = townLinks(map.roads.graph);
+  const loops = Math.max(0, map.roads.graph.edges.length - map.roads.graph.nodes.length + 1);
+  let a = 0x5eed12;
+  const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let sum = 0; const N = 24;
+  for (let i = 0; i < N; i++) sum += linkF1(townLinks(randomNetwork(map.foodNodes, Math.min(loops, 40), r)), real);
+  const mst = linkF1(townLinks(mstGraph(map.foodNodes.map(([x, y]) => ({ x, y })))), real);
+  return { rand: sum / N, mst };
+}
+
 /** Grows the chosen region on a fresh dish. */
 export async function grow(): Promise<void> {
   const token = ml.token.value;
   const map = ml.preview.value ?? await mapForRegion(token).catch(() => null);
   if (!map) return;
   ml.map.value = map; ml.live.value = null; ml.final.value = null; stepDebt = 0;
+  try { ml.baseline.value = baselineFor(map); } catch { ml.baseline.value = null; }
   await startMapLabDish(token, map.title);
 }
 
@@ -192,7 +209,7 @@ export async function exportPoster(): Promise<void> {
     const [{ renderPoster }, gel] = await Promise.all([import('../../maplab/poster.ts'), l.gelGrid()]);
     const s = ml.live.value ?? await scoreNow(l, map); // the network printed is the one on the dish now
     const blob = await renderPoster({
-      map, grid: gel.grid, w: gel.w, score: s, roads: hud.overlays.value.rail,
+      map, grid: gel.grid, w: gel.w, score: s, roads: hud.overlays.value.rail, baseline: ml.baseline.value,
       onProgress: (f, what) => { ml.progress.value = f; ml.busy.value = what; },
     });
     ml.progress.value = 1;

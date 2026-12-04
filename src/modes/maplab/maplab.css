@@ -63,3 +63,4 @@
 .bl-ml-poster-img { display: block; height: min(70vh, 52rem); width: auto; aspect-ratio: 3 / 4; border: 1px solid var(--ink-35); box-shadow: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.25); background: #f3eedf; }
 .bl-ml-poster-note { margin: 0; font: 400 0.9rem/1.3rem var(--serif); color: var(--ink-80); max-width: 36rem; }
 .bl-ml-poster-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
+.bl-ml-context { margin-top: 0.4rem; font: 400 0.8rem/1.15rem var(--serif); color: var(--ink-60); }
