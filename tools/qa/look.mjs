@@ -90,7 +90,9 @@ export async function runActions(page, actions, log = console.log) {
     if (a.microPhase !== undefined) await page.evaluate((v) => { window.__LOOK__.microscope.debugPhase = v; }, a.microPhase);
     if (a.microExit) await page.evaluate((o) => window.__LOOK__.microscope.exit(o), a.microExit);
     if (a.frames) await page.evaluate(([n, dt]) => window.__LOOK__.frames(n, dt), [a.frames, a.dt ?? 1 / 60]);
-    if (a.flicker) { out.flicker = await page.evaluate((o) => window.__LOOK__.flicker(o), a.flicker); log('flicker', JSON.stringify(out.flicker)); }
+    // Async pipelines: the flicker pass draws views (reference scale, post off) whose pipelines compile on first
+    // use and are skipped until ready, so one warm-up pass first, then settle, then measure.
+    if (a.flicker) { await page.evaluate((o) => window.__LOOK__.flicker({ ...o, frames: 2 }), a.flicker); await settlePipelines(page); out.flicker = await page.evaluate((o) => window.__LOOK__.flicker(o), a.flicker); log('flicker', JSON.stringify(out.flicker)); }
     if (a.perf) { out.perf = await page.evaluate((n) => window.__LOOK__.perf(n), a.perf); log('perf', JSON.stringify(out.perf)); }
     if (a.shot) {
       mkdirSync(dirname(a.shot), { recursive: true });

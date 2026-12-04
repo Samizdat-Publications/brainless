@@ -227,9 +227,9 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     // bloom (O9). mirrorZone is 1 where the flat agar would mirror the lamp into the camera.
     const Hflat = normalize(normalize(U.lampPos.sub(positionWorld)).add(normalize(cameraPosition.sub(positionWorld))));
     const mirrorZone = smoothstep(0.992, 0.9992, Hflat.y);
-    const baseR = max(mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic), mirrorZone.mul(0.26));
+    const baseR = max(mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic), mirrorZone.mul(0.2));
     const rough = clamp(filt(baseR), 0.08, 0.95);
-    const ccRough = clamp(filt(max(float(0.1), mirrorZone.mul(0.24))), 0.04, 0.95);
+    const ccRough = clamp(filt(max(float(0.1), mirrorZone.mul(0.18))), 0.04, 0.95);
 
     // Light box: backlight through agar, then through the gel. Thick tubes go deep orange.
     // Backlit path length is longer (light crosses the whole gel), so absorption is stronger.
@@ -280,10 +280,10 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
   mat.colorNode = vec4(r.albedo.mul(float(1).sub(U.lightBox.mul(0.85))), 1.0);
   mat.normalNode = transformNormalToView(r.nW);
   mat.roughnessNode = r.rough;
-  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35).mul(float(1).sub(r.mirrorZone))), 0.0, 1.0).mul(float(1).sub(r.mirrorZone.mul(0.6)));
+  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35).mul(float(1).sub(r.mirrorZone))), 0.0, 1.0).mul(float(1).sub(r.mirrorZone.mul(0.8)));
   mat.clearcoatRoughnessNode = r.ccRough;
   mat.emissiveNode = r.emissive;
-  mat.specularIntensityNode = float(1).sub(r.mirrorZone.mul(0.7));
+  mat.specularIntensityNode = float(1).sub(r.mirrorZone.mul(0.85));
 
   const geo = new THREE.CircleGeometry(DISH_R, 256);
   const mesh = new THREE.Mesh(geo, mat);
