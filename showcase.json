@@ -2,11 +2,11 @@
   "name": "BRAINLESS",
   "repo": "brainless",
   "pitch": "It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.",
-  "status": "in-development",
-  "version": "0.6.0",
+  "status": "complete",
+  "version": "1.0.0",
   "kind": "game",
   "started": "2026-11-19",
-  "updated": "2026-11-21",
+  "updated": "2026-12-04",
   "tech": [
     "TypeScript",
     "WebGPU",
@@ -25,7 +25,7 @@
   "hero": {
     "gif": "",
     "poster": "docs/evidence/m2/S2-macro-front.jpg",
-    "clip": ""
+    "clip": "showcase/trailer.mp4"
   },
   "credits": [
     {
