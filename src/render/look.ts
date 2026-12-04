@@ -233,7 +233,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const run = preset.scenario
     ? new PhysarumRun(device, { ...preset.scenario, ...(q.has('size') ? { fieldSize: num('size', 1024) } : {}), ...(q.has('cap') ? { capacity: num('cap', 1_000_000) } : {}) }, seed)
     : null;
-  const size = run ? run.sim.size : num('size', 2048);
+  const size = run ? run.sim.size : num('size', preset.fieldSize ?? 2048);
   const sim = run ? run.sim : new PhysarumSim(device, { size, capacity: num('cap', preset.capacity ?? 1_000_000), seed, humidity: preset.humidity ?? 0.85 });
   if (!run) for (const [k, v] of Object.entries(preset.params ?? {})) sim.params[0]![k as ParamKey] = v;
   for (const [k, v] of q.entries()) if (k.startsWith('p.') && k.slice(2) in PARAM_INDEX) sim.params[0]![k.slice(2) as ParamKey] = Number(v);

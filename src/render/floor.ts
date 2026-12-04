@@ -240,22 +240,30 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
 
     // Light box: backlight through agar, then through the gel. Thick tubes go deep orange.
     // Backlit path length is longer (light crosses the whole gel), so absorption is stronger.
-    const Tb = exp(sigma.mul(od).mul(7.0).negate());
+    // Seen from the Bench (the dish a few hundred pixels across), each pixel averages several texels: the
+    // mip level's coverage and height fall toward bare agar and the backlit network washed out to an empty
+    // white plate (M8 release fix). Backlit gel is a filter, so a pixel that is a third covered still dims
+    // and tints by a third of a tube: the coverage and optical depth are lifted by the mip level so the
+    // pixel's filtering matches the tubes under it. At Macro zoom (level 0 to 1) nothing changes.
+    const lbLift = float(1).add(clamp(lod.sub(0.5), 0.0, 3.0).mul(0.9));
+    const gelLB = clamp(gelAmt.mul(lbLift), 0.0, 1.0);
+    const odLB = od.mul(lbLift);
+    const Tb = exp(sigma.mul(odLB).mul(7.0).negate());
     // Stained glass (O4): every bit of gel filters the light lemon at least (a thin film must read when
     // backlit, not vanish into the white), tube walls bend light away and draw as dark amber outlines
     // (slope of the gel surface), and the LED panel is brightest under the centre of the dish, falling
     // off toward the rim, so the plate has depth instead of a flat grey.
     const slope = length(vec2(dx, dz));
-    const wall = smoothstep(0.12, 0.8, slope).mul(gelAmt);
-    const lemon = mix(vec3(1.0), vec3(1.0, 0.86, 0.42), clamp(gelAmt.mul(1.4), 0.0, 1.0));
+    const wall = smoothstep(0.12, 0.8, slope).mul(gelLB);
+    const lemon = mix(vec3(1.0), vec3(1.0, 0.86, 0.42), clamp(gelLB.mul(1.4), 0.0, 1.0));
     const plateR = length(vec2(positionWorld.x, positionWorld.z));
     const plate = float(1).sub(smoothstep(0.04, 0.47, plateR).mul(0.58));
     const backGel = Tb.mul(Tdye).mul(Tdye).mul(Tdye).mul(lemon).mul(float(1).sub(wall.mul(0.45)));
-    const back = agarLit.mul(mix(vec3(1.0), backGel, gelAmt)).mul(plate).mul(U.backlight).mul(U.lightBox);
+    const back = agarLit.mul(mix(vec3(1.0), backGel, gelLB)).mul(plate).mul(U.backlight).mul(U.lightBox);
     // A soft inner glow in thick gel even under the lamp (subsurface stand-in).
     const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox)).mul(float(1).sub(inkAmt))
       // Backlit, the tube cores glow amber (light scattered inside the gel), so the network reads as lit glass.
-      .add(vec3(...lin(0xe79a1c).toArray()).mul(opacity).mul(gelAmt).mul(float(1).sub(wall)).mul(0.22).mul(U.lightBox).mul(U.backlight));
+      .add(vec3(...lin(0xe79a1c).toArray()).mul(float(1).sub(exp(odLB.mul(-8.0)))).mul(gelLB).mul(float(1).sub(wall)).mul(0.22).mul(U.lightBox).mul(U.backlight));
 
     // Wet glint: the lamp reflected in the gel's skin. Exponent drops where the normal varies
     // within the pixel footprint so thin ridges do not sparkle.
@@ -274,10 +282,16 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     // white, strongest in the core; dimmed under the light box (the backlight swamps it).
     // A projector throws a crisp-edged pool of cool white light (critic r00: the soft warm ramp read as a
     // beige smudge): a sharp core, a little spill outside it, and a faint brighter rim at the edge.
-    const poolCol = vec3(...lin(0xf3f5ff).toArray());
-    const core = smoothstep(0.42, 0.58, lit);
-    const rimL = smoothstep(0.3, 0.5, lit).mul(float(1).sub(smoothstep(0.5, 0.72, lit)));
-    const pool = poolCol.mul(core.mul(0.45).add(rimL.mul(0.15)).add(lit.mul(0.03))).mul(float(1).sub(U.lightBox.mul(0.75)));
+    // M8 release fix: the crisp additive pool read as an opaque grey sausage painted over the gel. Light
+    // falling on the agar lights what is there: the pool is the surface's own albedo times the projector's
+    // light (lit agar goes pale teal-white, lit gel bright lemon, so the tubes stay visible inside it), with
+    // a soft falloff over the whole feather and a faint glow in the gel's depth, as a real lit patch reads.
+    const poolCol = vec3(...lin(0xfff6e6).toArray());
+    const soft = smoothstep(0.0, 1.0, lit);
+    const coreL = soft.mul(soft);
+    const lightOn = albedoGel.mul(poolCol).mul(coreL.mul(2.4).add(soft.mul(0.5)));
+    const halo = poolCol.mul(soft.mul(0.035));
+    const pool = lightOn.add(halo).mul(float(1).sub(U.lightBox.mul(0.75)));
     // Plastic catches a broad lamp sheen of its own.
     const filmSheen = lampLin.mul(pow(nh, float(24))).mul(plastic).mul(0.1).mul(float(1).sub(U.lightBox));
     return { mirrorZone, dry, albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen).add(inkGlow) };
