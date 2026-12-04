@@ -143,6 +143,9 @@ class Keeper {
     if (dtH > 0) { sim.relaxHumidity(BLOB_DRY_HUMIDITY, 1 - Math.exp(-dtH / BLOB_DRY_TAU_HOURS)); this.lastRelax = t; }
     // Nobody waters it while you are away: the agar under a sclerotium stays dry (the never-dies paint, kept
     // up), so the base agar, still above wetHumidity in its first half day, cannot wake it to starve again.
+    // Once it sleeps it stays asleep until someone waters it: a piece the labeling relabels as new, or a
+    // merge with one (merges take the most active state), would otherwise wake it to starve in its grace.
+    if (this.asleep) encystAll(sim);
     const lw = sim.size / 8;
     for (const c of sim.tracker.colonies) {
       if (c.alive > 0 && c.state === ColonyState.SCLEROTIUM) sim.paint({ channel: 'humidity', shape: { circle: [c.cx / lw, c.cy / lw, 0.09] }, value: BLOB_DRY_HUMIDITY, mode: 'set' });
