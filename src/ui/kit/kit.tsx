@@ -94,7 +94,7 @@ export function Chip(p: { children: ComponentChildren; on?: boolean; onClick?: (
 /** Pencil tick box. */
 export function Toggle(p: { label: ComponentChildren; on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label class={cx('bl-toggle', p.on && 'is-on')} onClick={(e) => { e.preventDefault(); sfx('tick'); p.onChange(!p.on); }}>
+    <label class={cx('bl-toggle', p.on && 'is-on')} onClick={(e) => { e.preventDefault(); sfx('toggle'); p.onChange(!p.on); }}>
       <span class="bl-box" role="checkbox" aria-checked={p.on} tabIndex={0}
         onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); p.onChange(!p.on); } }}>
         <svg viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4" /></svg>
@@ -121,7 +121,7 @@ export function Slider(p: { label: string; value: number; onInput: (v: number) =
       <span>{p.label}</span>
       <input type="range" min={0} max={100} value={pct} style={{ '--v': `${pct}%` } as CSSProperties}
         onInput={(e) => p.onInput(Number((e.currentTarget as HTMLInputElement).value) / 100)}
-        onChange={() => sfx('tick')} />
+        onChange={() => sfx('slider')} />
       <span class="bl-mono">{pct}</span>
     </label>
   );

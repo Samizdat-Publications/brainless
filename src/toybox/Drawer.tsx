@@ -95,7 +95,7 @@ export function ToyDrawer() {
         <div class="bl-toy-caption bl-card bl-paper bl-enter"><Label>Notebook</Label><p class="bl-toy-caption-line">{TILT_CAPTION}</p></div>
       ) : null)}
       <div class="bl-toy-felt">
-        <button type="button" class="bl-toy-lid" aria-expanded={open} onClick={() => { toybox.open.value = !open; sfx('page'); if (open) toybox.toy.value = null; }}>
+        <button type="button" class="bl-toy-lid" aria-expanded={open} onClick={() => { toybox.open.value = !open; sfx(open ? 'close' : 'open'); if (open) toybox.toy.value = null; }}>
           <span>Toy box</span><span class="bl-toy-count">{count > 0 ? `${count} on the dish` : open ? 'close' : 'open'}</span>
         </button>
         {open && (

@@ -1591,6 +1591,914 @@
       "output": "assets/audio/voice/L4-MISSED.ogg, assets/audio/voice/L4-MISSED.m4a (raw TTS: assets/build/gen/vo-L4-MISSED.mp3)",
       "status": "draft",
       "milestone": "M5"
+    },
+    {
+      "id": "vo-MENU-RETURN",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Ah, good, you are here. The mold has been patient. It is very good at that.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 33
+      },
+      "output": "assets/audio/voice/MENU-RETURN.ogg, assets/audio/voice/MENU-RETURN.m4a",
+      "status": "draft",
+      "notes": "33 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.6 dBTP, 6.03 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L5-BRIEF",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Memo. Tonight's question: how do you remember where you have been, when you have nothing to remember with? In 2012, Chris Reid and his colleagues in Sydney put the mold in front of a U-shaped trap of clear plastic, with food on the far side. The only way out is to back away from the food and go round. Here is the trick. Wherever it crawls, the mold leaves a film of slime, and it does not like crossing its own slime. So the trail works as a note to self: been here, nothing good. On plain agar, twenty-three of twenty-four molds got out. Then they coated the agar with old slime first, so everywhere already smelled searched. Only eight of twenty-four made it. Your dish runs both at once, fresh on one side, coated on the other. Turn on the slime view and watch it write its own map. I keep a notebook for the same reason.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 363
+      },
+      "output": "assets/audio/voice/L5-BRIEF.ogg, assets/audio/voice/L5-BRIEF.m4a",
+      "status": "draft",
+      "notes": "363 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.6 dBTP, 54.86 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0.012, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L5-MATCHED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Fresh agar out, coated agar stuck. Same story as the paper. Its memory is on the floor, and it works.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 44
+      },
+      "output": "assets/audio/voice/L5-MATCHED.ogg, assets/audio/voice/L5-MATCHED.m4a",
+      "status": "draft",
+      "notes": "44 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.7 dBTP, 8.14 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L5-BEAT",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Nearly every fresh-agar mold escaped, and the coated ones floundered. That is a cleaner split than the paper. I would like that memory for my car keys.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 66
+      },
+      "output": "assets/audio/voice/L5-BEAT.ogg, assets/audio/voice/L5-BEAT.m4a",
+      "status": "draft",
+      "notes": "66 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.7 dBTP, 9.88 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L5-MISSED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "No real difference between fresh and coated this time. Either they all wandered, or they all got lucky. Run it again and watch the slime view closely.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 66
+      },
+      "output": "assets/audio/voice/L5-MISSED.ogg, assets/audio/voice/L5-MISSED.m4a",
+      "status": "draft",
+      "notes": "66 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -2.0 dBTP, 9.78 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L6-BRIEF",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Memo. Dinner time. In 2010, Audrey Dussutour, Stephen Simpson and colleagues cooked up thirty-five different foods for the mold, each a different mix of protein and sugar. Raised on one food at a time, it grew best on about two parts protein to one part carbohydrate. Fine. Lots of animals have a favorite diet. The surprise came when they gave it choices. Offer it two foods that are both wrong, one too sugary, one too rich, and it spreads its body across both in just the right proportions, so what it actually eats comes out near two to one. They even tried eleven foods at once. It still found the balance. Your tray has tablets in five colors, sugary blue to protein red. Lay out a spread, make a guess about where it will settle, then let it eat. Watch the intake, not the position. No brain, no stomach, and it still eats better than I do.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 373
+      },
+      "output": "assets/audio/voice/L6-BRIEF.ogg, assets/audio/voice/L6-BRIEF.m4a",
+      "status": "draft",
+      "notes": "373 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.1 dBTP, 57.04 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0.013, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L6-MATCHED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Two to one, give or take. It read the menu and ordered exactly what the paper said it would.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 40
+      },
+      "output": "assets/audio/voice/L6-MATCHED.ogg, assets/audio/voice/L6-MATCHED.m4a",
+      "status": "draft",
+      "notes": "40 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.1 LUFS, TP -1.4 dBTP, 6.19 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L6-BEAT",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Right on two to one, and it mixed that from foods that were each wrong on their own. A single cell doing what my nutritionist could not.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 120
+      },
+      "output": "assets/audio/voice/L6-BEAT.ogg, assets/audio/voice/L6-BEAT.m4a",
+      "status": "draft",
+      "notes": "120 EL cr actual (balance delta) over 2 generations. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.8 dBTP, 8.89 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L6-MISSED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "It drifted away from the balance. Maybe the spread was too thin, or it ran out of time. Try more choices, closer together.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 107
+      },
+      "output": "assets/audio/voice/L6-MISSED.ogg, assets/audio/voice/L6-MISSED.m4a",
+      "status": "draft",
+      "notes": "107 EL cr actual (balance delta) over 2 generations. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -2.0 dBTP, 8.74 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L7-BRIEF",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Memo. Can a single cell learn? In 2016, Romain Boisseau, David Vogel and Audrey Dussutour in Toulouse put food across a little agar bridge, and laced the bridge with something bitter. Quinine, the stuff in tonic water. The mold hates it. On day one it sat at the edge and hesitated. They made it cross again the next day, and the next. Each day the hesitation shrank. That is habituation, the simplest kind of learning there is: stop reacting to something that turns out to be harmless. After two days off, some of the caution came back, as it does with us. Then the strange part. Vogel and Dussutour fused a trained mold with a naive one. After about three hours, once a vein joined them, the naive half crossed like an old hand. So. Train yours over a few days. Then cut a fresh piece with the scalpel and fuse them. Learning, by sharing cytoplasm. Faculty meetings should work like this.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 783
+      },
+      "output": "assets/audio/voice/L7-BRIEF.ogg, assets/audio/voice/L7-BRIEF.m4a",
+      "status": "draft",
+      "notes": "783 EL cr actual (balance delta) over 2 generations. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.3 dBTP, 61.71 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0.012, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L7-MATCHED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "The delay dropped day by day, and the fused partner picked it up. Learned, then shared. Just like Toulouse.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 47
+      },
+      "output": "assets/audio/voice/L7-MATCHED.ogg, assets/audio/voice/L7-MATCHED.m4a",
+      "status": "draft",
+      "notes": "47 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -2.1 dBTP, 7.99 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L7-BEAT",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Half the hesitation gone, and the naive mold crossed like a veteran. Lesson learned, then passed on, without a single lecture.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 55
+      },
+      "output": "assets/audio/voice/L7-BEAT.ogg, assets/audio/voice/L7-BEAT.m4a",
+      "status": "draft",
+      "notes": "55 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.7 dBTP, 8.93 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L7-MISSED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Either it never got used to the bridge, or the lesson did not pass across. Give the fusion longer to grow a vein, and keep the training days coming.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 65
+      },
+      "output": "assets/audio/voice/L7-MISSED.ogg, assets/audio/voice/L7-MISSED.m4a",
+      "status": "draft",
+      "notes": "65 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.5 dBTP, 9.51 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L8-BRIEF",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Memo. This one still gives me a small chill. In 2008, Tetsu Saigusa, Toshiyuki Nakagaki and colleagues let the mold crawl down a narrow lane of agar, warm and humid, and timed its front. Then they made it briefly cold and dry, a few minutes at a time, three times at a steady interval. Each time, it slowed down. Nothing odd there. Then they stopped. And at about the moment the next cold spell would have come, the mold slowed down anyway. It had kept the time. The habit faded after a while, but a single new pulse later on brought it right back. Your environment controller sets the interval. Send three pulses, then turn it off, and watch the ruler marks along the lane. If they bunch up when nothing is happening, it saw that coming. It cannot see, of course. I just like the title.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 346
+      },
+      "output": "assets/audio/voice/L8-BRIEF.ogg, assets/audio/voice/L8-BRIEF.m4a",
+      "status": "draft",
+      "notes": "346 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.6 dBTP, 52.88 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0.007, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L8-MATCHED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Right on cue, with no cue at all. It slowed for a pulse that never came. Saigusa would be pleased.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 43
+      },
+      "output": "assets/audio/voice/L8-MATCHED.ogg, assets/audio/voice/L8-MATCHED.m4a",
+      "status": "draft",
+      "notes": "43 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.1 LUFS, TP -1.6 dBTP, 7.94 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L8-BEAT",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "On schedule, again and again, and one pulse later brought the rhythm back. That is a clock with no hands, no gears and no brain.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 56
+      },
+      "output": "assets/audio/voice/L8-BEAT.ogg, assets/audio/voice/L8-BEAT.m4a",
+      "status": "draft",
+      "notes": "56 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.8 dBTP, 10.01 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L8-MISSED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "No slowdown when the pulse should have come. Try a steadier interval, and give it all three pulses before you stop.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 51
+      },
+      "output": "assets/audio/voice/L8-MISSED.ogg, assets/audio/voice/L8-MISSED.m4a",
+      "status": "draft",
+      "notes": "51 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -2.0 dBTP, 7.26 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0.095, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L9-BRIEF",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Memo. Last experiment of the series. Tanya Latty and Madeleine Beekman gave the mold three oatmeal discs to choose from, one rich, one middling, one poor, and timed how long it took to commit. Sometimes the choice was easy. Sometimes the three were close in quality, and that is the hard one. Some molds chose in dim light. Others chose under a bright lamp, which the mold finds stressful. Under stress, on the hard choice, they tended to decide faster. And across all the molds, the quick deciders were the ones more likely to end up on the worst disc. Speed, paid for in accuracy. Honestly, the light alone barely changed how often they got it right. It is the hurrying that costs. Your dishes run with and without the lamp. Paint the light, take it away, and see who rushes. Then see who regrets it. Which reminds me. Go home. Get some sleep.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 372
+      },
+      "output": "assets/audio/voice/L9-BRIEF.ogg, assets/audio/voice/L9-BRIEF.m4a",
+      "status": "draft",
+      "notes": "372 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.2 dBTP, 57.18 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L9-MATCHED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Under the lamp they chose faster. Stress buys speed. The paper saw the same.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 33
+      },
+      "output": "assets/audio/voice/L9-MATCHED.ogg, assets/audio/voice/L9-MATCHED.m4a",
+      "status": "draft",
+      "notes": "33 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.9 dBTP, 6.21 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L9-BEAT",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Faster under stress, and wrong more often for it. The whole trade-off in one dish. Haste really does make waste.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 49
+      },
+      "output": "assets/audio/voice/L9-BEAT.ogg, assets/audio/voice/L9-BEAT.m4a",
+      "status": "draft",
+      "notes": "49 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -2.0 dBTP, 8.52 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-L9-MISSED",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "The stressed molds were no quicker this time. Try a brighter lamp, and stick to the hard choice, where the difference shows.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 55
+      },
+      "output": "assets/audio/voice/L9-MISSED.ogg, assets/audio/voice/L9-MISSED.m4a",
+      "status": "draft",
+      "notes": "55 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.7 dBTP, 7.89 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-BLOB-WELCOME",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "You are back. It noticed. Well, it did not notice, it has no way of noticing anything, but it kept itself busy. Have a look at what it did while you were gone.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 70
+      },
+      "output": "assets/audio/voice/BLOB-WELCOME.ogg, assets/audio/voice/BLOB-WELCOME.m4a",
+      "status": "draft",
+      "notes": "70 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.1 LUFS, TP -1.4 dBTP, 10.74 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-BLOB-DORMANT",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "It dried out into a sclerotium while you were away. Do not panic. It is a nap, not a funeral. A little water and it will be back.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 57
+      },
+      "output": "assets/audio/voice/BLOB-DORMANT.ogg, assets/audio/voice/BLOB-DORMANT.m4a",
+      "status": "draft",
+      "notes": "57 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.9 dBTP, 8.96 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "vo-MENU-WELCOME",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_v4",
+      "prompt": "Hello. It is late, the building is empty, and the most interesting thing in it is yellow and lives in a dish. Pull up a stool.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 55
+      },
+      "output": "assets/audio/voice/MENU-WELCOME.ogg, assets/audio/voice/MENU-WELCOME.m4a",
+      "status": "draft",
+      "notes": "55 EL cr actual (balance delta) over 1 generation. voice 14JGS15B0Gf25jZFFxNO (PI), client default settings as L1 to L4. FFmpeg post: mono 48 kHz, trimmed, highpass 200 Hz and lowpass 7 kHz (4-pole each), +2 dB at 2.5 kHz, light tanh saturation, procedural recorder click (filtered noise plus 160 Hz thunk, 40 ms) and 0.3 s gap at start and end, gain to -16 LUFS under a -1.8 dBTP ceiling; Opus 64k in Ogg plus AAC 96k. Measured: -16.0 LUFS, TP -1.6 dBTP, 9.10 s, edge silence 0.00/0.00 s. Gemini transcript check WER 0, naturalness 5. Credits: share by characters of the exact batch total (3351 EL cr over 27 PI takes in the ElevenLabs history).",
+      "milestone": "M7"
+    },
+    {
+      "id": "music-stinger-discovery",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "music_v2_5",
+      "prompt": "Very short discovery sting, 3 seconds: a warm bright celesta and marimba flourish over a soft pad swell, a small moment of wonder, then a natural ring out. Instrumental only, no vocals, no drums, no percussion loops.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 55
+      },
+      "output": "assets/audio/music/stinger-discovery.ogg, assets/audio/music/stinger-discovery.m4a",
+      "status": "draft",
+      "notes": "55 EL cr actual (balance delta) over 1 generation. FFmpeg post: 48 kHz stereo, loop seam crossfaded (equal power) or stinger trimmed with a 0.25 s tail fade, gain to about -20 LUFS under a -2 dBTP ceiling; Opus 112k plus AAC 160k. Measured: -20.0 LUFS, TP -8.4 dBTP, 3.28 s, edge silence 0.00/0.34 s. Gemini rating {\"fit\":4,\"quality\":4,\"use\":4,\"issues\":[\"00:02 - The natural ring-out decays slightly quickly rather than sustaining a smooth tail.\",\"00:00 - Attack on the initial transient could be marginally softer to fit the warm, calm aesthetic.\"]}. Credits: requested seconds at the measured 13.75 EL cr per second (a 4 s cue billed 55).",
+      "milestone": "M7"
+    },
+    {
+      "id": "music-menu-theme",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "music_v2_5",
+      "prompt": "Sparse, warm ambient: felt piano, soft analog pads, gentle marimba motifs, curious and wondrous, 72 bpm, loopable. A quiet university lab late at night. Instrumental only, no vocals, no drums, no percussion loops. Steady level from the first second to the last, no intro build, no ending, no fade out, seamless and loopable.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 1375
+      },
+      "output": "assets/audio/music/menu-theme.ogg, assets/audio/music/menu-theme.m4a",
+      "status": "draft",
+      "notes": "1375 EL cr actual (balance delta) over 1 generation, kept raws 1. FFmpeg post: 48 kHz stereo, loop seam crossfaded (equal power) or stinger trimmed with a 0.25 s tail fade, gain to about -20 LUFS under a -2 dBTP ceiling; Opus 112k plus AAC 160k. Measured: -20.0 LUFS, TP -8.2 dBTP, 96.06 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":5,\"quality\":5,\"use\":5,\"issues\":[]}. Credits: requested seconds at the measured 13.75 EL cr per second (a 4 s cue billed 55).",
+      "milestone": "M7"
+    },
+    {
+      "id": "music-lab-loop-a",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "music_v2_5",
+      "prompt": "Lower-intensity variation of a sparse warm ambient theme for long concentration: soft analog pads and distant, widely spaced felt piano notes, calm and unobtrusive, 72 bpm. Instrumental only, no vocals, no drums, no percussion loops. Steady level from the first second to the last, no intro build, no ending, no fade out, seamless and loopable.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 1650
+      },
+      "output": "assets/audio/music/lab-loop-a.ogg, assets/audio/music/lab-loop-a.m4a",
+      "status": "draft",
+      "notes": "1650 EL cr actual (balance delta) over 1 generation, kept raws 1. FFmpeg post: 48 kHz stereo, loop seam crossfaded (equal power) or stinger trimmed with a 0.25 s tail fade, gain to about -20 LUFS under a -2 dBTP ceiling; Opus 112k plus AAC 160k. Measured: -20.0 LUFS, TP -6.4 dBTP, 116.04 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":4,\"quality\":4,\"use\":4,\"issues\":[\"00:25 subtle low-mid resonance buildup in the pad layer\",\"01:15 repeated high-register piano figure may become mildly prominent over continuous looping\"]}. Credits: requested seconds at the measured 13.75 EL cr per second (a 4 s cue billed 55).",
+      "milestone": "M7"
+    },
+    {
+      "id": "music-lab-loop-b",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "music_v2_5",
+      "prompt": "Lower-intensity variation of a sparse warm ambient theme for long concentration: gentle marimba and soft glassy mallet motifs over a low warm analog pad, curious and calm, very sparse, 72 bpm. Instrumental only, no vocals, no drums, no percussion loops. Steady level from the first second to the last, no intro build, no ending, no fade out, seamless and loopable.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 1650
+      },
+      "output": "assets/audio/music/lab-loop-b.ogg, assets/audio/music/lab-loop-b.m4a",
+      "status": "draft",
+      "notes": "1650 EL cr actual (balance delta) over 1 generation. FFmpeg post: 48 kHz stereo, loop seam crossfaded (equal power) or stinger trimmed with a 0.25 s tail fade, gain to about -20 LUFS under a -2 dBTP ceiling; Opus 112k plus AAC 160k. Measured: -20.0 LUFS, TP -7.5 dBTP, 116.04 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":5,\"quality\":5,\"use\":5,\"issues\":[]}. Credits: requested seconds at the measured 13.75 EL cr per second (a 4 s cue billed 55).",
+      "milestone": "M7"
+    },
+    {
+      "id": "music-stinger-matched",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "music_v2_5",
+      "prompt": "Short warm musical sting, about 5 seconds: felt piano and marimba resolve onto a gentle major chord, satisfied and kind, then a natural ring out. Instrumental only, no vocals, no drums, no percussion loops.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 83
+      },
+      "output": "assets/audio/music/stinger-matched.ogg, assets/audio/music/stinger-matched.m4a",
+      "status": "draft",
+      "notes": "83 EL cr actual (balance delta) over 1 generation, kept raws 1. FFmpeg post: 48 kHz stereo, loop seam crossfaded (equal power) or stinger trimmed with a 0.25 s tail fade, gain to about -20 LUFS under a -2 dBTP ceiling; Opus 112k plus AAC 160k. Measured: -19.9 LUFS, TP -7.6 dBTP, 6.50 s, edge silence 0.00/0.46 s. Gemini rating {\"fit\":4,\"quality\":4,\"use\":4,\"issues\":[\"0:00-0:02 Mallet tone leans slightly synthetic rather than an organic acoustic marimba.\",\"0:04-0:06 Reverb tail fades slightly past the targeted 5-second length.\"]}. Credits: requested seconds at the measured 13.75 EL cr per second (a 4 s cue billed 55).",
+      "milestone": "M7"
+    },
+    {
+      "id": "music-stinger-beat",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "music_v2_5",
+      "prompt": "Short bright musical sting, about 6 seconds: a rising marimba arpeggio lands on a shimmering major chord with soft analog pads and felt piano, triumphant but tender, then a natural ring out. Instrumental only, no vocals, no drums, no percussion loops.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 192
+      },
+      "output": "assets/audio/music/stinger-beat.ogg, assets/audio/music/stinger-beat.m4a",
+      "status": "draft",
+      "notes": "192 EL cr actual (balance delta) over 2 generations, kept raws 1. FFmpeg post: 48 kHz stereo, loop seam crossfaded (equal power) or stinger trimmed with a 0.25 s tail fade, gain to about -20 LUFS under a -2 dBTP ceiling; Opus 112k plus AAC 160k. Measured: -20.0 LUFS, TP -8.7 dBTP, 7.12 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":2,\"quality\":4,\"use\":3,\"issues\":[\"00:00 - 00:05: Does not follow the instrumentation brief; features ambient synth bells and sustained electric guitar instead of acoustic marimba and felt piano.\",\"00:00 - 00:03: Missing the requested quick rising acoustic marimba arpeggio.\",\"00:00 - 00:04: Ton. First take prompt: Short bright musical sting, about 6 seconds: a rising marimba arpeggio lands on a shimmering major chord with soft analog pads and felt piano, triumphant but tender, then a natural ring out. Instrumental only, no vocals, no drums, no percussion loops. Retaken after Gemini fit 3 (no clear marimba arpeggio). The retake rated lower (Gemini fit 2: strings and synth bells instead of piano and marimba), so the first take ships. Credits: requested seconds at the measured 13.75 EL cr per second (a 4 s cue billed 55).",
+      "milestone": "M7"
+    },
+    {
+      "id": "music-stinger-missed",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "music_v2_5",
+      "prompt": "Short wry musical sting, about 5 seconds: felt piano plays a gentle unresolved suspended chord that softly falls a step, encouraging and a little amused, not sad, then a natural ring out. Instrumental only, no vocals, no drums, no percussion loops.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 166
+      },
+      "output": "assets/audio/music/stinger-missed.ogg, assets/audio/music/stinger-missed.m4a",
+      "status": "draft",
+      "notes": "166 EL cr actual (balance delta) over 2 generations, kept raws 1. FFmpeg post: 48 kHz stereo, loop seam crossfaded (equal power) or stinger trimmed with a 0.25 s tail fade, gain to about -20 LUFS under a -2 dBTP ceiling; Opus 112k plus AAC 160k. Measured: -20.0 LUFS, TP -5.3 dBTP, 5.65 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":2,\"quality\":4,\"use\":3,\"issues\":[\"00:00 - 00:02: The cue features bowed strings/cello playing a descending motif rather than two soft felt piano notes requested in the brief.\",\"00:02 - 00:05: Missing the gentle marimba response and open unresolved chord; instead, it settles on a low, somber bo. First take prompt: Short wry musical sting, about 5 seconds: felt piano plays a gentle unresolved suspended chord that softly falls a step, encouraging and a little amused, not sad, then a natural ring out. Instrumental only, no vocals, no drums, no percussion loops. Retaken after Gemini fit 3 (too melancholic). The retake rated lower (Gemini fit 2: strings and synth bells instead of piano and marimba), so the first take ships. Credits: requested seconds at the measured 13.75 EL cr per second (a 4 s cue billed 55).",
+      "milestone": "M7"
+    },
+    {
+      "id": "music-blob-welcome",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "music_v2_5",
+      "prompt": "Tender welcome back motif, 6 seconds: felt piano with a soft music box and a warm analog pad, affectionate and gentle, like greeting a pet, then a natural ring out. Instrumental only, no vocals, no drums, no percussion loops.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 96
+      },
+      "output": "assets/audio/music/blob-welcome.ogg, assets/audio/music/blob-welcome.m4a",
+      "status": "draft",
+      "notes": "96 EL cr actual (balance delta) over 1 generation, kept raws 1. FFmpeg post: 48 kHz stereo, loop seam crossfaded (equal power) or stinger trimmed with a 0.25 s tail fade, gain to about -20 LUFS under a -2 dBTP ceiling; Opus 112k plus AAC 160k. Measured: -20.0 LUFS, TP -7.9 dBTP, 8.83 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":4,\"quality\":4,\"use\":3,\"issues\":[\"00:06-00:08 - The decay tail is slightly cut off rather than having a fully natural ring out.\",\"00:00-00:08 - Exceeds the requested 6-second duration.\"]}. Credits: requested seconds at the measured 13.75 EL cr per second (a 4 s cue billed 55).",
+      "milestone": "M7"
+    },
+    {
+      "id": "amb-room-tone",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "quiet university laboratory at night, low HVAC hum, very subtle electrical buzz, no voices, constant steady room tone",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 990
+      },
+      "output": "assets/audio/ambience/room-tone.ogg, assets/audio/ambience/room-tone.m4a",
+      "status": "draft",
+      "notes": "990 EL cr actual (balance delta) over 3 generations. FFmpeg post: 30 s ElevenLabs parts joined with 3 s equal-power crossfades, loop seam crossfaded 4 s, gain to about -20 LUFS; Opus 80k plus AAC 128k. Measured: -20.0 LUFS, TP -4.2 dBTP, 80.01 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":4,\"quality\":4,\"use\":3,\"issues\":[\"00:00-01:20 The air hiss and mechanical ventilation rumble are quite heavy/loud rather than quiet, leaning slightly industrial instead of calm and wondrous.\",\"00:00-01:20 There is a persistent resonant mid-frequency drone/whine that will likely cause ear fatig. Credits: 30 s parts at the measured 11 EL cr per second (330 each).",
+      "milestone": "M7"
+    },
+    {
+      "id": "amb-rain",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "soft steady rain against a large closed window, heard from inside a quiet room, muffled, gentle and warm, balanced stereo, no thunder, no dripping gutters",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 1980
+      },
+      "output": "assets/audio/ambience/rain.ogg, assets/audio/ambience/rain.m4a",
+      "status": "draft",
+      "notes": "1980 EL cr actual (balance delta) over 3 generations. FFmpeg post: 30 s ElevenLabs parts joined with 3 s equal-power crossfades, loop seam crossfaded 4 s, gain to about -20 LUFS; Opus 80k plus AAC 128k. Measured: -20.0 LUFS, TP -3.0 dBTP, 80.01 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":5,\"quality\":5,\"use\":5,\"issues\":[]}. Retake: replaced 3 earlier parts. First 3 parts used: gentle rain on a large window, heard from indoors, soft, steady, no thunder (Gemini fit 2: harsh, lopsided). Credits: 30 s parts at the measured 11 EL cr per second (330 each).",
+      "milestone": "M7"
+    },
+    {
+      "id": "amb-incubator",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "a laboratory incubator in a quiet room at night: a low soft compressor hum starts, runs for a while, then clicks off into quiet, then starts again; low frequency, gentle, no hiss",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 1650
+      },
+      "output": "assets/audio/ambience/incubator.ogg, assets/audio/ambience/incubator.m4a",
+      "status": "draft",
+      "notes": "1650 EL cr actual (balance delta) over 3 generations. FFmpeg post: 30 s ElevenLabs parts joined with 3 s equal-power crossfades, loop seam crossfaded 4 s, gain to about -20 LUFS; Opus 80k plus AAC 128k. Measured: -20.1 LUFS, TP -3.2 dBTP, 80.01 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":5,\"quality\":4,\"use\":4,\"issues\":[\"00:26 mechanical click and tone drop creates a noticeable interruption that may become predictable on frequent looping\",\"00:54 compressor re-engagement click is slightly prominent and could draw player attention after extended listening\"]}. Retake: replaced 2 earlier parts. First 2 parts used: laboratory incubator compressor cycling on and off, soft hum, heard from across a quiet room at night (Gemini fit 2: static hiss). Credits: 30 s parts at the measured 11 EL cr per second (330 each).",
+      "milestone": "M7"
+    },
+    {
+      "id": "amb-distant-building",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "a heavy wooden door closing far away down an empty concrete hallway at night, echoing softly, then a few faint building creaks, quiet hallway room tone throughout, no fan noise",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 2640
+      },
+      "output": "assets/audio/ambience/distant-building.ogg, assets/audio/ambience/distant-building.m4a",
+      "status": "draft",
+      "notes": "2640 EL cr actual (balance delta) over 3 generations. FFmpeg post: 30 s ElevenLabs parts joined with 3 s equal-power crossfades, loop seam crossfaded 4 s, gain to about -20 LUFS; Opus 80k plus AAC 128k. Measured: -25.1 LUFS, TP -1.9 dBTP, 80.01 s, edge silence 0.00/0.00 s. Gemini rating {\"fit\":3,\"quality\":4,\"use\":2,\"issues\":[\"Brief requested a single distant door closing followed by faint creaks, but multiple loud door slams occur frequently throughout (0:05, 0:27, 0:36, 0:49, 0:55), disrupting the calm, wondrous tone.\",\"The door impacts at 0:05, 0:36, and 0:55 are too foregrounded. Retake: replaced 2 earlier parts. Earlier prompts: distant empty hallway at night, a far door closing, building creaks, very sparse, quiet room tone between events (2 parts, too noisy); then near silence of an empty building at night with very sparse distant sounds: a far-off door closing softly down a long hallway, an occasional faint creak; mostly quiet, no hiss, no fan noise (3 parts, near silence, events read as thumps). Retake: replaced 3 earlier parts. Shipped take: Gemini fit 3 (door closes a little too frequent and close); pushed back in post with a 3.5 kHz low-pass and played 11 dB under the room tone. Credits: 30 s parts at the measured 11 EL cr per second (330 each).",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-tweezers-oat",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A small soft tick as a tiny dry oat flake is dropped from tweezers onto wet gel, one event, close mic. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 114
+      },
+      "output": "assets/audio/sfx/tweezers-oat-1.ogg, assets/audio/sfx/tweezers-oat-1.m4a, assets/audio/sfx/tweezers-oat-2.ogg, assets/audio/sfx/tweezers-oat-2.m4a, assets/audio/sfx/tweezers-oat-3.ogg, assets/audio/sfx/tweezers-oat-3.m4a, assets/audio/sfx/tweezers-oat-4.ogg, assets/audio/sfx/tweezers-oat-4.m4a",
+      "status": "draft",
+      "notes": "114 EL cr actual (balance delta) over 13 generations, kept raws 7,8,10,12. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.81 s TP -4.2; 0.41 s TP -4.1; 0.50 s TP -4.2; 0.40 s TP -4.1. Gemini rating [{\"index\":1,\"fit\":2,\"quality\":3,\"clean\":true,\"issue\":\"Sounds like high-frequency metallic spray or aerosol hiss rather than an oat flake dropping on gel.\"},{\"index\":2,\"fit\":2,\"quality\":3,\"clean\":true,\"issue\":\"Very quiet high-frequency puff/air sound, not a distinct tick or impact on gel.\"},{\"index\":. First 5 takes used an earlier prompt: Metal tweezers gently placing a dry oat flake onto soft wet agar gel in a petri dish, a tiny soft tap. Single isolated sound, close-up, quiet room, no music. Four more takes from the revised prompt after Gemini flagged weak takes. Takes 6 to 9 used: A very soft, dull tap of a small dry oat flake set down on wet jelly with tweezers, barely audible, one gentle touch. Takes 10 to 13 use the prompt above. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-pipette-drip",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A single water drop falling from a laboratory pipette onto agar gel, a small wet plip. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 44
+      },
+      "output": "assets/audio/sfx/pipette-drip-1.ogg, assets/audio/sfx/pipette-drip-1.m4a, assets/audio/sfx/pipette-drip-2.ogg, assets/audio/sfx/pipette-drip-2.m4a, assets/audio/sfx/pipette-drip-3.ogg, assets/audio/sfx/pipette-drip-3.m4a, assets/audio/sfx/pipette-drip-4.ogg, assets/audio/sfx/pipette-drip-4.m4a",
+      "status": "draft",
+      "notes": "44 EL cr actual (balance delta) over 5 generations, kept raws 1,2,3,4. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.59 s TP -5.0; 0.81 s TP -5.2; 0.77 s TP -5.0; 0.27 s TP -5.0. Gemini rating [{\"index\":1,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"slightly muffled wet impact, but fits the brief well\"},{\"index\":2,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none, clean crisp water droplet plip\"},{\"index\":3,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"slightly tonal liquid drop, very close to brie. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-petri-lid",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "Lifting a glass petri dish lid and setting it back down, a light glass clink. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 82
+      },
+      "output": "assets/audio/sfx/petri-lid-1.ogg, assets/audio/sfx/petri-lid-1.m4a, assets/audio/sfx/petri-lid-2.ogg, assets/audio/sfx/petri-lid-2.m4a, assets/audio/sfx/petri-lid-3.ogg, assets/audio/sfx/petri-lid-3.m4a, assets/audio/sfx/petri-lid-4.ogg, assets/audio/sfx/petri-lid-4.m4a",
+      "status": "draft",
+      "notes": "82 EL cr actual (balance delta) over 5 generations, kept raws 2,3,4,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 1.49 s TP -4.0; 1.49 s TP -4.0; 1.19 s TP -3.8; 0.61 s TP -4.1. Gemini rating [{\"index\":1,\"fit\":2,\"quality\":3,\"clean\":false,\"issue\":\"Sounds like heavy ceramic tiles or thick pottery dropping, multiple impacts, too heavy and harsh for petri dish.\"},{\"index\":2,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"Only a single clink/set-down sound rather than a lift and set-down sequence, . Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-lightbox-click",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A small plastic rocker switch clicking on a desk LED light box, one crisp click. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 28
+      },
+      "output": "assets/audio/sfx/lightbox-click-1.ogg, assets/audio/sfx/lightbox-click-1.m4a, assets/audio/sfx/lightbox-click-2.ogg, assets/audio/sfx/lightbox-click-2.m4a, assets/audio/sfx/lightbox-click-3.ogg, assets/audio/sfx/lightbox-click-3.m4a, assets/audio/sfx/lightbox-click-4.ogg, assets/audio/sfx/lightbox-click-4.m4a",
+      "status": "draft",
+      "notes": "28 EL cr actual (balance delta) over 5 generations, kept raws 1,2,3,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.13 s TP -5.4; 0.08 s TP -4.5; 0.09 s TP -5.0; 0.49 s TP -4.7. Gemini rating [{\"index\":1,\"fit\":2,\"quality\":3,\"clean\":false,\"issue\":\"Sounds like multiple mechanical clicks/gears rather than a single plastic rocker switch click.\"},{\"index\":2,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":3,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"Slightly muffled and hollow compare. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-salt-sprinkle",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A small pinch of salt crystals sprinkled onto a glass surface, a fine granular patter. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 66
+      },
+      "output": "assets/audio/sfx/salt-sprinkle-1.ogg, assets/audio/sfx/salt-sprinkle-1.m4a, assets/audio/sfx/salt-sprinkle-2.ogg, assets/audio/sfx/salt-sprinkle-2.m4a, assets/audio/sfx/salt-sprinkle-3.ogg, assets/audio/sfx/salt-sprinkle-3.m4a, assets/audio/sfx/salt-sprinkle-4.ogg, assets/audio/sfx/salt-sprinkle-4.m4a",
+      "status": "draft",
+      "notes": "66 EL cr actual (balance delta) over 5 generations, kept raws 1,2,3,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 1.12 s TP -6.1; 1.04 s TP -5.9; 1.14 s TP -5.8; 0.99 s TP -6.1. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":2,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"slightly harsh top end\"},{\"index\":3,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":4,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"slightly low volume and spread out\"},{\"index\":5,. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-scalpel-slice",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A short soft wet squelch of a thin blade drawn through firm jelly, gentle and slick. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 79
+      },
+      "output": "assets/audio/sfx/scalpel-slice-1.ogg, assets/audio/sfx/scalpel-slice-1.m4a, assets/audio/sfx/scalpel-slice-2.ogg, assets/audio/sfx/scalpel-slice-2.m4a, assets/audio/sfx/scalpel-slice-3.ogg, assets/audio/sfx/scalpel-slice-3.m4a, assets/audio/sfx/scalpel-slice-4.ogg, assets/audio/sfx/scalpel-slice-4.m4a",
+      "status": "draft",
+      "notes": "79 EL cr actual (balance delta) over 9 generations, kept raws 5,7,8,9. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.52 s TP -5.1; 0.66 s TP -4.9; 0.48 s TP -5.3; 0.81 s TP -5.2. Gemini rating [{\"index\":1,\"fit\":2,\"quality\":3,\"clean\":true,\"issue\":\"Sounds like high-friction squeaking/rubbing on rubber or glass rather than cutting firm jelly\"},{\"index\":2,\"fit\":3,\"quality\":3,\"clean\":false,\"issue\":\"Dry friction/creak with hollow resonance, lacks wet slick jelly texture\"},{\"index\":3,\"fit\":2,\"qu. First 5 takes used an earlier prompt: A scalpel blade slicing through soft wet agar gel, a short soft wet cut. Single isolated sound, close-up, quiet room, no music. Four more takes from the revised prompt after Gemini flagged weak takes. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-maze-wall",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "One light tick of a thin plastic strip set down on a hard bench, small and crisp. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 50
+      },
+      "output": "assets/audio/sfx/maze-wall-1.ogg, assets/audio/sfx/maze-wall-1.m4a, assets/audio/sfx/maze-wall-2.ogg, assets/audio/sfx/maze-wall-2.m4a, assets/audio/sfx/maze-wall-3.ogg, assets/audio/sfx/maze-wall-3.m4a, assets/audio/sfx/maze-wall-4.ogg, assets/audio/sfx/maze-wall-4.m4a",
+      "status": "draft",
+      "notes": "50 EL cr actual (balance delta) over 9 generations, kept raws 1,2,4,7. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.49 s TP -5.3; 0.43 s TP -5.2; 0.36 s TP -5.1; 0.17 s TP -5.1. Gemini rating [{\"index\":1,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"A bit dull/snappy like a card snap, but clean single click\"},{\"index\":2,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"Excellent match, crisp light plastic tick\"},{\"index\":3,\"fit\":3,\"quality\":4,\"clean\":false,\"issue\":\"Multiple rapid clicks/clatter rath. First 5 takes used an earlier prompt: Setting a small piece of thin clear plastic film down onto agar, a light plastic tick. Single isolated sound, close-up, quiet room, no music. Four more takes from the revised prompt after Gemini flagged weak takes. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-page-turn",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "Turning a single page of a paper lab notebook, a crisp paper flip. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 55
+      },
+      "output": "assets/audio/sfx/page-turn-1.ogg, assets/audio/sfx/page-turn-1.m4a, assets/audio/sfx/page-turn-2.ogg, assets/audio/sfx/page-turn-2.m4a, assets/audio/sfx/page-turn-3.ogg, assets/audio/sfx/page-turn-3.m4a, assets/audio/sfx/page-turn-4.ogg, assets/audio/sfx/page-turn-4.m4a",
+      "status": "draft",
+      "notes": "55 EL cr actual (balance delta) over 5 generations, kept raws 1,3,4,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.92 s TP -5.2; 0.64 s TP -4.6; 0.53 s TP -4.8; 0.68 s TP -4.9. Gemini rating [{\"index\":1,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"A bit gentle and short, but very clean close-up paper turn.\"},{\"index\":2,\"fit\":3,\"quality\":4,\"clean\":false,\"issue\":\"Sounds like sliding/shuffling multiple sheets of paper rather than a single crisp page turn.\"},{\"index\":3,\"fit\":5,\"quality\":5,\"cle. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-pencil-scribble",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A quick pencil scribble on paper, graphite writing a short note. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 66
+      },
+      "output": "assets/audio/sfx/pencil-scribble-1.ogg, assets/audio/sfx/pencil-scribble-1.m4a, assets/audio/sfx/pencil-scribble-2.ogg, assets/audio/sfx/pencil-scribble-2.m4a, assets/audio/sfx/pencil-scribble-3.ogg, assets/audio/sfx/pencil-scribble-3.m4a, assets/audio/sfx/pencil-scribble-4.ogg, assets/audio/sfx/pencil-scribble-4.m4a",
+      "status": "draft",
+      "notes": "66 EL cr actual (balance delta) over 5 generations, kept raws 1,2,3,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 1.15 s TP -6.0; 1.18 s TP -7.0; 1.12 s TP -6.2; 0.94 s TP -5.8. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":2,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"slightly fast and light strokes\"},{\"index\":3,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"slightly muffled low-end\"},{\"index\":4,\"fit\":3,\"quality\":4,\"clean\":false,\"issue\":\"very short and abr. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-stamp",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A rubber stamp pressed firmly onto paper on a wooden desk, a solid thunk. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 38
+      },
+      "output": "assets/audio/sfx/stamp-1.ogg, assets/audio/sfx/stamp-1.m4a, assets/audio/sfx/stamp-2.ogg, assets/audio/sfx/stamp-2.m4a, assets/audio/sfx/stamp-3.ogg, assets/audio/sfx/stamp-3.m4a, assets/audio/sfx/stamp-4.ogg, assets/audio/sfx/stamp-4.m4a",
+      "status": "draft",
+      "notes": "38 EL cr actual (balance delta) over 5 generations, kept raws 2,3,4,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.19 s TP -2.9; 0.12 s TP -3.2; 0.69 s TP -2.9; 0.44 s TP -2.8. Gemini rating [{\"index\":1,\"fit\":2,\"quality\":4,\"clean\":true,\"issue\":\"Sounds like a hollow plastic drop or click rather than a solid rubber stamp thunk\"},{\"index\":2,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"Decent solid knock/tap, slightly sharp/woody transient\"},{\"index\":3,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-shutter",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A mechanical camera shutter firing once, a crisp click and clack. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 26
+      },
+      "output": "assets/audio/sfx/shutter-1.ogg, assets/audio/sfx/shutter-1.m4a, assets/audio/sfx/shutter-2.ogg, assets/audio/sfx/shutter-2.m4a, assets/audio/sfx/shutter-3.ogg, assets/audio/sfx/shutter-3.m4a",
+      "status": "draft",
+      "notes": "26 EL cr actual (balance delta) over 4 generations, kept raws 1,3,4. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.36 s TP -4.0; 0.59 s TP -4.0; 0.29 s TP -4.4. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":2,\"fit\":3,\"quality\":4,\"clean\":false,\"issue\":\"includes film advance or double action sound rather than a single crisp fire\"},{\"index\":3,\"fit\":4,\"quality\":4,\"clean\":false,\"issue\":\"includes a faint initial handling click/noise before. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-timelapse",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A small electronic beep and a soft motor whirr of a time-lapse camera starting. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 44
+      },
+      "output": "assets/audio/sfx/timelapse-1.ogg, assets/audio/sfx/timelapse-1.m4a, assets/audio/sfx/timelapse-2.ogg, assets/audio/sfx/timelapse-2.m4a, assets/audio/sfx/timelapse-3.ogg, assets/audio/sfx/timelapse-3.m4a",
+      "status": "draft",
+      "notes": "44 EL cr actual (balance delta) over 4 generations, kept raws 1,2,3. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.98 s TP -5.8; 0.42 s TP -6.0; 0.93 s TP -5.9. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"None; perfectly matches the small beep and soft camera motor whirr.\"},{\"index\":2,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"Motor whirr is slightly harsher and less subtle.\"},{\"index\":3,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"Mechanical shutter . Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-medal-chime",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A warm bright award chime, glockenspiel and a soft bell, short and pleasant, a single flourish, no other sounds.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 88
+      },
+      "output": "assets/audio/sfx/medal-chime-1.ogg, assets/audio/sfx/medal-chime-1.m4a, assets/audio/sfx/medal-chime-2.ogg, assets/audio/sfx/medal-chime-2.m4a, assets/audio/sfx/medal-chime-3.ogg, assets/audio/sfx/medal-chime-3.m4a",
+      "status": "draft",
+      "notes": "88 EL cr actual (balance delta) over 4 generations, kept raws 1,2,3. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 2.01 s TP -4.7; 2.01 s TP -4.9; 1.46 s TP -5.1. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none; matches the brief with a warm, clean glockenspiel/bell flourish and natural decay\"},{\"index\":2,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none; bright, pleasant single award chime with clear resonant tail\"},{\"index\":3,\"fit\":5,\"quality\":5,\"cl. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-discovery-chime",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A subtle warm discovery chime, soft celesta notes rising, gentle and short, no other sounds.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 110
+      },
+      "output": "assets/audio/sfx/discovery-chime-1.ogg, assets/audio/sfx/discovery-chime-1.m4a, assets/audio/sfx/discovery-chime-2.ogg, assets/audio/sfx/discovery-chime-2.m4a, assets/audio/sfx/discovery-chime-3.ogg, assets/audio/sfx/discovery-chime-3.m4a",
+      "status": "draft",
+      "notes": "110 EL cr actual (balance delta) over 5 generations, kept raws 1,2,3. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 2.01 s TP -7.0; 2.01 s TP -7.0; 1.66 s TP -7.0. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":2,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":3,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":4,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":5,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"none\"}. Credits: generated seconds at the measured 11 EL cr per second. Take 5 was the 2 s rate test (22 EL cr, balance delta).",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-ui-hover",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "An extremely soft, tiny tick of a pencil tip lightly touching paper. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 28
+      },
+      "output": "assets/audio/sfx/ui-hover-1.ogg, assets/audio/sfx/ui-hover-1.m4a, assets/audio/sfx/ui-hover-2.ogg, assets/audio/sfx/ui-hover-2.m4a, assets/audio/sfx/ui-hover-3.ogg, assets/audio/sfx/ui-hover-3.m4a, assets/audio/sfx/ui-hover-4.ogg, assets/audio/sfx/ui-hover-4.m4a",
+      "status": "draft",
+      "notes": "28 EL cr actual (balance delta) over 5 generations, kept raws 1,3,4,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.35 s TP -16.1; 0.42 s TP -16.0; 0.40 s TP -16.1; 0.49 s TP -16.1. Gemini rating [{\"index\":1,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"A bit dull/muffled compared to a crisp pencil tip tick, but clean single tap.\"},{\"index\":2,\"fit\":2,\"quality\":3,\"clean\":false,\"issue\":\"Double tap/rattle sound rather than an isolated single touch.\"},{\"index\":3,\"fit\":4,\"quality\":4,\"clean\":true,\"iss. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-ui-click",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A soft fingertip tap on a thick paper index card, a small papery click. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 28
+      },
+      "output": "assets/audio/sfx/ui-click-1.ogg, assets/audio/sfx/ui-click-1.m4a, assets/audio/sfx/ui-click-2.ogg, assets/audio/sfx/ui-click-2.m4a, assets/audio/sfx/ui-click-3.ogg, assets/audio/sfx/ui-click-3.m4a, assets/audio/sfx/ui-click-4.ogg, assets/audio/sfx/ui-click-4.m4a",
+      "status": "draft",
+      "notes": "28 EL cr actual (balance delta) over 5 generations, kept raws 1,2,4,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.39 s TP -9.2; 0.33 s TP -9.0; 0.37 s TP -9.0; 0.34 s TP -9.2. Gemini rating [{\"index\":1,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"A bit more resonant/wooden than a soft paper card tap, but very clean.\"},{\"index\":2,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"Excellent soft, papery fingertip tap with natural decay.\"},{\"index\":3,\"fit\":2,\"quality\":4,\"clean\":false,\"issue\":\"Sounds . Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-card-open",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "An index card sliding out of a paper sleeve, a short soft paper slide. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 35
+      },
+      "output": "assets/audio/sfx/card-open-1.ogg, assets/audio/sfx/card-open-1.m4a, assets/audio/sfx/card-open-2.ogg, assets/audio/sfx/card-open-2.m4a, assets/audio/sfx/card-open-3.ogg, assets/audio/sfx/card-open-3.m4a",
+      "status": "draft",
+      "notes": "35 EL cr actual (balance delta) over 4 generations, kept raws 1,2,4. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.70 s TP -9.0; 0.58 s TP -8.6; 0.76 s TP -9.4. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":2,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":3,\"fit\":2,\"quality\":4,\"clean\":true,\"issue\":\"sounds like a laser beam or sci-fi sound effect, not paper\"},{\"index\":4,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"none\"}]. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-card-close",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "An index card slid back and set down on a small paper stack, a short soft paper pat. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 35
+      },
+      "output": "assets/audio/sfx/card-close-1.ogg, assets/audio/sfx/card-close-1.m4a, assets/audio/sfx/card-close-2.ogg, assets/audio/sfx/card-close-2.m4a, assets/audio/sfx/card-close-3.ogg, assets/audio/sfx/card-close-3.m4a",
+      "status": "draft",
+      "notes": "35 EL cr actual (balance delta) over 4 generations, kept raws 1,3,4. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.40 s TP -8.7; 0.53 s TP -8.9; 0.56 s TP -8.8. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":2,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"very soft and dry, slight background low rumble\"},{\"index\":3,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"slightly more of a tap/flick than a slide and set down\"},{\"index\":4,\"fit\":5,\"qualit. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-toggle",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "A small soft mechanical toggle switch flipped, one muted click. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 28
+      },
+      "output": "assets/audio/sfx/toggle-1.ogg, assets/audio/sfx/toggle-1.m4a, assets/audio/sfx/toggle-2.ogg, assets/audio/sfx/toggle-2.m4a, assets/audio/sfx/toggle-3.ogg, assets/audio/sfx/toggle-3.m4a, assets/audio/sfx/toggle-4.ogg, assets/audio/sfx/toggle-4.m4a",
+      "status": "draft",
+      "notes": "28 EL cr actual (balance delta) over 5 generations, kept raws 1,3,4,5. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.11 s TP -10.0; 0.49 s TP -10.1; 0.13 s TP -10.0; 0.49 s TP -10.1. Gemini rating [{\"index\":1,\"fit\":4,\"quality\":5,\"clean\":true,\"issue\":\"Clean plastic click/tap, slightly sharp compared to a soft muted mechanical switch but very usable.\"},{\"index\":2,\"fit\":2,\"quality\":4,\"clean\":true,\"issue\":\"Very dull, muffled low-end knock/thud with no mechanical switch texture.\"},{\"index\":3,\"fit\". Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "sfx-slider-tick",
+      "date": "2026-12-04",
+      "tool": "ElevenLabs",
+      "model": "eleven_text_to_sound_v2",
+      "prompt": "One tiny, very quiet, soft plastic click of a small dial notch. Single isolated sound, close-up, quiet room, no music.",
+      "usd": 0,
+      "credits": {
+        "unit": "EL cr",
+        "amount": 50
+      },
+      "output": "assets/audio/sfx/slider-tick-1.ogg, assets/audio/sfx/slider-tick-1.m4a, assets/audio/sfx/slider-tick-2.ogg, assets/audio/sfx/slider-tick-2.m4a, assets/audio/sfx/slider-tick-3.ogg, assets/audio/sfx/slider-tick-3.m4a, assets/audio/sfx/slider-tick-4.ogg, assets/audio/sfx/slider-tick-4.m4a",
+      "status": "draft",
+      "notes": "50 EL cr actual (balance delta) over 9 generations, kept raws 1,3,5,6. FFmpeg post: mono 48 kHz, trimmed at -48 dB, 2 ms in and 30 ms out fades, peak set per sound (at or under -1 dBTP); Opus 64k plus AAC 96k. Measured: 0.44 s TP -16.1; 0.44 s TP -16.2; 0.46 s TP -16.1; 0.41 s TP -16.1. Gemini rating [{\"index\":1,\"fit\":5,\"quality\":5,\"clean\":true,\"issue\":\"none\"},{\"index\":2,\"fit\":3,\"quality\":3,\"clean\":false,\"issue\":\"low hum/rumble\"},{\"index\":3,\"fit\":4,\"quality\":4,\"clean\":true,\"issue\":\"slightly metallic\"},{\"index\":4,\"fit\":3,\"quality\":3,\"clean\":true,\"issue\":\"quite bassy and dull\"},{\"index\":5,\"fit\":5,. First 5 takes used an earlier prompt: A tiny faint detent tick of a small plastic dial turning one notch. Single isolated sound, close-up, quiet room, no music. Four more takes from the revised prompt after Gemini flagged weak takes. Credits: generated seconds at the measured 11 EL cr per second.",
+      "milestone": "M7"
+    },
+    {
+      "id": "audio-checks-2026-12-04",
+      "date": "2026-12-04",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "Audio checks: voice transcription against docs/VO_SCRIPT.md, fit ratings for music, ambience and SFX",
+      "usd": 0.132328,
+      "output": "assets/build/gen/audio/state.json",
+      "status": "draft",
+      "notes": "tools/gen/audio/batch.ts check",
+      "milestone": "M7"
     }
   ]
 }
