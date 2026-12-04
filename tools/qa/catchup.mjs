@@ -163,7 +163,7 @@ async function main(base) {
       const t0 = await away(page, 28 * 3600_000);
       await page.waitForFunction(() => !!window.__BLOB__.bl.away.value && (window.__BLOB__.bl.timelapse.value || window.__BLOB__.bl.phase.value === 'live'), null, { timeout: 600000, polling: 100 });
       const outer = (Date.now() - t0) / 1000;
-      const res = await page.evaluate(() => { const r = window.__BLOB__.bl.away.value; return { simAway: r.simAway, simulated: r.simulated, wallMs: r.wallMs, runMs: r.runMs, k: r.k, mode: r.mode, truncated: r.truncated, slept: r.slept, eaten: r.eaten, before: r.before, after: r.after, notes: r.notes, frames: r.keyframes?.frames.length ?? 0, kfFood: r.keyframes ? Array.from(r.keyframes.frames.at(-1).food) : null }; });
+      const res = await page.evaluate(() => { const r = window.__BLOB__.bl.away.value; return { simAway: r.simAway, simulated: r.simulated, wallMs: r.wallMs, runMs: r.runMs, k: r.k, mode: r.mode, truncated: r.truncated, slept: r.slept, simStart: r.simStart, simEnd: r.simEnd, eaten: r.eaten, before: r.before, after: r.after, notes: r.notes, frames: r.keyframes?.frames.length ?? 0, kfFood: r.keyframes ? Array.from(r.keyframes.frames.at(-1).food) : null }; });
       walls.push(res.wallMs / 1000);
       const stepped = res.simulated - res.slept;
       const awakeWeek = (7 * 86400) / Math.max(1, stepped / Math.max(1, res.runMs)) / 1000;
@@ -223,7 +223,8 @@ async function main(base) {
     await shot(page, `${EVIDENCE}/S12-after-ease-live.jpg`, { type: 'jpeg', quality: 88 });
     const after = await readDish(page);
     log(`after: ${(after.sim / 3600).toFixed(1)} h, ${after.alive} agents, status ${after.status}, coverage ${(after.coverage * 100).toFixed(1)}%, food ${after.food.map((f) => f.toFixed(2)).join(' ')}, colony states ${after.states.join(',')}`);
-    check(Math.abs(after.sim - base0.sim - last.simulated) < 600, `the dish clock advanced by the simulated time (${((after.sim - base0.sim) / 86400).toFixed(2)} sim days)`);
+    // (the import before each run lets the dish tick at 1x for a few sim minutes, so measure from the catch-up's own start)
+    check(Math.abs(last.simEnd - last.simStart - last.simulated) < 1 && after.sim - last.simEnd >= 0 && after.sim - last.simEnd < 900, `the dish clock advanced by the simulated time (${(last.simulated / 86400).toFixed(2)} sim days, then paused through the time-lapse: ${((after.sim - last.simEnd) / 60).toFixed(0)} sim min since)`);
     const foodMatch = last.kfFood && after.food.every((f, i) => Math.abs(f - (last.kfFood[i] ?? f)) < 0.02);
     check(foodMatch, `food left matches the coarse run's last keyframe (${after.food.map((f) => f.toFixed(2)).join(' ')} vs ${last.kfFood?.map((f) => f.toFixed(2)).join(' ')})`);
     check(after.foodUnits <= base0.foodUnits + 1e-6 && last.eaten >= 0, `food only goes down (${base0.foodUnits.toFixed(1)} to ${after.foodUnits.toFixed(1)} units, eaten ${last.eaten.toFixed(1)})`);
