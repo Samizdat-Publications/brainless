@@ -31,6 +31,7 @@
     "setup": "Nakagaki and colleagues cut a maze out of plastic film laid on agar. Pieces of plasmodium placed inside spread and fused until one organism filled every corridor. Then two small agar blocks of oat-flake food went in, one at the start and one at the end.",
     "finding": "Within about four hours the branches in the dead ends shrank away, leaving tubes only along routes between the two foods. About four hours later a single thick tube remained along the shortest route. There were four possible routes, of about 77, 78, 85 and 86 mm. Whenever a connecting tube formed (17 of 19 trials), it used the shorter of the first two corridors; the two second corridors differ by only about a millimetre and were chosen about equally. No brain, no map: just tubes that grow where flow is strong and fade where it is weak.",
     "inGame": "Place the two food blocks, then wait. You pass when one tube follows a shortest route (through the short corridor, within 1.05 times the optimum) and at least 90% of the dead ends have emptied.",
+    "agency": "Your call: put the food in any time from hour 2 while the pieces are still fusing, or wait as the paper did until they are one organism (the clock stops at hour 4).",
     "numbers": [
       { "label": "Corridors α₁ and α₂", "value": "41 and 33 mm (each plus or minus 1 mm)", "approximate": false },
       { "label": "Corridors β₁ and β₂", "value": "44 and 45 mm (each plus or minus 1 mm)", "approximate": false },

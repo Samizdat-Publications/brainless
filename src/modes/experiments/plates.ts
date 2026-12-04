@@ -329,6 +329,6 @@ export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | n
       { label: 'On lit ground', value: pct(run.water) },
     ],
     citation: mp.countryPaper.citation, finding, stamp, footnote,
-    verdict: `${run.reached ?? 0} of ${mp.nodes.length} cities linked, motorway match ${x2(run.similarity ?? Number.NaN)}; TL ${x2(n2(m['net.tl']))}, MD ${x2(md)}, FT ${x2(n2(m['net.ft']))}, against the roads' ${x2(real.tl)}, ${x2(real.md)} and ${x2(real.ft)}.`,
+    verdict: `${run.reached ?? 0} of ${mp.nodes.length} cities linked${run.lightStrokes ? ` with ${run.lightStrokes} ${run.lightStrokes === 1 ? 'stroke' : 'strokes'} of your own light` : ''}, motorway match ${x2(run.similarity ?? Number.NaN)}; TL ${x2(n2(m['net.tl']))}, MD ${x2(md)}, FT ${x2(n2(m['net.ft']))}, against the roads' ${x2(real.tl)}, ${x2(real.md)} and ${x2(real.ft)}.`,
   };
 }

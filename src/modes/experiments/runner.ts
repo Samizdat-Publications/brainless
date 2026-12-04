@@ -85,6 +85,8 @@ const SNAP = 0.09;
 export const MAZE_FOOD_FROM = 1000;
 /** Level 3: strokes of player light per run (docs/AGENCY.md). */
 export const LIGHT_STROKES = 3;
+/** Level 4: strokes of player light per run, to close a pass or guard a coast (docs/AGENCY.md). */
+export const HIGHWAY_STROKES = 2;
 
 export class LevelRun {
   readonly kind: Kind;
@@ -118,6 +120,8 @@ export class LevelRun {
   // Levels 3 and 4.
   /** Level 3: strokes of light the player has painted. */
   lightUsed = 0;
+  /** Strokes of player light this level allows (Tokyo 3, Highways 2; docs/AGENCY.md). */
+  get lightBudget(): number { return this.kind === 'highways' ? HIGHWAY_STROKES : LIGHT_STROKES; }
   live: { tl: number; md: number; ft: number; reached: number; water: number; f1?: number } | null = null;
   // Levels 5 to 9 (lab levels).
   private readonly recorder: MetaRecorder | null = null;
@@ -167,15 +171,16 @@ export class LevelRun {
       window.addEventListener('pointermove', move);
       this.disposers.push(() => window.removeEventListener('pointermove', move));
     }
-    if (this.kind === 'tokyo') {
+    if (this.kind === 'tokyo' || this.kind === 'highways') {
+      const budget = this.lightBudget;
       // Player agency (docs/AGENCY.md): a budget of light. Tero et al. lit the sea and lakes, and used light for
       // mountains in other runs; here the player may add LIGHT_STROKES strokes of their own to steer the network.
       setToolHook((tool) => {
         if (tool !== 'projector') return false;
-        if (this.lightUsed >= LIGHT_STROKES) { showToast(`The light budget is spent: ${LIGHT_STROKES} strokes a run.`); selectTool(null); return true; }
+        if (this.lightUsed >= budget) { showToast(`The light budget is spent: ${budget} strokes a run.`); selectTool(null); return true; }
         this.lightUsed++;
         // The stroke that spends the budget still paints (the drag holds the tool); the projector goes back on the tray.
-        if (this.lightUsed >= LIGHT_STROKES) window.setTimeout(() => { if (hud.tool.value === 'projector') selectTool(null); }, 0);
+        if (this.lightUsed >= budget) window.setTimeout(() => { if (hud.tool.value === 'projector') selectTool(null); }, 0);
         return false;
       });
       this.disposers.push(() => setToolHook(null));
@@ -277,7 +282,7 @@ export class LevelRun {
 
   // ---------- per frame ----------
   frame(dt: number): void {
-    this.foodFx?.update(dt, this.waitingFood ? this.hoverBlock : null);
+    this.foodFx?.update(dt, this.waitingFood || (this.ghostsEarly && this.look.sim.stepIndex < this.foodStep) ? this.hoverBlock : null);
     if (this.phase !== 'run') return;
     this.clock += dt;
     const look = this.look; const sim = look.sim;
@@ -408,7 +413,7 @@ export class LevelRun {
     if (this.blocksPlaced.has(id)) return;
     this.blocksPlaced.add(id);
     this.foodFx?.drop(id);
-    this.foodFx?.ghosts(this.waitingFood, this.blocksPlaced);
+    this.foodFx?.ghosts(this.waitingFood || (this.ghostsEarly && this.look.sim.stepIndex < this.foodStep), this.blocksPlaced);
     sfx('tap');
     if (this.blocksPlaced.size >= MAZE.foodBlocks.length) {
       // Both blocks are in: the scenario's layoutFood event puts the food on the agar on the next step. Placed
@@ -556,9 +561,9 @@ export class LevelRun {
       case 'highways': {
         const lv = this.live;
         const n = this.kind === 'tokyo' ? 36 : this.map?.nodes.length ?? 0;
-        if (!lv) return { phase: 'SPREADING', line: `Hour ${h.toFixed(1)}. The plasmodium spreads over the land from ${this.kind === 'tokyo' ? 'Tokyo' : 'the capital'} and keeps off the light.${this.kind === 'tokyo' ? ` You may lay ${LIGHT_STROKES - this.lightUsed} more strokes of light with the projector, as mountains it must go round.` : ''}`, action: end };
-        const left = LIGHT_STROKES - this.lightUsed;
-        const tail = this.kind === 'highways' && lv.f1 !== undefined ? `, motorway match ${fmt2(lv.f1)}` : this.kind === 'tokyo' ? `. Light strokes left: ${left} of ${LIGHT_STROKES}` : '';
+        if (!lv) return { phase: 'SPREADING', line: `Hour ${h.toFixed(1)}. The plasmodium spreads over the land from ${this.kind === 'tokyo' ? 'Tokyo' : 'the capital'} and keeps off the light.${this.kind === 'tokyo' ? ` You may lay ${LIGHT_STROKES - this.lightUsed} more strokes of light with the projector, as mountains it must go round.` : ` You may lay ${HIGHWAY_STROKES - this.lightUsed} more strokes of light, to close a pass or guard a coast.`}`, action: end };
+        const left = this.lightBudget - this.lightUsed;
+        const tail = this.kind === 'highways' ? `${lv.f1 !== undefined ? `, motorway match ${fmt2(lv.f1)}` : ''}. Light strokes left: ${left} of ${HIGHWAY_STROKES}` : `. Light strokes left: ${left} of ${LIGHT_STROKES}`;
         if (steps >= this.budget * 0.85) return { phase: 'CONVERGED', line: `Hour ${h.toFixed(1)}. ${lv.reached} of ${n} linked. TL ${fmt2(lv.tl)}, MD ${fmt2(lv.md)}, FT ${fmt2(lv.ft)}${tail}.`, action: end };
         return { phase: 'CONSOLIDATION', line: `Hour ${h.toFixed(1)}. Tubes with flow thicken, the rest are pruned. ${lv.reached} of ${n} linked, TL ${fmt2(lv.tl)}${tail}.`, action: end };
       }
@@ -647,7 +652,7 @@ export class LevelRun {
           const m = measureHighways(th.grid, map, highwaysOptions(this.params));
           graph = m.graph;
           metrics = { pass: res.passed, 'net.tl': m.score.tl, 'net.md': m.score.md, 'net.ft': m.score.ft, 'net.connected': m.score.connected, water: m.waterFraction, oatsReached: m.reached, 'similarity.f1': m.similarity.f1 };
-          rec.reached = m.reached; rec.water = m.waterFraction; rec.similarity = m.similarity.f1;
+          rec.reached = m.reached; rec.water = m.waterFraction; rec.similarity = m.similarity.f1; rec.lightStrokes = this.lightUsed;
           refs = { ...refs, 'real.tl': map.roads.metrics.tl, 'real.md': map.roads.metrics.md, 'real.ft': map.roads.metrics.ft };
           console.info('[level] highways', res.detail);
         }

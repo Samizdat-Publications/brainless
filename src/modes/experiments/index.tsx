@@ -21,7 +21,7 @@ import { levelById, type LevelDef } from '../../data/levels/index.ts';
 import { HIGHWAY_COUNTRIES, loadHighwayMap, type HighwayCountryId, type HighwayMap } from '../../data/maps/index.ts';
 import { MAZE } from '../../data/maze.ts';
 import { BriefView, ResultsView } from './views.tsx';
-import { LIGHT_STROKES, LevelRun, type Kind } from './runner.ts';
+import { HIGHWAY_STROKES, LIGHT_STROKES, LevelRun, type Kind } from './runner.ts';
 import { buildPlate, type RunRecord } from './plates.ts';
 import { loadProgress, recordRun, saveProgress, type Progress } from './progress.ts';
 import { reactionFor } from './medals.ts';
@@ -44,6 +44,12 @@ const MAZE_TRAY = {
 const TOKYO_TRAY = {
   verbs: { projector: `paint a strip of light, ${LIGHT_STROKES} strokes a run,` },
   tips: { projector: `Paint light where you would put a mountain or a lake: the mold keeps off it, so the network has to go round. ${LIGHT_STROKES} strokes a run.` },
+} as const;
+
+/** Highways' projector: two strokes to close a pass or guard a coast (docs/AGENCY.md). */
+const HIGHWAY_TRAY = {
+  verbs: { projector: `paint a strip of light, ${HIGHWAY_STROKES} strokes a run,` },
+  tips: { projector: `Paint light over a mountain pass to close it, or along a coast to keep the mold inland. ${HIGHWAY_STROKES} strokes a run.` },
 } as const;
 
 /**
@@ -103,7 +109,7 @@ async function onStart(expId: string, look: Look): Promise<void> {
   currentMap = spec.kind === 'highways' ? await loadHighwayMap(flow.value.country) : null;
   const run = new LevelRun({ kind: spec.kind, level, look, map: currentMap, onDone: (rec) => done(expId, level, rec) });
   current = run;
-  trayConfig.value = { pills: spec.pills, ...(spec.kind === 'maze' ? MAZE_TRAY : spec.kind === 'tokyo' ? TOKYO_TRAY : { verbs: {}, tips: {} }) };
+  trayConfig.value = { pills: spec.pills, ...(spec.kind === 'maze' ? MAZE_TRAY : spec.kind === 'tokyo' ? TOKYO_TRAY : spec.kind === 'highways' ? HIGHWAY_TRAY : { verbs: {}, tips: {} }) };
   hud.speed.value = 'pause';
   hud.guidanceOverride.value = { phase: 'PREPARING', line: 'Setting out the dish for the experiment.' };
   await run.prepare();
@@ -163,7 +169,7 @@ async function restart(expId: string): Promise<void> {
 
 /** Debug and playthrough hooks (tools/qa/playthrough.mjs). */
 export interface LevelDebug {
-  flow: () => { phase: FlowState['phase']; expId: string | null; country: string; medal: string | null; pass: boolean | null; metrics: Record<string, unknown> | null; levelPhase: string | null; waitingFood: boolean; watered: boolean; waitingTool: string | null; step: number | null };
+  flow: () => { phase: FlowState['phase']; expId: string | null; country: string; medal: string | null; pass: boolean | null; metrics: Record<string, unknown> | null; levelPhase: string | null; waitingFood: boolean; earlyFood: boolean; watered: boolean; waitingTool: string | null; step: number | null };
   screenOf: (x: number, y: number) => { x: number; y: number } | null;
   sclerotium: () => { x: number; y: number } | null;
   exits: () => { x: number; y: number }[];
@@ -187,7 +193,7 @@ export function installExperiments(): void {
       return {
         phase: f.phase, expId: f.expId ?? currentExperimentId(), country: f.country, medal: f.rec?.medal ?? null, pass: f.rec ? f.rec.pass : null,
         metrics: f.rec ? (f.rec.metrics as Record<string, unknown>) : null, levelPhase: current?.phase ?? null,
-        waitingFood: current?.waitingFood ?? false, watered: current?.watered ?? false,
+        waitingFood: current?.waitingFood ?? false, earlyFood: current?.earlyFood ?? false, watered: current?.watered ?? false,
         waitingTool: current?.waitingHold?.tool ?? null, step: getLook()?.sim.stepIndex ?? null,
       };
     },
