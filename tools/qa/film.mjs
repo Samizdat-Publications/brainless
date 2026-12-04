@@ -249,7 +249,9 @@ async function waitFor(page, pred, a, timeout, what) {
 }
 const atMenu = (page) => waitFor(page, () => window.__APP__?.mode?.value === 'menu' && !window.__APP__.loading.value.visible, null, 600000, 'main menu');
 const entry = (page, title) => page.locator('[data-layer="menu"] .bl-entry', { hasText: title }).first();
-const speedChip = (page, label) => page.locator('.bl-clock .bl-chip', { hasText: new RegExp(`^\\s*${label}\\s*$`) }).first();
+// The clock offers only the speeds a dish reaches (M8 T5): the top chip reads "Max" (or "Max 14x"),
+// so a 100x or 1000x ask falls back to it when that chip is not offered.
+const speedChip = (page, label) => page.locator('.bl-clock .bl-chip', { hasText: new RegExp(/^(100|1000)x$/.test(label) ? `^\\s*(${label}|Max.*)\\s*$` : `^\\s*${label}\\s*$`) }).first();
 const viewChip = (page, label) => page.locator('.bl-views .bl-chip', { hasText: label }).first();
 const dish = (page, x, y) => page.evaluate(([a, b]) => window.__APP__.hudApi.dishToScreen(a, b), [x, y]);
 const onDish = async (page, pts) => { const out = []; for (const [x, y] of pts) { const p = await dish(page, x, y); if (p) out.push(p); } return out; };
@@ -447,15 +449,32 @@ const TOURS = {
     await hand.wander(4000, 220);
   },
 
-  /** The Blob: skipped while its menu entry still says "later build". */
+  /** The Blob: a first visit, like a new player: name it, feed it, watch it grow at speed. */
   async blob({ page, rec, hand }) {
-    if (await entry(page, 'The Blob').locator('.bl-entry-later').count()) return { skipped: 'The Blob is still a stub in this build (menu entry says "later build")' };
+    const tool = (name) => page.locator('.bl-tool', { hasText: name }).first();
     await rec.start();
     await sleep(1200);
     await hand.click(entry(page, 'The Blob'));
-    await sleep(8000);
-    await rec.still('01-start');
-    await hand.wander(30000, 260);
+    await sleep(6000);
+    const input = page.locator('input[placeholder="Write a name"]');
+    if (await input.count()) {
+      await rec.still('01-name');
+      await hand.click(input);
+      await page.keyboard.type('Gerald', { delay: 140 });
+      await sleep(600);
+      await hand.click(page.getByRole('button', { name: 'Name it' }));
+      await sleep(5000);
+    }
+    await rec.still('02-dish');
+    await hand.click(tool('Tweezers'));
+    for (const p of await onDish(page, [[0.66, 0.42], [0.38, 0.35], [0.4, 0.66], [0.64, 0.7]])) { await hand.clickAt(p.x, p.y, 300); await sleep(700); }
+    await hand.click(speedChip(page, '100x'));
+    await hand.wander(25000, 240);
+    await rec.still('03-grown');
+    await hand.click(viewChip(page, 'Light box'));
+    await hand.wander(8000, 200);
+    await hand.click(viewChip(page, 'Light box'));
+    await hand.wander(6000, 200);
     return {};
   },
 };
