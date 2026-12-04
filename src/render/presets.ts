@@ -10,6 +10,7 @@ import LEVEL4 from '../data/levels/level4.json';
 import type { Graph } from '../analysis/graph.ts';
 import type { MeasureKind } from '../sim/physarum/consolidate-protocol.ts';
 import { labScenarioParams } from '../data/levels/lab-params.ts';
+import { BLOB_SCENARIO } from '../data/blob.ts';
 import { HIGHWAY_COUNTRIES, highwayMaskPainters, loadHighwayMap, type HighwayCountryId, type HighwayMap, type Vec2 } from '../data/maps/index.ts';
 
 export type LevelId = 'maze' | 'tokyo' | 'highways';
@@ -86,6 +87,8 @@ export const PRESETS = {
    * Levels 5 to 9 (lab levels): the D4 to D8 scenarios' multi-lane dishes exactly, with the level's
    * detector params mapped on and the player-triggered events left out (src/data/levels/lab-params.ts).
    */
+  /** The Blob (M7, D-022): one persistent dish, the D1 dish with three oats on dry agar (src/data/blob.ts). */
+  blob: { warm: 0, spf: 4, inoculum: [], food: [], oatScale: 1, scenario: BLOB_SCENARIO },
   memory: { warm: 0, spf: 4, inoculum: [], food: [], scenario: labScenarioParams('memory') },
   diet: { warm: 0, spf: 4, inoculum: [], food: [], scenario: labScenarioParams('diet') },
   ignore: { warm: 0, spf: 4, inoculum: [], food: [], scenario: labScenarioParams('ignore') },

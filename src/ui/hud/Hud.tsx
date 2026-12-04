@@ -14,6 +14,7 @@ import { Button, Chip, Label, Segmented, Tip, cx, inkFlash } from '../kit/kit.ts
 import { ToolDrawing } from '../kit/icons.tsx';
 import { ToyDrawer } from '../../toybox/Drawer.tsx';
 import { StressPanel } from './StressPanel.tsx';
+import { BLOB_SPEEDS } from '../../data/blob.ts';
 
 function GuidanceCard() {
   const g = guidance.value;
@@ -66,7 +67,7 @@ function LabClock() {
       </div>
       <div class="bl-clock-speeds">
         <div class="bl-chips">
-          {SPEEDS.map((q) => (
+          {SPEEDS.filter((q) => mode.value !== 'blob' || BLOB_SPEEDS.includes(q.id)).map((q) => (
             <Chip on={speed === q.id} onClick={() => setSpeed(q.id)} class={q.id === 'pause' ? 'bl-pause' : undefined}>
               {q.id === 'pause' ? <svg viewBox="0 0 10 10" class="bl-pause-ico"><rect x="2" y="1.5" width="2" height="7" /><rect x="6" y="1.5" width="2" height="7" /></svg> : q.label}
             </Chip>
@@ -320,7 +321,7 @@ export function Hud() {
     <div class="bl-hud">
       <DishFx />
       <CityLabels />
-      <GuidanceCard />
+      {mode.value !== 'blob' && <GuidanceCard />}
       <LabClock />
       <TopRight />
       <ToolTray />

@@ -56,6 +56,10 @@ export interface LiveNetwork { graph: Graph; score: NetworkScore; ms: number; st
 export interface LookApi {
   ready: boolean;
   error?: string;
+  /** The core-owned device (core/save captures and restores the Blob's buffers on it). */
+  device: GPUDevice;
+  /** Resolves when the device is lost (reason 'destroyed' after dispose()). */
+  deviceLost: Promise<GPUDeviceLostInfo>;
   sim: PhysarumSim;
   gel: GelField;
   world: World;
@@ -383,6 +387,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       });
       if (window.__LOOK__ === api) delete window.__LOOK__;
     },
+    device, deviceLost: gpu.lost,
     ready: false, sim, gel, world, paused: q.get('pause') === '1', spf: num('spf', preset.spf ?? 4),
     async runSteps(n, ro = {}) {
       // Harness order (scenario.ts step and update): events on their exact tick, sim.update, then a

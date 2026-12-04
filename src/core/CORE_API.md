@@ -36,8 +36,20 @@ Version: see `VERSION`. Changes after the freeze go in the changelog at the bott
 ## harness
 - URL mode `?harness=<scenario>&seed=<n>&ticks=<n>&speed=max|<x>`. `runHarness(params)` loads `qa/scenarios/<name>.json`, builds the scenario kind registered with `registerScenarioKind(kind, factory)`, runs it in GPU-watchdog-safe chunks, snapshots `readback()` through a non-stalling `ReadbackRing`, runs detectors, and writes `window.__HARNESS_RESULT__`. `ScenarioInstance = { step(n), readback(), destroy(), update?(), meta?() }`: `update()` runs between chunks with the GPU idle, `meta()` hands CPU-side state to detectors. `tools/qa/sim.mjs` drives every scenario and seed in Chrome and applies the 4-of-5 rule.
 
+## save
+Persistence for long-lived GPU simulations (one import: `src/core/save/index.ts`; depends on `fflate`).
+- `captureGpu(device, buffers, textures?, { chunkBytes? }) -> Promise<Record<name, Uint8Array>>`: the caller lists `BufferSpec { name, buffer, offset?, size? }` (needs COPY_SRC) and `TextureSpec { name, texture, bytesPerTexel }` (2D, mip 0). Everything is copied into one shadow buffer in a single submit (a consistent point in time), then read back in chunks (default 8 MB) through one staging buffer; texture rows come back tightly packed.
+- `restoreGpu(device, data, buffers, textures?) -> Promise<{ missing }>`: writes the bytes back (chunked `writeBuffer`, `writeTexture`), checks sizes first, resolves after `onSubmittedWorkDone`.
+- `watchDeviceLoss(lostPromise, onLost)`: calls `onLost(info)` unless the reason is `'destroyed'` (an explicit dispose), so the game can rebuild and restore its last snapshot.
+- `encodeState(value) -> { tree, blobs }`, `decodeState(tree, blobs)`: JSON-safe tagged codec for CPU state (objects, arrays, Infinity and NaN, undefined, Map, Set, Date, every typed array and ArrayBuffer as binary blobs). `assignState(target, data, keys)` restores in place (typed arrays copied into existing mirrors, arrays, Maps and Sets refilled). `stateEntries(prefix, value)` and `stateFromEntries(prefix, entries)` put a state tree into snapshot entries.
+- `Snapshot = { meta, entries }`. `packSnapshot(snap, { magic, level?, sync? }) -> Uint8Array` and `unpackSnapshot(bytes, { magic })`: one self-describing container (8-byte magic chosen by the game, container version, JSON header with meta and the entry table, deflate payloads via fflate, compressed in a worker unless `sync`). `peekSnapshot` reads the header only. Foreign, newer or truncated files throw.
+- `SaveStore.open(dbName)`: IndexedDB, versioned schema (`SAVE_SCHEMA_VERSION`, store `slots`), `put(key, { formatVersion, savedAt, meta, bytes })` with strict durability, `get`, `delete`, `keys`, `close`; `SaveStore.available()`.
+- `SnapshotScheduler({ intervalMs, save, onError? })`: `start()` saves every `intervalMs`, on `visibilitychange` to hidden and on `pagehide` (best effort); saves never overlap (a trigger during a save runs once more after it); `trigger(reason)`, `count`, `lastAt`, `lastReason`, `stop()`.
+- `downloadBytes(bytes, filename, type?)`, `pickFile(accept)`, `readFileBytes(file)`: the save file's extension and name are the game's.
+
 ## Not in core yet (planned)
-`input` (pointer and key rebinding, M4), `save` (IndexedDB, fflate, snapshots, M7), `recorder` (WebCodecs MP4 and GIF, M7). The readback ring may move from `harness` to `gpu` when a second user needs it.
+`input` (pointer and key rebinding, M4), `recorder` (WebCodecs MP4 and GIF, M7). The readback ring may move from `harness` to `gpu` when a second user needs it.
 
 ## Changelog
 - 1.0.0 (M1 freeze): first frozen API.
+- 1.1.0 (M7): `save` added (GPU capture and restore, state codec, snapshot container, IndexedDB store, snapshot scheduler, device-loss hook, file helpers). New dependency: fflate 0.8.3.
