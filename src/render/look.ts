@@ -645,6 +645,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
     microscope.update(dt);
     world.update(dt);
+    fruiting.setViewer(world.camera.position);
     fruiting.update(dt);
     overlay.update(canvas.width, canvas.height, world.view === 'macro' ? world.zoom : 1);
     // Live extraction about once a second while someone is looking at it.

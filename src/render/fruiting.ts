@@ -18,6 +18,8 @@ import { AGAR_TOP } from './floor.ts';
 /** World units per millimetre (the field is about 96 mm across). */
 const MM = 1 / 96;
 /** Instances per variant and part. */
+/** How far each body leans toward the camera (0 = upright in the world, 1 = stalk pointing at the lens). */
+const VIEW_LEAN = 0.7;
 const CAP = 256;
 
 export interface FruitPoint { x: number; y: number }
@@ -164,6 +166,27 @@ export class FruitingLayer {
   }
 
   /** Advances growth by dt real seconds. */
+  /**
+   * Viewer lean (O8). The modelled stalks stand straight up, but in Macro the camera looks almost straight
+   * down from close by, so perspective throws every head far out from its foot and the bodies read as
+   * keeled over. Each body leans part of the way toward the camera (VIEW_LEAN), so on screen the head sits
+   * near its foot over a short stalk, as a long macro lens would show it. Pass the camera's world position.
+   */
+  private viewer = new THREE.Vector3(0, 10, 0);
+  private viewerSet = false;
+  setViewer(cam: THREE.Vector3): void {
+    if (this.viewerSet && cam.distanceToSquared(this.viewer) < 1e-8) return;
+    this.viewer.copy(cam); this.viewerSet = true;
+    if (this.bodies.length) this.write(true);
+  }
+
+  private leanFor(pos: THREE.Vector3, base: THREE.Quaternion): THREE.Quaternion {
+    if (!this.viewerSet) return base;
+    const to = this.viewer.clone().sub(pos).normalize();
+    const lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to);
+    return new THREE.Quaternion().slerp(lean, VIEW_LEAN).multiply(base);
+  }
+
   update(dt: number): void {
     if (!this.bodies.some((b) => !b.done)) return;
     for (const b of this.bodies) {
@@ -191,12 +214,13 @@ export class FruitingLayer {
       const fadeHead = smooth(0.35, 0.6, t);
       // Stalk: T(pos) R S(k*gw, k*gh, k*gw)
       this.s.set(b.k * gw, b.k * gh, b.k * gw);
-      this.m.compose(b.pos, b.rot, this.s);
+      const rot = this.leanFor(b.pos, b.rot);
+      this.m.compose(b.pos, rot, this.s);
       v.stalk.mesh.setMatrixAt(b.slot, this.m);
       v.stalk.fade.setX(b.slot, fadeStalk);
       // Head: centred on wherever the grown stalk carries the anchor point.
-      this.p.copy(v.anchor).multiply(this.s).applyQuaternion(b.rot).add(b.pos);
-      this.q.copy(b.rot);
+      this.p.copy(v.anchor).multiply(this.s).applyQuaternion(rot).add(b.pos);
+      this.q.copy(rot);
       this.m.compose(this.p, this.q, this.s.setScalar(b.k * hs));
       v.head.mesh.setMatrixAt(b.slot, this.m);
       v.head.fade.setX(b.slot, fadeHead);
