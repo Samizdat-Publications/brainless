@@ -13,6 +13,7 @@ import type { FrameRecorder, RecordFormat, RecorderProgress, RecorderSource } fr
 import { DEFAULT_FPS, createRecorder, fitEven, probeMp4, stepSchedule } from '../core/recorder/index.ts';
 import { getCanvas, getLook, showToast } from './shell.ts';
 import { mode } from './state.ts';
+import { timelapseCue } from './sfx.ts';
 import { clockParts } from './speed.ts';
 import type { Look } from './tools.ts';
 
@@ -227,6 +228,7 @@ export async function recordTimelapse(o: TimelapseOptions): Promise<TimelapseRes
     await Promise.all([document.fonts.load(`600 30px ${SERIF}`), document.fonts.load(`500 19px ${MONO}`)]).catch(() => {});
 
     timelapse.value = { phase: 'capture', format, frame: 0, frames, hour: l.sim.simSeconds / 3600, frac: 0 };
+    timelapseCue();
     await waitIdle(l);
     l.externalStepping = true;
     const capStart = l.sim.simSeconds / 3600;
@@ -250,6 +252,7 @@ export async function recordTimelapse(o: TimelapseOptions): Promise<TimelapseRes
     const name = `brainless-${slug}-timelapse.${format}`;
     const url = o.download === false ? URL.createObjectURL(blob) : saveBlob(blob, name);
     timelapse.value = { phase: 'done', format, name, bytes: blob.size, url, note, startHour: capStart, endHour: capEnd };
+    timelapseCue();
     if (note) showToast(note);
     return { blob, name, format, codec: rec.codec, frames: rec.frames, fps, width, height, startHour: capStart, endHour: capEnd };
 

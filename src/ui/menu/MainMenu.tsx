@@ -3,8 +3,12 @@
 // Credits) and opens the modes.
 import './menu.css';
 import type { ComponentChildren } from 'preact';
-import { menuPage, mode, hud, settings, updateSettings, type MenuPage, type QualityTier } from '../../app/state.ts';
-import { listExperiments, startExperiment, startSandbox, goToMenu } from '../../app/shell.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
+import { menuPage, mode, hud, settings, updateSettings, type FrameCap, type MenuPage, type QualityTier, type Settings as SettingsT } from '../../app/state.ts';
+import { benchmarkQuality, listExperiments, setKeyCapture, startExperiment, startSandbox, goToMenu } from '../../app/shell.ts';
+import { ACTION_LABELS, keyHint, keys, keysVersion, type GameAction } from '../../app/keys.ts';
+import { keyLabel, normalizeKey } from '../../core/input/index.ts';
 import { openBlob } from '../../modes/blob/state.ts';
 import { openMapLab } from '../../modes/maplab/state.ts';
 import { clockParts } from '../../app/speed.ts';
@@ -88,28 +92,109 @@ function Experiments() {
   );
 }
 
-const QUALITY: readonly { id: QualityTier; label: string }[] = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }];
+const QUALITY: readonly { id: QualityTier; label: string }[] = [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'ultra', label: 'Ultra' }];
+const CAPS: readonly { id: string; label: string }[] = [{ id: '0', label: 'Off' }, { id: '30', label: '30' }, { id: '60', label: '60' }, { id: '120', label: '120' }];
 
 const SOUND: readonly { id: BusId; label: string }[] = [
   { id: 'master', label: 'Master' }, { id: 'music', label: 'Music' }, { id: 'ambience', label: 'Ambience' },
   { id: 'sfx', label: 'Effects' }, { id: 'voice', label: 'Voice' }, { id: 'organism', label: 'Organism' },
 ];
 
-function Settings() {
+type SetTab = 'display' | 'sound' | 'keys';
+const SET_TABS: readonly { id: SetTab; label: string }[] = [{ id: 'display', label: 'Display' }, { id: 'sound', label: 'Sound' }, { id: 'keys', label: 'Keys' }];
+const setTab = signal<SetTab>('display');
+const benchBusy = signal(false);
+
+function qualityNote(s: SettingsT): string {
+  if (benchBusy.value) return 'Timing the graphics card for 3 seconds...';
+  if (s.qualitySource === 'auto' && s.benchMs !== null) return `Picked by the 3 second test: a frame took ${s.benchMs.toFixed(1)} ms at High.`;
+  if (s.qualitySource === 'user') return s.benchMs !== null ? `Your choice. The 3 second test measured ${s.benchMs.toFixed(1)} ms a frame at High.` : 'Your choice.';
+  return 'Lower tiers draw the dish at a smaller size, for slower graphics cards. Ultra draws it larger than the screen and scales it down.';
+}
+
+function DisplaySettings() {
   const s = settings.value;
+  const rerun = async () => { if (benchBusy.value) return; benchBusy.value = true; try { await benchmarkQuality(); } finally { benchBusy.value = false; } };
+  return (
+    <>
+      <div class="bl-set-row"><span class="bl-set-label">Quality</span><Segmented value={s.quality} options={QUALITY} onChange={(q) => updateSettings({ quality: q, qualitySource: 'user' })} /></div>
+      <div class="bl-set-bench">
+        <Pencil class="bl-set-note">{qualityNote(s)}</Pencil>
+        <Button quiet disabled={benchBusy.value} onClick={() => void rerun()}>Test again</Button>
+      </div>
+      <Slider label="Resolution" value={s.resScale} min={0.5} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onInput={(v) => updateSettings({ resScale: Math.round(v * 20) / 20 })} />
+      <div class="bl-set-row"><span class="bl-set-label">Frame cap</span><Segmented value={String(s.frameCap)} options={CAPS} onChange={(c) => updateSettings({ frameCap: Number(c) as FrameCap })} /></div>
+      <Pencil class="bl-set-note">A cap saves power and fan noise on laptops. Off follows the display.</Pencil>
+      <Toggle label="Reduce motion (camera cuts instead of glides, no drifting backdrops)" on={s.reduceMotion} onChange={(on) => updateSettings({ reduceMotion: on })} />
+      <Toggle label="Colorblind-safe overlays (blue, sky blue and pink lines, wider)" on={s.colorblind} onChange={(on) => updateSettings({ colorblind: on })} />
+    </>
+  );
+}
+
+function SoundSettings() {
   const vol = volumes.value;
+  return (
+    <>
+      <div class="bl-set-sound">
+        {SOUND.map((b) => <Slider label={b.label} value={vol[b.id]} onInput={(v) => setVolume(b.id, v)} />)}
+      </div>
+      <Pencil class="bl-set-note">Organism is the quiet sound of the mold itself: a wet crackle as it spreads, a low swell with its streaming, a rustle when it pulls back. It starts low.</Pencil>
+    </>
+  );
+}
+
+function KeySettings() {
+  void keysVersion.value;
+  const [wait, setWait] = useState<GameAction | null>(null);
+  const [note, setNote] = useState<string>('Click a key, then press the new one. Esc always steps back and cannot be rebound.');
+  useEffect(() => {
+    if (!wait) return;
+    setKeyCapture(true);
+    const on = (e: KeyboardEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape') { setWait(null); setNote('Left as it was.'); return; }
+      const r = keys.rebind(wait, e.key);
+      if (!r.ok) { setNote(`${keyLabel(normalizeKey(e.key))} is kept for the browser or the game. Try another key.`); return; }
+      sfx('toggle');
+      const label = ACTION_LABELS.find((x) => x.id === wait)?.label ?? wait;
+      const other = r.swapped ? ACTION_LABELS.find((x) => x.id === r.swapped)?.label ?? r.swapped : null;
+      setNote(other ? `${label} is now ${keyHint(wait)}; ${other} moved to ${keyHint(r.swapped!)}.` : `${label} is now ${keyHint(wait)}.`);
+      setWait(null);
+    };
+    window.addEventListener('keydown', on, { capture: true });
+    return () => { window.removeEventListener('keydown', on, { capture: true }); setKeyCapture(false); };
+  }, [wait]);
+  return (
+    <>
+      <Pencil class="bl-set-note bl-keys-note">{wait ? `Press the new key for ${ACTION_LABELS.find((x) => x.id === wait)?.label ?? wait} (Esc to cancel).` : note}</Pencil>
+      <ul class="bl-keys">
+        {ACTION_LABELS.map((a) => (
+          <li>
+            <span class="bl-keys-label">{a.label}</span>
+            <button type="button" class={cx('bl-keycap', wait === a.id && 'is-wait')} data-action={a.id} onPointerEnter={() => sfx('tick')}
+              onClick={() => { sfx('tap'); setWait(wait === a.id ? null : a.id); }}>{wait === a.id ? '...' : keyHint(a.id)}</button>
+          </li>
+        ))}
+      </ul>
+      <div class="bl-keys-foot"><Button quiet disabled={keys.isDefault()} onClick={() => { keys.reset(); setNote('Every key is back to the original layout.'); }}>Reset all keys</Button></div>
+    </>
+  );
+}
+
+function Settings() {
+  const t = setTab.value;
   return (
     <div class="bl-page-body">
       <div class="bl-page-head"><Back /><span class="bl-folio">p. 41</span></div>
       <h2 class="bl-h2">Settings</h2>
-      <div class="bl-settings">
-        <div class="bl-set-row"><span class="bl-set-label">Quality</span><Segmented value={s.quality} options={QUALITY} onChange={(q) => updateSettings({ quality: q })} /></div>
-        <Pencil class="bl-set-note">Lower quality draws the dish at a smaller size, for slower graphics cards.</Pencil>
-        <div class="bl-set-sound">
-          {SOUND.map((b) => <Slider label={b.label} value={vol[b.id]} onInput={(v) => setVolume(b.id, v)} />)}
-        </div>
-        <Pencil class="bl-set-note">Organism is the quiet sound of the mold itself, kept low by default.</Pencil>
-        <Toggle label="Reduce motion" on={s.reduceMotion} onChange={(on) => updateSettings({ reduceMotion: on })} />
+      <div class="bl-set-tabs" role="tablist">
+        {SET_TABS.map((x) => (
+          <button type="button" role="tab" aria-selected={t === x.id} class={cx('bl-set-tab', t === x.id && 'is-on')} data-tab={x.id}
+            onPointerEnter={() => sfx('tick')} onClick={() => { sfx('page'); setTab.value = x.id; }}>{x.label}</button>
+        ))}
+      </div>
+      <div key={t} class="bl-settings bl-scroll bl-fade-edges bl-enter">
+        {t === 'display' ? <DisplaySettings /> : t === 'sound' ? <SoundSettings /> : <KeySettings />}
       </div>
     </div>
   );
@@ -120,14 +205,18 @@ function Credits() {
     <div class="bl-page-body">
       <div class="bl-page-head"><Back /><span class="bl-folio">p. 42</span></div>
       <h2 class="bl-h2">Credits</h2>
-      <div class="bl-credits bl-scroll">
-        <p class="bl-credit-made">Made by Samizdat Publications.</p>
+      <div class="bl-credits bl-scroll bl-fade-edges">
+        <p class="bl-credit-made">Made by Samizdat Publications. Every asset that ships and its licence.</p>
         {CREDITS.map((g) => (
           <section>
-            <Label>{g.heading}</Label>
+            <h3 class="bl-credit-h">{g.heading}</h3>
             <ul>
               {g.items.map((i) => (
-                <li><span class="bl-c-what">{i.what}</span><span class="bl-c-who">{i.who}</span><span class="bl-c-lic">{i.licence}</span>{i.url && <span class="bl-c-url">{i.url}</span>}</li>
+                <li>
+                  <span class="bl-c-what">{i.what}</span>
+                  <span class="bl-c-who">{i.who}</span>
+                  <span class="bl-c-meta"><span class="bl-c-lic">{i.licence}</span>{i.url && <span class="bl-c-url">{i.url}</span>}</span>
+                </li>
               ))}
             </ul>
           </section>

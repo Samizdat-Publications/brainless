@@ -9,10 +9,21 @@
       html, body { margin: 0; height: 100%; background: #0e1216; color: #c9d1c8; overflow: hidden; }
       #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
       #app { position: fixed; left: 16px; bottom: 12px; white-space: pre-wrap; font: 13px/1.4 ui-monospace, monospace; opacity: 0.7; pointer-events: none; }
+      /* M8 S1: the loading backdrop before any script runs (src/ui/loading.css draws the same one). */
+      #boot { position: fixed; inset: 0; z-index: 6; overflow: hidden; background: #0e1216; transition: opacity 400ms cubic-bezier(0.22, 0.61, 0.36, 1); pointer-events: none; }
+      #boot.is-gone { opacity: 0; }
+      #boot img { position: absolute; inset: -4%; width: 108%; height: 108%; object-fit: cover; filter: saturate(0.9) brightness(0.62); transform: scale(1.02) translate3d(-0.6%, -0.4%, 0);
+        -webkit-mask-image: radial-gradient(circle at 46% 46%, #000 2.3%, rgba(0, 0, 0, 0.18) 18.3%, rgba(0, 0, 0, 0.06) 42.3%);
+        mask-image: radial-gradient(circle at 46% 46%, #000 2.3%, rgba(0, 0, 0, 0.18) 18.3%, rgba(0, 0, 0, 0.06) 42.3%); }
+      #boot i { position: absolute; inset: -4%; background:
+        radial-gradient(60% 70% at 18% 8%, rgba(255, 216, 160, 0.16), rgba(255, 216, 160, 0) 60%),
+        radial-gradient(120% 90% at 50% 50%, rgba(14, 18, 22, 0) 45%, rgba(14, 18, 22, 0.82) 100%),
+        linear-gradient(180deg, rgba(28, 35, 41, 0.15), rgba(14, 18, 22, 0.55)); }
     </style>
   </head>
   <body>
     <canvas id="c"></canvas>
+    <div id="boot" aria-hidden="true"><img src="/assets/art/poster-1280.jpg" alt="" /><i></i></div>
     <div id="ui"></div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>

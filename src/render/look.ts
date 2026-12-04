@@ -37,6 +37,7 @@ import type { Graph } from '../analysis/graph.ts';
 import { TOKYO } from '../data/tokyo.ts';
 import type { ResultsPanel } from '../ui/results.ts';
 import { MicroscopeController } from './microscope-control.ts';
+import { installAsyncPipelines, type PipelineWarmth } from './async-pipelines.ts';
 
 export type OverlayName = 'rail' | 'mold' | 'mst' | 'gabriel' | 'rng' | 'delaunay';
 const OVERLAY_NAMES: OverlayName[] = ['rail', 'mold', 'mst', 'gabriel', 'rng', 'delaunay'];
@@ -49,6 +50,20 @@ const OVERLAY_STYLE: Record<OverlayName, LayerStyle> = {
   gabriel: { color: OVERLAY_COLORS.accent, width: 1.6, alpha: 0.8 },
   rng: { color: OVERLAY_COLORS.accent, width: 2.0, alpha: 0.9 },
   delaunay: { color: OVERLAY_COLORS.accent, width: 1.2, alpha: 0.7 },
+};
+const OVERLAY_STYLE_DEFAULT: Record<OverlayName, LayerStyle> = Object.fromEntries(Object.entries(OVERLAY_STYLE).map(([k, v]) => [k, { ...v }])) as Record<OverlayName, LayerStyle>;
+/**
+ * M8 colorblind-safe overlays: Okabe and Ito hues that stay apart under protanopia, deuteranopia and
+ * tritanopia, none of them near the gel's yellow-orange, every line a little wider, and an ink casing
+ * under the pale ones so they hold on the light box too.
+ */
+const OVERLAY_STYLE_CB: Record<OverlayName, LayerStyle> = {
+  rail: { color: 0x0072b2, width: 3.2, alpha: 1, casing: 2.4, casingAlpha: 0.75 },
+  mold: { color: 0xffffff, width: 2.2, alpha: 0.95, casing: 1.6, casingAlpha: 0.6, casingColor: OVERLAY_COLORS.ink },
+  mst: { color: 0x56b4e9, width: 2.8, alpha: 1, casing: 1.6, casingAlpha: 0.6, casingColor: OVERLAY_COLORS.ink },
+  gabriel: { color: 0xcc79a7, width: 2.4, alpha: 0.95, casing: 1.4, casingAlpha: 0.55, casingColor: OVERLAY_COLORS.ink },
+  rng: { color: 0xf3eedf, width: 2.6, alpha: 0.95, casing: 1.6, casingAlpha: 0.6, casingColor: OVERLAY_COLORS.ink },
+  delaunay: { color: 0xb8c2c8, width: 1.8, alpha: 0.85 },
 };
 
 /** Latest live extraction: the mold's graph and its score against every food point. */
@@ -86,6 +101,8 @@ export interface LookApi {
   overlay: NetworkOverlay;
   /** Turns an overlay layer on or off (built on first use). */
   setOverlay(name: OverlayName, on: boolean): void;
+  /** M8: swaps every overlay to the colorblind-safe palette or back. */
+  setOverlayPalette(p: 'default' | 'colorblind'): void;
   /** Reads back the gel at about 512 squared, extracts the mold network and scores it (also runs about once a second while the mold layer or results panel is on). */
   analyzeNow(): Promise<LiveNetwork | null>;
   live: LiveNetwork | null;
@@ -113,7 +130,7 @@ export interface LookOptions {
   /** Load progress: a stage key and the overall fraction 0..1 (GPU init, sim, scene, assets, warm-up). */
   onProgress?: (stage: LookStage, frac: number) => void;
 }
-export type LookStage = 'gpu' | 'sim' | 'scene' | 'assets' | 'warm' | 'ready';
+export type LookStage = 'gpu' | 'sim' | 'scene' | 'assets' | 'warm' | 'compile' | 'ready';
 
 /** App-shell hooks on the look API (M4). */
 export interface LookShellApi {
@@ -125,6 +142,12 @@ export interface LookShellApi {
   maxSpf: number;
   /** The look's own key bindings (1, 2, L, space, O). The app turns them off while menus are open. */
   keysEnabled: boolean;
+  /** M8 settings: minimum ms between drawn frames (0 = uncapped). */
+  minFrameMs: number;
+  /** M8 quality benchmark: while true the rAF loop draws nothing (the benchmark calls frames()). */
+  holdLoop: boolean;
+  /** M8: render pipelines created and still compiling (async pipelines, QA). */
+  pipelines: PipelineWarmth;
   /** Push the CPU food list (oats drawn) to the renderer now, e.g. right after sim.addFood while paused. */
   syncFood(): void;
   /** Rebuilds the proximity layers (MST, Gabriel, RNG, Delaunay) that exist, after food changes. */
@@ -229,9 +252,11 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const dyeFlow = new DyeFlowClient();
   const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size, dyeTex: wrapTexture(dyeTex, 1) });
   await world.init();
+  // M8 S1: pipelines compile off the main thread (the first frame used to freeze the page for seconds).
+  const warmth = q.get('asyncpipe') === '0' ? { created: () => 0, pending: () => 0, slowestMs: () => 0 } : installAsyncPipelines(world.renderer);
   progress('assets', 0.45);
   await world.bench.ready.catch((e: unknown) => console.warn('bench props failed to load', e));
-  progress('warm', 0.6);
+  progress('warm', 0.55);
   for (const [k, v] of q.entries()) {
     const fu = world.floor.uniforms as unknown as Record<string, { value: unknown }>;
     const pu = world.post.uniforms as unknown as Record<string, { value: unknown }>;
@@ -385,7 +410,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   let warmTarget = 0; let warmStart = 0;
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
-    simRate: null, maxSpf: 160, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
+    simRate: null, maxSpf: 160, keysEnabled: true, minFrameMs: 0, holdLoop: false, pipelines: { created: () => 0, pending: () => 0, slowestMs: () => 0 }, syncFood: () => syncCpu(), onFrame: null,
     consolidationListeners: new Set(), externalStepping: false, exportOverride: null, minDrawInterval: 0, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
@@ -440,7 +465,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
           run?.applyDueCpuEvents();
           ro.onUpdate?.();
           if (statusEl && sim.stepIndex - shown >= 500) { shown = sim.stepIndex; statusEl.textContent = `growing: step ${sim.stepIndex}`; }
-          if (warmTarget > warmStart) progress('warm', 0.6 + 0.38 * Math.min(1, (sim.stepIndex - warmStart) / (warmTarget - warmStart)));
+          if (warmTarget > warmStart) progress('warm', 0.55 + 0.27 * Math.min(1, (sim.stepIndex - warmStart) / (warmTarget - warmStart)));
         }
       } finally { stepping--; }
       if (!ro.keepHistory) gel.resetHistory();
@@ -523,7 +548,15 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       world.setFlickerMode(false);
       return { size: [canvas.width, canvas.height], zoom: world.zoom, pan, zoom_: zoom, static: { ours: staticOurs, noEma: staticNoEma, frozen } };
     },
-    overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(), run, consolidation, fruiting, devFruit,
+    overlay, setOverlay, analyzeNow,
+    setOverlayPalette(p) {
+      const src = p === 'colorblind' ? OVERLAY_STYLE_CB : OVERLAY_STYLE_DEFAULT;
+      for (const n of OVERLAY_NAMES) {
+        const changed = JSON.stringify(OVERLAY_STYLE[n]) !== JSON.stringify(src[n]);
+        OVERLAY_STYLE[n] = { ...src[n] };
+        if (changed && overlay.has(n)) overlay.restyle(n, OVERLAY_STYLE[n]);
+      }
+    }, live: null, results, gelGrid: () => readGel(), run, consolidation, fruiting, devFruit,
     dyeFlow,
     microscope: null as unknown as MicroscopeController,
     dropDye(x, y, r) {
@@ -637,6 +670,34 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   warmTarget = 0;
   syncCpu();
   if (q.has('fruit')) await devFruit(num('fruit', 40));
+  // M8 S1: draw frames (sim held) until every pipeline the first frames need has compiled, so the
+  // loading screen covers the compile with real progress instead of a frozen "Ready". Only when a
+  // loading screen is listening (the app); the bare look build used by the QA captures is unchanged.
+  if (opts.onProgress) {
+    const held = api.paused; api.paused = true;
+    // Show the stage before the first compile starts (a cold shader cache can hold the GPU process for seconds).
+    progress('compile', 0.82);
+    for (let i = 0; i < 2; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    // Both framings: the bench view sees the props, the macro view the dish close up (things culled in
+    // one view compile in the other), then back to the requested view.
+    const t0 = performance.now();
+    const startView = world.view;
+    for (const v of [startView, startView === 'bench' ? 'macro' : 'bench'] as ViewName[]) {
+      world.setView(v); world.snapCamera();
+      let calm = 0;
+      while (performance.now() - t0 < 20000) {
+        frame(1 / 60);
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+        const c = warmth.created(); const p = warmth.pending();
+        progress('compile', 0.82 + 0.15 * (c ? (c - p) / c : 0));
+        calm = p === 0 ? calm + 1 : 0;
+        if (calm >= 3) break;
+      }
+    }
+    world.setView(startView); world.snapCamera();
+    api.paused = held;
+  }
+  api.pipelines = warmth;
   window.__LOOK__ = api;
   api.ready = true;
   if (statusEl) statusEl.textContent = '';
@@ -647,6 +708,8 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     const loop = () => {
       if (disposed) return;
       const now = performance.now();
+      // M8 settings: frame cap, and a hold for the quality benchmark (it drives frames itself).
+      if (api.holdLoop || (api.minFrameMs > 0 && now - last < api.minFrameMs - 0.5)) { requestAnimationFrame(loop); return; }
       frame(Math.min(0.1, (now - last) / 1000));
       last = now;
       requestAnimationFrame(loop);

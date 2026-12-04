@@ -5,6 +5,7 @@
 import './hud.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { hud, guidance, mode, resultsSlot, ALL_TOOLS, PANEL_TOOLS, LINE_TOOLS, type PillId, type PulseSchedule, type ToolId } from '../../app/state.ts';
+import { keyHint } from '../../app/keys.ts';
 import { SPEEDS, clockParts, formatX } from '../../app/speed.ts';
 import { TOOL_KEY_OF, applyPulseSchedule, applyStrain, currentExperimentId, exitMicroscope, getCanvas, getLook, goToMenu, listExperiments, microHover, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, toggleMicroscope, type CutLine } from '../../app/shell.ts';
 import { dishToScreen, hasPulseHook } from '../../app/tools.ts';
@@ -107,11 +108,11 @@ function TopRight() {
       <div class="bl-views bl-card bl-paper">
         <Label>View</Label>
         <div class="bl-chips">
-          <Chip on={!micro && v === 'bench'} hotkey="1" onClick={() => setView('bench')}>Bench</Chip>
-          <Chip on={!micro && v === 'macro'} hotkey="2" onClick={() => setView('macro')}>Macro</Chip>
-          <Chip on={!micro && lb} hotkey="L" disabled={micro} onClick={() => toggleLightBox()}>Light box</Chip>
+          <Chip on={!micro && v === 'bench'} hotkey={keyHint('viewBench')} onClick={() => setView('bench')}>Bench</Chip>
+          <Chip on={!micro && v === 'macro'} hotkey={keyHint('viewMacro')} onClick={() => setView('macro')}>Macro</Chip>
+          <Chip on={!micro && lb} hotkey={keyHint('lightBox')} disabled={micro} onClick={() => toggleLightBox()}>Light box</Chip>
           <Tip text="Click a tube on the dish to watch the cytoplasm stream inside it, under a phase-contrast objective.">
-            <Chip on={micro} hotkey="3" onClick={() => { sfx('tap'); toggleMicroscope(); }}>Microscope</Chip>
+            <Chip on={micro} hotkey={keyHint('microscope')} onClick={() => { sfx('tap'); toggleMicroscope(); }}>Microscope</Chip>
           </Tip>
         </div>
         <span class="bl-views-sep" />
