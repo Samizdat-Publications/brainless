@@ -294,9 +294,9 @@ if (needsApp) {
 }
 
 // ---------------------------------------------------------------- resume (a real hidden tab)
-// Tries to hide the page for real (minimizing its window through CDP). Playwright keeps pages visible, so
-// when that does not take, the check reproduces what the browser does to a background tab: visibilityState
-// 'hidden', a visibilitychange event, and no animation frames. The result names the method used.
+// Playwright keeps pages visible (minimizing or covering the window does not hide them), so the check
+// reproduces what the browser does to a background tab: visibilityState 'hidden', a visibilitychange
+// event, and no animation frames; then it brings the tab back and checks the resume.
 if (want('resume')) {
   const b = await launchChrome({ dropArgs: ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
   try {
@@ -311,29 +311,20 @@ if (want('resume')) {
     const s0 = await snap();
     await sleep(1000);
     const s1 = await snap();
-    const cdp = await page.context().newCDPSession(page);
-    const { windowId } = await cdp.send('Browser.getWindowForTarget');
-    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } });
-    await sleep(500);
-    let method = 'minimized window';
-    if ((await snap()).vis !== 'hidden') {
-      // Playwright keeps every page "visible", so do what the browser does for a background tab: report
-      // 'hidden', fire visibilitychange and deliver no animation frames (the dish loop is held).
-      method = 'emulated hidden tab (visibilitychange, no frames)';
-      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
-      await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new window.Event('visibilitychange')); window.__APP__.getLook().holdLoop = true; });
-    }
+    // Playwright keeps every page "visible", so do what the browser does for a background tab: report
+    // 'hidden', fire visibilitychange and deliver no animation frames (the dish loop is held).
+    const method = 'emulated hidden tab (visibilitychange, no frames)';
+    await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new window.Event('visibilitychange')); window.__APP__.getLook().holdLoop = true; });
     const h0 = await snap();
     await sleep(4000);
     const h1 = await snap();
-    if (method === 'minimized window') await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
-    else await page.evaluate(() => { window.__APP__.getLook().holdLoop = false; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new window.Event('visibilitychange')); });
+    await page.evaluate(() => { window.__APP__.getLook().holdLoop = false; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new window.Event('visibilitychange')); });
     await sleep(1200);
     const r0 = await snap();
     await sleep(1000);
     const r1 = await snap();
     const stats = await page.evaluate(() => ({ ...window.__APP__.resumeStats, achievedX: Math.round(window.__APP__.hud.achievedX.value), audio: window.__APP__.getLook() ? 'dish live' : 'no dish' }));
-    await page.screenshot({ path: `${OUT}/resume-sandbox.png` });
+    await page.screenshot({ path: `${OUT}/resume-sandbox.png`, timeout: 60000 }).catch(() => {});
     const fpsBefore = (s1.frames - s0.frames) / ((s1.t - s0.t) / 1000);
     const fpsAfter = (r1.frames - r0.frames) / ((r1.t - r0.t) / 1000);
     const pass = h0.vis === 'hidden' && h1.frames - h0.frames <= 1 && h1.sim - h0.sim < 1e-6 && r1.vis === 'visible' && fpsAfter > Math.max(1, 0.25 * fpsBefore) && r1.sim > r0.sim
