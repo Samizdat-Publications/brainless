@@ -440,10 +440,13 @@ const TOURS = {
     await hand.click(page.locator('.bl-clock .bl-pause').first());
     await sleep(2000);
     await rec.still('03-overlays');
-    const [download] = await Promise.all([
-      page.waitForEvent('download', { timeout: 180000 }),
-      hand.click(page.getByRole('button', { name: 'Poster' })),
-    ]);
+    // The poster renders, then opens a preview with Save (M8 T3); the player looks at it and saves.
+    await hand.click(page.getByRole('button', { name: 'Poster' }));
+    const save = page.getByRole('button', { name: 'Save poster' });
+    await save.waitFor({ timeout: 180000 });
+    await sleep(3500);
+    await rec.still('04-poster');
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), hand.click(save)]);
     await download.saveAs(join(VIDEO_DIR, 'maplab-poster.png')).catch(() => {});
     await sleep(2500);
     await hand.wander(4000, 220);
