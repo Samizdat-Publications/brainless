@@ -1,8 +1,7 @@
 // Beat the Mold results plate (ART_BIBLE 8, SF8 grammar): the two networks side by side, then the
-// three Tero metrics as axes with both dots and the real rail's published value as a diamond, a
-// verdict stamp and personal bests. Single-weight ink on paper.
+// three Tero metrics as axes with both dots and the real network's value as a diamond (Tokyo: the
+// paper's rail; a Map Lab region: its real roads), a verdict stamp and personal bests. Single-weight ink on paper.
 import { goToMenu } from '../../app/shell.ts';
-import { TOKYO } from '../../data/tokyo.ts';
 import { Button, Label, Pencil, Stamp, Tape, cx } from '../../ui/kit/kit.tsx';
 import { MapFigure } from './map.tsx';
 import { METRICS, trackLength, type MetricId } from './score.ts';
@@ -11,7 +10,7 @@ import { startBeat, type BeatResult } from './state.ts';
 const RANGE: Record<MetricId, [number, number]> = { tl: [1, 3], md: [0.6, 1.2], ft: [0, 1] };
 const fmt = (v: number): string => (Number.isFinite(v) ? v.toFixed(2) : 'n/a');
 
-function Axis(p: { id: MetricId; you: number; mold: number; rail: number; win: boolean; tie: boolean; best: boolean }) {
+function Axis(p: { id: MetricId; you: number; mold: number; rail: number; railName: string; win: boolean; tie: boolean; best: boolean }) {
   const m = METRICS.find((x) => x.id === p.id)!;
   const vals = [p.you, p.mold, p.rail].filter(Number.isFinite);
   const lo = Math.min(RANGE[p.id][0], ...vals); const hi = Math.max(RANGE[p.id][1], ...vals);
@@ -36,7 +35,7 @@ function Axis(p: { id: MetricId; you: number; mold: number; rail: number; win: b
       <div class="bl-bm-axis-vals">
         <span><i class="bl-bm-k is-you" />You <b data-you={p.id}>{fmt(p.you)}</b></span>
         <span><i class="bl-bm-k is-mold" />Mold <b data-mold={p.id}>{fmt(p.mold)}</b></span>
-        <span><i class="bl-bm-k is-rail" />Rail {fmt(p.rail)}</span>
+        <span><i class="bl-bm-k is-rail" />{p.railName} {fmt(p.rail)}</span>
         {p.win ? <Pencil class="bl-bm-mark">you win</Pencil> : p.tie ? <Pencil class="bl-bm-mark">tie</Pencil> : null}
         {p.best && <Pencil class="bl-bm-mark is-best">new best</Pencil>}
       </div>
@@ -44,11 +43,10 @@ function Axis(p: { id: MetricId; you: number; mold: number; rail: number; win: b
   );
 }
 
-const km = (d: number): string => `${Math.round(d * TOKYO.kmPerUnit).toLocaleString('en-US')} km`;
-
 export function ResultsPlate(p: { r: BeatResult }) {
-  const { you, mold, edges, cmp, bests, improved } = p.r;
-  const rail = TOKYO.rail.paper;
+  const { map: bm, you, mold, edges, cmp, bests, improved } = p.r;
+  const km = (d: number): string => `${Math.round(d * bm.kmPerUnit).toLocaleString('en-US')} km`;
+  const rail = bm.ref; const n = bm.towns.length;
   return (
     <div class="bl-bm-plate bl-card bl-paper" data-beat-results>
       <Tape x="8%" y="-0.7rem" angle={-4} />
@@ -56,26 +54,26 @@ export function ResultsPlate(p: { r: BeatResult }) {
       <div class="bl-bm-plate-head">
         <div>
           <Label>Beat the Mold, plate 1</Label>
-          <h2 class="bl-h2">Tokyo: you against the mold</h2>
+          <h2 class="bl-h2">{bm.title}: you against the mold</h2>
         </div>
         <Stamp angle={-7} class="bl-bm-verdict">{p.r.verdict}</Stamp>
       </div>
       <div class="bl-bm-figs">
-        <MapFigure id="bl-bm-fig-you" kind="you" edges={edges} title="A. Your network" caption={`${km(trackLength(edges))} of straight track, ${edges.length} links`} />
-        <MapFigure id="bl-bm-fig-mold" kind="mold" graph={mold.graph} title="B. The mold, hour 26" caption={`${km(mold.score.totalLength)} of tube, ${mold.reached} of 36 towns joined`} />
+        <MapFigure id="bl-bm-fig-you" bm={bm} kind="you" edges={edges} title="A. Your network" caption={`${km(trackLength(edges, bm.towns))} of straight ${bm.token ? 'road' : 'track'}, ${edges.length} links`} />
+        <MapFigure id="bl-bm-fig-mold" bm={bm} kind="mold" graph={mold.graph} title="B. The mold, hour 26" caption={`${km(mold.score.totalLength)} of tube, ${mold.reached} of ${n} towns joined`} />
       </div>
       <div class="bl-bm-axes">
         {METRICS.map((m) => (
-          <Axis id={m.id} you={you[m.id]} mold={mold.score[m.id]} rail={rail[m.id]} win={cmp.wins.includes(m.id)} tie={cmp.ties.includes(m.id)} best={improved.includes(m.id) && bests.runs > 1} />
+          <Axis id={m.id} you={you[m.id]} mold={mold.score[m.id]} rail={rail[m.id]} railName={rail.name} win={cmp.wins.includes(m.id)} tie={cmp.ties.includes(m.id)} best={improved.includes(m.id) && bests.runs > 1} />
         ))}
       </div>
       <div class="bl-bm-plate-foot">
         <Pencil class="bl-bm-bests">
           Your bests over {bests.runs} {bests.runs === 1 ? 'try' : 'tries'}: cost {fmt(bests.tl ?? NaN)}, travel {fmt(bests.md ?? NaN)}, fault tolerance {fmt(bests.ft ?? NaN)}, most wins {bests.wins ?? 0} of 3
         </Pencil>
-        <p class="bl-bm-cite">All three are measured against the shortest tree through the same towns (Tero et al. 2010, Science). The diamond is the real rail network's value from that paper. The mold is read off its visible tubes at hour 26, as the Tokyo experiment does.</p>
+        <p class="bl-bm-cite">All three are measured against the shortest tree through the same towns (Tero et al. 2010, Science). The diamond is {rail.note}. The mold is read off its visible tubes at hour 26, as the Tokyo experiment does.{bm.token ? ' Your bests are kept for this region.' : ''}</p>
         <div class="bl-bm-plate-actions">
-          <Button onClick={() => void startBeat()}>Draw again</Button>
+          <Button onClick={() => void startBeat(bm.token)}>Draw again</Button>
           <Button quiet hotkey="Esc" onClick={() => goToMenu()}>Back to the notebook</Button>
         </div>
       </div>

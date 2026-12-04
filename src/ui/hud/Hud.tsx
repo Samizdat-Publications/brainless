@@ -122,7 +122,8 @@ function TopRight() {
       <div class="bl-pills bl-card bl-paper">
         <Label>Overlays</Label>
         <div class="bl-chips is-wrap">
-          {PILLS.map((p) => (
+          {/* Map Lab has its own Real roads switch on its panel: one road toggle, not two (M8). */}
+          {PILLS.filter((p) => !(p.id === 'rail' && mode.value === 'mapgrow')).map((p) => (
             <Tip text={avail.has(p.id) ? (p.id === 'rail' && highways ? 'The real motorway and trunk roads between the same cities.' : p.tip) : 'Not on this dish: it needs a map level.'}>
               <Chip dot on={o[p.id] && avail.has(p.id)} disabled={!avail.has(p.id)} onClick={() => setOverlay(p.id, !o[p.id])}>{p.id === 'rail' && highways ? 'Motorways' : p.label}</Chip>
             </Tip>
@@ -316,15 +317,33 @@ function CityLabels() {
   const places = on ? (getLook()?.places ?? []) : [];
   useEffect(() => {
     if (!on) return;
+    // Decluttered (M8 M10): places come biggest first; each label takes the first of four spots around its
+    // town that clears the labels already placed, and a town with no free spot goes unlabelled until
+    // the camera zooms in far enough to make room.
+    let sizes: [number, number][] = [];
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     return onDishFrame((look) => {
       const el = box.current; const c = getCanvas(); if (!el || !c) return;
       const kids = el.children;
+      if (sizes.length !== kids.length) sizes = Array.from(kids, (k) => [(k as HTMLElement).offsetWidth, (k as HTMLElement).offsetHeight]);
+      const placed: [number, number, number, number][] = [];
+      const pad = 3;
       look.places.forEach((n, i) => {
         const k = kids[i] as HTMLElement | undefined; if (!k) return;
         const s = dishToScreen(look, c, { x: n.x, y: n.y });
         if (!s) { k.style.opacity = '0'; return; }
-        k.style.opacity = '1';
-        k.style.transform = `translate(${s.x}px, ${s.y}px)`;
+        const [w, h] = sizes[i] ?? [0, 0];
+        // Offsets from the CSS spot (above right of the town): above left, below right, below left.
+        const spots: [number, number][] = [[0, 0], [-w - 0.7 * rem, 0], [0, 1.55 * rem + 0.35 * rem], [-w - 0.7 * rem, 1.9 * rem]];
+        let pick: [number, number] | null = null;
+        for (const [dx, dy] of spots) {
+          const x0 = s.x + 0.35 * rem + dx; const y0 = s.y - 1.55 * rem + dy;
+          if (placed.some(([a, b, cc, d]) => x0 < cc + pad && x0 + w + pad > a && y0 < d + pad && y0 + h + pad > b)) continue;
+          placed.push([x0, y0, x0 + w, y0 + h]); pick = [dx, dy]; break;
+        }
+        k.style.opacity = pick ? '1' : '0';
+        const [dx, dy] = pick ?? [0, 0];
+        k.style.transform = `translate(${s.x + dx}px, ${s.y + dy}px)`;
       });
     });
   }, [on]);

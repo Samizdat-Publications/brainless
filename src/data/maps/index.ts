@@ -76,6 +76,8 @@ export interface HighwayMap {
   };
   /** Proximity graphs on the same nodes, scored against the real network. */
   baselines: { bufferDish: number; mst: BaselineScore; gabriel: BaselineScore; rng: BaselineScore };
+  /** Map Lab regions: geography to draw on the agar (dish units): the outline, and coasts and lake shores. */
+  geo?: { outline: Vec2[][]; shores: Vec2[][] };
 }
 
 const loaders: Record<HighwayCountryId, () => Promise<{ default: unknown }>> = {

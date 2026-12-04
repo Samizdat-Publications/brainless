@@ -39,3 +39,27 @@
 .bl-ml-note { display: block; margin: 0.5rem 0 0.6rem; font-size: 0.9rem; }
 .bl-ml-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .bl-ml-busy { margin-top: 0.5rem; font: 400 0.85rem var(--serif); color: var(--ink-60); }
+
+/* M8 polish: the picker's index scrolls on paper and ink; the go buttons; the judged headline and the live
+   figure under it; progress while a poster prints; the poster preview. */
+.bl-ml-list { scrollbar-width: thin; scrollbar-color: rgba(176, 106, 20, 0.55) rgba(31, 42, 68, 0.06); }
+.bl-ml-list::-webkit-scrollbar { width: 0.55rem; }
+.bl-ml-list::-webkit-scrollbar-track { background: rgba(31, 42, 68, 0.06); border-left: 1px solid var(--ink-15); }
+.bl-ml-list::-webkit-scrollbar-thumb { background: rgba(176, 106, 20, 0.5); border-radius: 0.3rem; border: 2px solid rgba(255, 252, 240, 0.9); }
+.bl-ml-list::-webkit-scrollbar-thumb:hover { background: rgba(176, 106, 20, 0.75); }
+.bl-ml-go { display: flex; align-items: center; gap: 0.6rem; flex: none; }
+.bl-ml-score { cursor: help; }
+.bl-ml-panel .bl-tipwrap { display: inline-flex; }
+.bl-ml-panel .bl-tip { max-width: 15rem; white-space: normal; text-align: left; font-family: var(--serif); }
+.bl-ml-live { margin: -0.2rem 0 0.45rem; font: 500 0.8rem var(--mono); color: var(--ink-60); }
+.bl-ml-th { cursor: help; border-bottom: 1px dotted var(--ink-35); }
+.bl-ml-better { margin-top: 0.25rem; font: italic 400 0.75rem/1.1rem var(--serif); color: var(--ink-60); text-align: right; }
+.bl-ml-busy { display: flex; flex-direction: column; gap: 0.3rem; }
+.bl-ml-prog { display: block; height: 0.32rem; border: 1px solid var(--ink-35); border-radius: 2px; overflow: hidden; }
+.bl-ml-prog span { display: block; height: 100%; background: #b06a14; transform-origin: 0 50%; transition: transform 240ms ease; }
+.bl-ml-poster { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 22, 0.55); pointer-events: auto; z-index: 5; }
+.bl-ml-poster-card { position: relative; display: flex; flex-direction: column; gap: 0.6rem; padding: 1.1rem 1.4rem 1.2rem; max-height: calc(100vh - 3rem); transform: rotate(-0.4deg); }
+.bl-ml-poster-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.bl-ml-poster-img { display: block; height: min(70vh, 52rem); width: auto; aspect-ratio: 3 / 4; border: 1px solid var(--ink-35); box-shadow: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.25); background: #f3eedf; }
+.bl-ml-poster-note { margin: 0; font: 400 0.9rem/1.3rem var(--serif); color: var(--ink-80); max-width: 36rem; }
+.bl-ml-poster-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }

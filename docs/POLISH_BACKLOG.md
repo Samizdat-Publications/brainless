@@ -27,16 +27,16 @@ Sources: blind critic round r00 (`qa/critic/r00/summary.md`, Gemini 57.75, Claud
 - E11 Player agency (Gemini): levels feel like "click twice and fast-forward". Add at least one meaningful decision or constraint per level where the paper allows it (design note first).
 
 ## T3 Map Lab and Beat the Mold
-- M1 Real roads overlay is stair-stepped; draw smooth anti-aliased vector polylines (both critics, M6 gap).
-- M2 Headline score drops from 67% to 51% while "judged on day one: 67%"; the judged score is the headline, live value secondary.
-- M3 Panel hour does not match the clock (26 vs 28:56, 47 vs 46); one clock and rounding.
-- M4 Poster export: progress, then a preview of the poster with save; say where it went.
-- M5 Jargon: one-line tooltips for MST, Gabriel, RNG, Delaunay, Cost, Travel, Fault tolerance, STL relief, saying whether higher or lower is better.
-- M6 Region reads as a shadow: crisp outline and faint geography.
-- M7 Picker: daily and preset selections move a marker on the world map; styled scrollbar.
-- M8 Duplicate road toggles (Motorways and Real roads).
-- M9 Beat the Mold on any Map Lab region (PLAN M6 task 7b, moved to M8).
-- M10 Town labels crowd in clusters (M6 gap).
+- M1 Real roads overlay is stair-stepped; draw smooth anti-aliased vector polylines (both critics, M6 gap). Fixed (T3COMMIT): the scoring graph stays snapped; the drawing is Douglas-Peucker plus Chaikin smoothed (`src/maplab/smooth.ts`) in the overlay and on the poster.
+- M2 Headline score drops from 67% to 51% while "judged on day one: 67%"; the judged score is the headline, live value secondary. Fixed (T3COMMIT): the judged score is the headline once in, "Still growing: N% now" under it.
+- M3 Panel hour does not match the clock (26 vs 28:56, 47 vs 46); one clock and rounding. Fixed (T3COMMIT): panel and poster use the lab clock's floor hour; qa:maplab asserts the panel hour equals the clock hour.
+- M4 Poster export: progress, then a preview of the poster with save; say where it went. Fixed (T3COMMIT): staged progress bar, a preview dialog with Save poster, and a toast naming the downloads folder and file.
+- M5 Jargon: one-line tooltips for MST, Gabriel, RNG, Delaunay, Cost, Travel, Fault tolerance, STL relief, saying whether higher or lower is better. Fixed (T3COMMIT): tips on the score, Cost, Travel, Fault tol., Real roads, Poster, STL relief and Beat, each saying which way is better, plus a line under the table (MST, Gabriel, RNG and Delaunay already had tips).
+- M6 Region reads as a shadow: crisp outline and faint geography. Fixed (T3COMMIT): the outline (crisp) and coasts and lake shores (faint) are drawn on the agar under the gel; tighter light-mask edge and fainter halo on map dishes; the same geography on the poster.
+- M7 Picker: daily and preset selections move a marker on the world map; styled scrollbar. Fixed (T3COMMIT): a pin, crosshair and name label on every chosen window; paper and amber scrollbar on the index.
+- M8 Duplicate road toggles (Motorways and Real roads). Fixed (T3COMMIT): the Overlays card drops its road pill in Map Lab; the panel's Real roads chip is the one toggle.
+- M9 Beat the Mold on any Map Lab region (PLAN M6 task 7b, moved to M8). Fixed (T3COMMIT): "Beat the mold here" on the picker and the panel; the pen map, plate and bests come from a BeatMap (`src/modes/beat/context.ts`), bests kept per region; `node tools/qa/play-beat.mjs --region ohio`.
+- M10 Town labels crowd in clusters (M6 gap). Fixed (T3COMMIT): city labels declutter every frame (biggest town first, four spots, hidden when none is free); Beat region maps place labels greedily.
 
 ## T4 Shell, settings, loading, audio wiring
 - S1 Loading: 10 s small card on a blank screen, stalls at 96% and at 100%; show the bench at once and load behind it, or a dressed loading screen with smooth real progress, then an eased transition in.

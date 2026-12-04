@@ -256,6 +256,12 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   }
   const overlay = new NetworkOverlay();
   world.scene.add(overlay.group);
+  // Map Lab geography (M8): the region's outline crisp and its coasts and lake shores faint, laid on the
+  // agar under the gel so the region reads as a map and the mold grows over it.
+  if (preset.geoLines) {
+    overlay.setLayer('geo-shores', preset.geoLines.shores, { color: OVERLAY_COLORS.paper, width: 1.1, alpha: 0.26, lift: 0.0004 });
+    overlay.setLayer('geo-outline', preset.geoLines.outline, { color: OVERLAY_COLORS.paper, width: 1.8, alpha: 0.62, lift: 0.0005 });
+  }
   const fruiting = new FruitingLayer({ seed });
   world.scene.add(fruiting.group);
   const foodPoints = () => sim.food.map((f) => ({ x: f.x / size, y: f.y / size, r: f.r / size }));

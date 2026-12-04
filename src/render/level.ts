@@ -49,14 +49,14 @@ function rasterLayer(polys: readonly (readonly Vec2[])[], blurPx: number): Uint8
 }
 
 /** The level mask: RGBA8, row 0 = dish y 0 (same orientation as the gel texture). */
-export function makeLevelMask(light: readonly (readonly Vec2[])[], plastic: readonly (readonly Vec2[])[]): THREE.DataTexture {
+export function makeLevelMask(light: readonly (readonly Vec2[])[], plastic: readonly (readonly Vec2[])[], edge: { core: number; halo: number } = { core: 3, halo: 0.3 }): THREE.DataTexture {
   const n = MASK_SIZE * MASK_SIZE;
   const out = new Uint8Array(n * 4);
   if (light.length) {
     // Pool with feathered edges (about 0.5 mm at 1024 over 96 mm) plus a faint wide halo.
-    const core = rasterLayer(light, 3);
+    const core = rasterLayer(light, edge.core);
     const halo = rasterLayer(light, 22);
-    for (let i = 0; i < n; i++) out[i * 4] = Math.min(255, Math.round(core[i * 4]! * 0.86 + halo[i * 4]! * 0.3));
+    for (let i = 0; i < n; i++) out[i * 4] = Math.min(255, Math.round(core[i * 4]! * 0.86 + halo[i * 4]! * edge.halo));
   }
   if (plastic.length) {
     const g = rasterLayer(plastic, 0.6);
@@ -139,8 +139,9 @@ export function buildLevel(level: LevelId, maskPolygons?: readonly (readonly Vec
     return { group, mask: makeLevelMask(TOKYO.mask.polygons, []), lightPool: 1 };
   }
   if (level === 'highways') {
-    // A country cut out by light: everything outside the mainland (and big lakes) is lit.
-    return { group, mask: makeLevelMask(maskPolygons ?? [], []), lightPool: 1 };
+    // A country cut out by light: everything outside the mainland (and big lakes) is lit. A tighter edge
+    // and a fainter halo than Tokyo's sea, so the region reads as a map with a crisp coast (M8 M6).
+    return { group, mask: makeLevelMask(maskPolygons ?? [], [], { core: 1.6, halo: 0.16 }), lightPool: 1 };
   }
   // Maze. Strips: 70% of the barrier capsule's width (the mold keeps a sliver of agar from the
   // plastic), about 1.7 mm tall. Clear-to-milky film: no transmission, cheap physical material.

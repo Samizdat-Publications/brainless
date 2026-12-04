@@ -11,6 +11,7 @@ import type { Graph } from '../analysis/graph.ts';
 import type { MeasureKind } from '../sim/physarum/consolidate-protocol.ts';
 import { labScenarioParams } from '../data/levels/lab-params.ts';
 import { BLOB_SCENARIO } from '../data/blob.ts';
+import { smoothGraph } from '../maplab/smooth.ts';
 import { HIGHWAY_COUNTRIES, highwayMaskPainters, loadHighwayMap, type HighwayCountryId, type HighwayMap, type Vec2 } from '../data/maps/index.ts';
 
 export type LevelId = 'maze' | 'tokyo' | 'highways';
@@ -36,6 +37,8 @@ export interface Preset {
   maskPolygons?: Vec2[][];
   /** The real network drawn by the 'rail' overlay when the level is not Tokyo (highways: motorways). */
   realGraph?: Graph;
+  /** Map Lab: geography drawn on the agar (outline crisp, coasts and lake shores faint). */
+  geoLines?: { outline: Graph; shores: Graph };
   /** Named places for the city labels (dish units). */
   places?: { name: string; x: number; y: number }[];
   /** Render-only scale on drawn oat radii (the sim keeps the scenario's food radius). Default 1. */
@@ -119,9 +122,23 @@ export async function highwaysPreset(country: string | null): Promise<Preset> {
 export function presetFromMap(map: HighwayMap): Preset {
   return {
     warm: 0, spf: 4, inoculum: [], food: [], level: 'highways', scenario: mapScenarioParams(map), measure: 'highways', oatScale: 0.4,
-    maskPolygons: map.mask.polygons, realGraph: map.roads.graph,
+    // Drawn smooth: the scoring graph is snapped to a 1/320 grid and would draw as stair steps (M8 M1).
+    maskPolygons: map.mask.polygons, realGraph: smoothGraph(map.roads.graph),
+    ...(map.geo ? { geoLines: { outline: linesGraph(map.geo.outline), shores: linesGraph(map.geo.shores) } } : {}),
     places: map.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })),
   };
+}
+
+/** Polylines as a drawable graph (one edge per polyline). */
+function linesGraph(lines: readonly Vec2[][]): Graph {
+  const g: Graph = { nodes: [], edges: [] };
+  for (const l of lines) {
+    if (l.length < 2) continue;
+    const a = g.nodes.length;
+    g.nodes.push({ x: l[0]![0], y: l[0]![1], food: -1 }, { x: l[l.length - 1]![0], y: l[l.length - 1]![1], food: -1 });
+    g.edges.push({ a, b: a + 1, length: 0, path: l.map(([x, y]) => [x, y] as [number, number]) });
+  }
+  return g;
 }
 
 /** Harness scenario params for a map (Level 4 and Map Lab dishes, and D12). */
