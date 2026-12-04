@@ -37,7 +37,7 @@ import type { Graph } from '../analysis/graph.ts';
 import { TOKYO } from '../data/tokyo.ts';
 import type { ResultsPanel } from '../ui/results.ts';
 import { MicroscopeController } from './microscope-control.ts';
-import { installAsyncPipelines, type PipelineWarmth } from './async-pipelines.ts';
+import { COMPILE_WATCHDOG_MS, compileFraction, frameOrTimeout, installAsyncPipelines, SYNC_PIPELINES, type PipelineWarmth } from './async-pipelines.ts';
 
 export type OverlayName = 'rail' | 'mold' | 'mst' | 'gabriel' | 'rng' | 'delaunay';
 const OVERLAY_NAMES: OverlayName[] = ['rail', 'mold', 'mst', 'gabriel', 'rng', 'delaunay'];
@@ -262,7 +262,8 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size, dyeTex: wrapTexture(dyeTex, 1) });
   await world.init();
   // M8 S1: pipelines compile off the main thread (the first frame used to freeze the page for seconds).
-  const warmth = q.get('asyncpipe') === '0' ? { created: () => 0, pending: () => 0, slowestMs: () => 0 } : installAsyncPipelines(world.renderer);
+  const warmth = q.get('asyncpipe') === '0' ? SYNC_PIPELINES : installAsyncPipelines(world.renderer);
+  (window as unknown as { __PIPES__?: PipelineWarmth }).__PIPES__ = warmth; // QA (tools/qa/reload.mjs)
   progress('assets', 0.45);
   await world.bench.ready.catch((e: unknown) => console.warn('bench props failed to load', e));
   progress('warm', 0.55);
@@ -419,7 +420,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   let warmTarget = 0; let warmStart = 0;
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
-    simRate: null, maxSpf: 160, capStats: { frames: 0, clipped: 0 }, stepCostMs: 0, budgetSpf: 0, keysEnabled: true, minFrameMs: 0, holdLoop: false, pipelines: { created: () => 0, pending: () => 0, slowestMs: () => 0 }, syncFood: () => syncCpu(), onFrame: null,
+    simRate: null, maxSpf: 160, capStats: { frames: 0, clipped: 0 }, stepCostMs: 0, budgetSpf: 0, keysEnabled: true, minFrameMs: 0, holdLoop: false, pipelines: SYNC_PIPELINES, syncFood: () => syncCpu(), onFrame: null,
     consolidationListeners: new Set(), externalStepping: false, exportOverride: null, minDrawInterval: 0, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
@@ -705,26 +706,37 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   // M8 S1: draw frames (sim held) until every pipeline the first frames need has compiled, so the
   // loading screen covers the compile with real progress instead of a frozen "Ready". Only when a
   // loading screen is listening (the app); the bare look build used by the QA captures is unchanged.
+  // S10: every wait here is a frame OR a timer (no frames come while the page is hidden), and a
+  // wall-clock watchdog falls back to synchronous pipelines if the compiles overrun, so the load always ends.
   if (opts.onProgress) {
     const held = api.paused; api.paused = true;
     // Show the stage before the first compile starts (a cold shader cache can hold the GPU process for seconds).
     progress('compile', 0.82);
-    for (let i = 0; i < 2; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    for (let i = 0; i < 2; i++) await frameOrTimeout();
     // Both framings: the bench view sees the props, the macro view the dish close up (things culled in
     // one view compile in the other), then back to the requested view.
     const t0 = performance.now();
     const startView = world.view;
+    let overran = false;
+    const watchdogMs = num('cwd', COMPILE_WATCHDOG_MS); // ?cwd=ms forces the fallback early (qa:reload --watchdog)
     for (const v of [startView, startView === 'bench' ? 'macro' : 'bench'] as ViewName[]) {
       world.setView(v); world.snapCamera();
       let calm = 0;
-      while (performance.now() - t0 < 20000) {
+      for (;;) {
         frame(1 / 60);
-        await new Promise<void>((r) => requestAnimationFrame(() => r()));
-        const c = warmth.created(); const p = warmth.pending();
-        progress('compile', 0.82 + 0.15 * (c ? (c - p) / c : 0));
-        calm = p === 0 ? calm + 1 : 0;
+        await frameOrTimeout();
+        const elapsed = performance.now() - t0;
+        progress('compile', 0.82 + 0.15 * compileFraction(warmth.created(), warmth.pending(), elapsed));
+        calm = warmth.pending() === 0 ? calm + 1 : 0;
         if (calm >= 3) break;
+        if (elapsed > watchdogMs) {
+          warmth.fallbackToSync(`compile still running after ${Math.round(elapsed / 1000)} s with ${warmth.pending()} of ${warmth.created()} pipelines pending (${warmth.pendingLabels().join(', ')})`);
+          overran = true;
+          frame(1 / 60); // draws once with the forced pipelines, so the first visible frame is complete
+          break;
+        }
       }
+      if (overran) break;
     }
     world.setView(startView); world.snapCamera();
     api.paused = held;
