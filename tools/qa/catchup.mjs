@@ -179,13 +179,26 @@ async function main(base) {
     check(last.simulated >= 6.95 * 86400, `simulated the whole absence (${(last.simulated / 86400).toFixed(2)} of ${(last.simAway / 86400).toFixed(2)} sim days)`);
 
     // ---- S12: mid time-lapse ----
-    await page.evaluate((u) => window.__BLOB__.holdTimelapse(u), HOLD_U);
+    // Hold where the Blob is still foraging: halfway to its first dormant note (or HOLD_U of the span).
+    const dorm1 = last.notes.find((n) => n.kind === 'dormant');
+    let holdU = HOLD_U;
+    if (dorm1 && !args.includes('--hold')) {
+      const target = base0.sim + 0.5 * (dorm1.simSeconds - base0.sim);
+      let lo = 0; let hi = 1;
+      for (let i = 0; i < 14; i++) {
+        const mid = (lo + hi) / 2;
+        const s = await page.evaluate((u) => { window.__BLOB__.holdTimelapse(u); return window.__BLOB__.bl.timelapse.value.simSeconds; }, mid);
+        if (s < target) lo = mid; else hi = mid;
+      }
+      holdU = (lo + hi) / 2;
+    }
+    await page.evaluate((u) => window.__BLOB__.holdTimelapse(u), holdU);
     await sleep(1500);
     const tlView = await page.evaluate(() => window.__BLOB__.bl.timelapse.value);
     await shot(page, `${SHOTS}/S12-while-you-were-away.png`);
     await shot(page, `${EVIDENCE}/S12-while-you-were-away.jpg`, { type: 'jpeg', quality: 88 });
     log(`S12 at u ${tlView.u.toFixed(2)}, sim ${(tlView.simSeconds / 86400).toFixed(2)} d`);
-    check(!!tlView && Math.abs(tlView.u - HOLD_U) < 0.01, 'time-lapse holds mid-way for the S12 shot');
+    check(!!tlView && Math.abs(tlView.u - holdU) < 0.01, 'time-lapse holds mid-way for the S12 shot');
     const overlay = await page.evaluate(() => ({ day: document.querySelector('[data-tl-day]')?.textContent ?? '', name: document.querySelector('.bl-tl-name')?.textContent ?? '', notes: document.querySelectorAll('.bl-tl-note').length, buttons: [...document.querySelectorAll('.bl-tl-actions button')].map((b) => b.textContent) }));
     check(/^Day \d+/.test(overlay.day) && overlay.name === 'Gerald', `overlay shows the name and day counter (${overlay.name}, ${overlay.day}, ${overlay.notes} notes)`);
     check(overlay.buttons.some((b) => /Skip/.test(b)) && overlay.buttons.some((b) => /Replay/.test(b)), `skip and replay buttons (${overlay.buttons.join(', ')})`);
@@ -194,8 +207,7 @@ async function main(base) {
       const t0 = Date.now();
       const ex = await page.evaluate(() => window.__BLOB__.exportAwayVideo('mp4'));
       const file = `${SHOTS}/${ex?.name ?? 'export.mp4'}`;
-      (await dl).saveAs(file).catch(() => {});
-      await sleep(1500);
+      await (await dl).saveAs(file).catch((e) => log(`saveAs: ${e.message}`));
       log(`export: ${ex?.name} ${(ex?.bytes / 1048576).toFixed(2)} MB in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       check(!!ex && ex.name === 'brainless-gerald-while-you-were-away.mp4' && ex.bytes > 100000, `time-lapse exports as MP4 (${ex?.name})`);
       try { const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,nb_frames', '-of', 'csv=p=0', file]).toString().trim(); log(`ffprobe: ${out}`); check(/h264/.test(out), `ffprobe reads the MP4 (${out})`); } catch (e) { log(`ffprobe unavailable: ${e.message.split('\n')[0]}`); }

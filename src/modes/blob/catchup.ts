@@ -128,7 +128,7 @@ class Keeper {
   }
 
   /** True from a dormant note until the Blob wakes (one note per sleep, however the pieces flicker). */
-  private asleep = false;
+  asleep = false;
 
   private note(kind: CatchUpEventKind, t: number, note?: string): void {
     if (kind === 'dormant') { if (this.asleep) return; this.asleep = true; }
@@ -260,8 +260,10 @@ async function run(state: CatchUpState, msAway: number): Promise<CatchUpResult> 
       const done = coarse.simSeconds - simStart;
       if (now - lastProgress > 100) { lastProgress = now; progress({ phase: 'run', simDone: done, k }); }
       // Time budget: project the rest from the pace so far; move to a coarser dish once if it will not fit.
+      // Never with the Blob asleep: a thinned sclerotium (thin strands lose density by k per halving) falls
+      // under the labeling threshold at / 4, its colony is lost and its agents starve; and sleeping is cheap.
       const elapsed = now - tRun;
-      if (k < 4 && elapsed > 2500 && done > 0 && prepMs + (elapsed * simAway) / done > budget) {
+      if (k < 4 && !keeper.asleep && elapsed > 8000 && done > 0 && prepMs + (elapsed * simAway) / done > budget) {
         const next = coarseDish(device, full, fullParams, 4);
         await transferState(device, coarse, next, { dstParams: [scaleParams(fullParams[0]!, 4)], seed: 5 });
         coarse.destroy();
