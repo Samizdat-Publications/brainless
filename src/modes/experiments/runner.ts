@@ -42,13 +42,14 @@ export interface BriefChoice { title: string; paper: string; options: { id: stri
 /**
  * Brief decisions, each swept with qa:sim before it was offered (docs/AGENCY.md):
  * - level 5, where the start piece sits inside the U-trap (lane x; the scenario's start zone is 0.52), sweeps
- *   d4-start-wall and d4-start-mouth;
+ *   d4-start-mouth (an 'against the wall' option was dropped for 1.0: after the M8 organism changes d4-start-wall
+ *   passed 3 of 5 in two batches, see D-026);
  * - level 9, the lamp over the stressed dishes (light value; the scenario's 0.6 stands for the paper's 6600 lux,
  *   the others scale linearly and are approximate), sweeps d8-lamp-dim and d8-lamp-bright.
  */
 export const BRIEF_CHOICES: Partial<Record<string, BriefChoice>> = {
   memory: { title: 'Where the start piece sits in the trap', paper: 'zone', options: [
-    { id: 'wall', name: 'Against the wall', value: 0.45 }, { id: 'zone', name: 'The start zone (paper)', value: 0.52 }, { id: 'mouth', name: 'Near the mouth', value: 0.64 }] },
+    { id: 'zone', name: 'The start zone (paper)', value: 0.52 }, { id: 'mouth', name: 'Near the mouth', value: 0.64 }] },
   haste: { title: 'How bright the lamp is', paper: 'paper', options: [
     { id: 'dim', name: 'About 3900 lux', value: 0.35 }, { id: 'paper', name: '6600 lux (paper)', value: 0.6 }, { id: 'bright', name: 'About 9900 lux', value: 0.9 }] },
 };
