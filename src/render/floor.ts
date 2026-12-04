@@ -262,7 +262,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     // lobe summed to a white starburst through bloom (O9); capped it stays a wet ridge highlight.
     const glintTerm = lampLin.mul(min(pow(nh, expo).mul(1.6), float(0.5))).mul(gelAmt).mul(U.glint).mul(float(1).sub(mirrorZone.mul(0.8)));
     // Wet agar: a broad, faint sheen of the lamp so the bare surface reads as glossy, not void.
-    const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox));
+    const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox)).mul(float(1).sub(mirrorZone.mul(0.6)));
     // Light pool: light falling on clear agar lights the agar and the surface below it. Warm
     // white, strongest in the core; dimmed under the light box (the backlight swamps it).
     // A projector throws a crisp-edged pool of cool white light (critic r00: the soft warm ramp read as a
@@ -280,7 +280,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
   mat.colorNode = vec4(r.albedo.mul(float(1).sub(U.lightBox.mul(0.85))), 1.0);
   mat.normalNode = transformNormalToView(r.nW);
   mat.roughnessNode = r.rough;
-  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35)), 0.0, 1.0).mul(float(1).sub(r.mirrorZone.mul(0.6)));
+  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35).mul(float(1).sub(r.mirrorZone))), 0.0, 1.0).mul(float(1).sub(r.mirrorZone.mul(0.6)));
   mat.clearcoatRoughnessNode = r.ccRough;
   mat.emissiveNode = r.emissive;
   mat.specularIntensityNode = float(1).sub(r.mirrorZone.mul(0.7));
