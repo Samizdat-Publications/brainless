@@ -67,9 +67,14 @@ class Recorder {
     this.cdp.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(() => {});
     if (!this.on) return;
     const ts = e.metadata?.timestamp ?? Date.now() / 1000;
+    const buf = Buffer.from(e.data, 'base64');
+    // A still (Page.captureScreenshot with a scale) briefly resizes the compositor, and a frame emitted
+    // meanwhile has another size; ffmpeg would show it as the page shrunk into one corner. Drop those.
+    const size = jpegSize(buf);
+    if (size) { this.frameW ??= size[0]; if (size[0] !== this.frameW) { this.dropped = (this.dropped ?? 0) + 1; return; } }
     const file = `f${String(this.frames.length).padStart(6, '0')}.jpg`;
     this.frames.push({ file, ts });
-    this.writes.push(writeFile(join(this.dir, file), Buffer.from(e.data, 'base64')));
+    this.writes.push(writeFile(join(this.dir, file), buf));
   }
 
   /** Mouse position of the last still, so a still's moment can be found in the video. */
@@ -91,6 +96,18 @@ class Recorder {
     const audio = await this.page.evaluate(() => window.__FILM__?.stop() ?? null).catch(() => null);
     return audio;
   }
+}
+
+/** Width and height from a JPEG's start-of-frame marker, or null. */
+function jpegSize(b) {
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return null;
 }
 
 /** Frame pacing from the screencast timestamps (what the video will show). */
@@ -460,7 +477,8 @@ const TOURS = {
     await hand.click(entry(page, 'The Blob'));
     await sleep(6000);
     const input = page.locator('input[placeholder="Write a name"]');
-    if (await input.count()) {
+    // A first visit opens the name card once the dish has loaded; wait for it like a player would.
+    if (await input.waitFor({ timeout: 90000 }).then(() => true, () => false)) {
       await rec.still('01-name');
       await hand.click(input);
       await page.keyboard.type('Gerald', { delay: 140 });

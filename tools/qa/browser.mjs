@@ -84,7 +84,15 @@ export async function openPage(browser, url, opts = {}) {
   });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url().slice(0, 200)}`));
-  await page.goto(url, { waitUntil: 'load' });
+  // Localhost page loads on this PC sometimes fail with ERR_CONNECTION_TIMED_OUT under load; one flake
+  // must not end a long QA batch, so a failed navigation is retried twice.
+  for (let attempt = 1; ; attempt++) {
+    try { await page.goto(url, { waitUntil: 'load' }); break; } catch (e) {
+      if (attempt >= 3 || !/ERR_CONNECTION|Timeout|ERR_EMPTY_RESPONSE/.test(String(e?.message))) throw e;
+      console.log(`openPage: ${String(e.message).split(/\r?\n/)[0]}; retry ${attempt} of 2`);
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
   return { page, errors, logs, context };
 }
 
