@@ -66,7 +66,7 @@ export async function goState(page, state) {
     await sleep(500);
     await page.locator('.bl-begin').click();
     await waitFor(page, () => window.__LEVEL__?.flow().phase === 'run');
-    await page.locator('.bl-chip', { hasText: '1000x' }).first().click();
+    await page.locator('.bl-clock .bl-chip').last().click();
     await waitFor(page, () => window.__LEVEL__?.flow().phase === 'results', 1500000);
     await sleep(2500); return;
   }

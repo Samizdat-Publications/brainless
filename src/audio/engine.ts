@@ -236,7 +236,8 @@ export async function loadSound(id: string): Promise<AudioBuffer[]> {
 
 /** Starts loading a set of ids in the background (for a level or a menu page). */
 export function preload(ids: readonly string[]): void {
-  for (const id of ids) void loadSound(id);
+  // Fill the synchronous table too, or the first playOneShot of each id would still miss (M8 fix).
+  for (const id of ids) void loadSound(id).then((b) => { if (b.length) ready.set(id, b); });
 }
 
 /** Synchronous view of what is already decoded, so a one-shot never waits on the network. */
@@ -251,6 +252,10 @@ function readyTakes(id: string): AudioBuffer[] | null {
 // ---------- one-shots ----------
 
 const lastTake = new Map<string, number>();
+
+/** The last one-shots that played (id and ms), for QA (tools/qa/polish.mjs reads it through __APP__). */
+const played: { id: string; t: number }[] = [];
+export function audioLog(): readonly { id: string; t: number }[] { return played; }
 
 export interface OneShotOpts { bus?: BusId; gainDb?: number; rng?: Rng }
 
@@ -275,6 +280,8 @@ export function playOneShot(id: string, o: OneShotOpts = {}): boolean {
   src.connect(g).connect(engine.bus[o.bus ?? 'sfx']);
   src.onended = () => g.disconnect();
   src.start();
+  played.push({ id, t: Math.round(performance.now()) });
+  if (played.length > 80) played.shift();
   return true;
 }
 

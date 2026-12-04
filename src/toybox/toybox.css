@@ -1,5 +1,14 @@
 /* Toy box drawer (Sandbox): a felt drawer at the bottom right, beside the tool tray. */
-.bl-toybox { position: absolute; right: 1.2rem; bottom: 1.2rem; width: 17.4rem; display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; pointer-events: none; }
+.bl-toybox { position: absolute; right: 1.2rem; bottom: 9.8rem; width: 17.4rem; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 0.5rem; pointer-events: none; }
+/* Docked above the tray (Drawer.tsx useDock sets bottom and max-height); a tall drawer scrolls inside. */
+.bl-toybox.is-open .bl-toy-felt { overflow-y: auto; min-height: 0; flex: 0 1 auto; scrollbar-width: thin; }
+.bl-toybox .bl-toy-caption { flex: none; }
+/* One info surface at a time: the notebook caption hides the tiles' tooltips; tooltips at the right edge open leftward. */
+.bl-toybox.has-caption .bl-toy-grid .bl-tip { display: none; }
+.bl-toybox .bl-tip { left: auto; right: 0; transform: translate(0, 0.25rem); }
+.bl-toybox .bl-tipwrap:hover > .bl-tip { transform: translate(0, 0); }
+.bl-toybox .bl-tipwrap:focus-within:not(:hover):not(:has(:focus-visible)) > .bl-tip { opacity: 0; }
+.bl-toy-help { cursor: help; text-decoration: underline dotted; text-underline-offset: 0.2em; color: rgba(243, 238, 223, 0.85); }
 .bl-toybox > * { pointer-events: auto; }
 .bl-toy-felt {
   display: flex; flex-direction: column; gap: 0.45rem; padding: 0.5rem 0.6rem 0.6rem;
@@ -35,8 +44,8 @@
 .bl-toy-k { font: 500 0.6rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-60); }
 .bl-toy-tilt .bl-chips { gap: 0.2rem; }
 .bl-toy-tilt .bl-chip { padding-left: 0.4rem; padding-right: 0.4rem; }
-.bl-toy-clear { align-self: flex-end; background: none; border: 0; cursor: pointer; color: rgba(243, 238, 223, 0.7); font: 400 0.64rem/1 var(--mono); text-decoration: underline; text-underline-offset: 0.2em; }
-.bl-toy-clear:disabled { opacity: 0.35; cursor: default; }
+.bl-toy-clear { align-self: flex-end; background: none; border: 0; cursor: pointer; color: rgba(243, 238, 223, 0.92); font: 400 0.64rem/1 var(--mono); text-decoration: underline; text-underline-offset: 0.2em; }
+.bl-toy-clear:disabled { opacity: 0.55; cursor: default; }
 .bl-toy-caption { padding: 0.6rem 0.85rem 0.7rem; transform: rotate(0.6deg); display: flex; flex-direction: column; gap: 0.45rem; }
 .bl-toy-caption-line { margin: 0; font: italic 400 0.9rem/1.35 var(--serif); color: var(--ink); }
 .bl-toy-caption-hint { margin: 0; font: 400 0.62rem/1.35 var(--mono); color: var(--ink-60); }

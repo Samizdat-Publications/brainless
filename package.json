@@ -30,7 +30,9 @@
     "qa:blob": "node tools/qa/blob.mjs",
     "qa:catchup": "node tools/qa/catchup.mjs",
     "qa:recorder": "node tools/qa/recorder.mjs",
+    "qa:polish": "node tools/qa/polish.mjs",
     "qa:film": "node tools/qa/film.mjs",
+    "qa:speed": "node tools/qa/speed.mjs",
     "critic:blind": "tsx tools/critic/blind/gemini.ts"
   },
   "simple-git-hooks": {

@@ -82,7 +82,7 @@ async function playLevel(page, id) {
   await page.locator('.bl-begin').click();
   await waitFor(page, () => window.__LEVEL__?.flow().phase === 'run', null, 30000, 'run');
   await sleep(500);
-  const top = page.locator('.bl-chip', { hasText: '1000x' }).first();
+  const top = page.locator('.bl-clock .bl-chip').last();
 
   if (id === 'first-contact') {
     // The clock waits while the sclerotium is dry: pipette across the crust.
