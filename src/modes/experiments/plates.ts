@@ -64,7 +64,7 @@ function lines(polys: readonly (readonly Vec2[])[]): Graph {
 }
 
 const LAB_LEVELS = new Set(['level5', 'level6', 'level7', 'level8', 'level9']);
-const clampTo = (v: number, lo: number, hi: number): number => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : Number.NaN);
+// Fig. 2 values are passed unclamped: the axis pins an out-of-range dot to its end, and the label still prints the true value (E3).
 const hrs = (v: number): string => (Number.isFinite(v) ? `hour ${v.toFixed(1)}` : 'none');
 const mins = (v: number): string => (Number.isFinite(v) ? `${v.toFixed(0)} min` : 'n/a');
 
@@ -85,7 +85,7 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
       axes: [
         { id: 'fresh', label: 'Fresh', note: 'trials that reached the food', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.96, label: 'paper' }, you: val('fresh'), fmt: 'pct' },
         { id: 'coated', label: 'Coated', note: 'trials that reached the food', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.33, label: 'paper' }, you: val('coated'), fmt: 'pct' },
-        { id: 'ratio', label: 'Ratio', note: 'fresh over coated', min: 0, max: 4, ticks: [0, 1, 2, 3, 4], limit: { value: 2, label: 'pass 2x' }, ref: { value: 2.9, label: 'paper' }, you: clampTo(val('ratio'), 0, 4), fmt: 'x1' },
+        { id: 'ratio', label: 'Ratio', note: 'fresh over coated', min: 0, max: 4, ticks: [0, 1, 2, 3, 4], limit: { value: 2, label: 'pass 2x' }, ref: { value: 2.9, label: 'paper' }, you: val('ratio'), fmt: 'x1' },
       ],
       stats: [
         { label: 'Fresh escaped', value: Number.isFinite(val('freshN')) ? `${val('freshN')} of ${val('freshOf')}` : 'n/a' },
@@ -101,9 +101,9 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
         maps: [map(0, `Balancing mold (dish ${n(0)})`), map(1, `Control, no balancing (dish ${n(1)})`)],
         caption: 'A balancing mold (a) and a control that eats both foods alike (b). The balancing mold spreads over the two foods in the share that brings its intake near 2 to 1.',
         axes: [
-          { id: 'pc', label: 'P:C', note: 'protein per carbohydrate eaten', min: 0.5, max: 4, ticks: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], band: { lo: target - tol, hi: target + tol, label: 'pass' }, ref: { value: 2, label: 'paper' }, you: clampTo(val('ratio'), 0.5, 4), fmt: 'x2' },
-          { id: 'control', label: 'Control', note: 'P:C without balancing', min: 0.5, max: 4, ticks: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], ref: { value: 2, label: 'target' }, you: clampTo(val('control'), 0.5, 4), fmt: 'x2' },
-          { id: 'drift', label: 'Drift', note: 'P:C range over the last quarter', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], limit: { value: Math.min(1, 2 * tol), label: 'band' }, you: clampTo(val('drift'), 0, 1), fmt: 'x2' },
+          { id: 'pc', label: 'P:C', note: 'protein per carbohydrate eaten', min: 0.5, max: 4, ticks: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], band: { lo: target - tol, hi: target + tol, label: 'pass' }, ref: { value: 2, label: 'paper' }, you: val('ratio'), fmt: 'x2' },
+          { id: 'control', label: 'Control', note: 'P:C without balancing', min: 0.5, max: 4, ticks: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], ref: { value: 2, label: 'target' }, you: val('control'), fmt: 'x2' },
+          { id: 'drift', label: 'Drift', note: 'P:C range over the last quarter', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], limit: { value: Math.min(1, 2 * tol), label: 'band' }, you: val('drift'), fmt: 'x2' },
         ],
         stats: [
           { label: 'Balanced P:C', value: Number.isFinite(val('ratio')) ? val('ratio').toFixed(2) : 'n/a' },
@@ -124,9 +124,9 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
         maps: [map(0, `Trained mold (dish ${n(0)})`), map(1, `Fused trained and naive (dish ${n(1)})`)],
         caption: 'A trained mold (a) and the fused pair (b) on day 3, the quinine bridge between the start and the oat. The fused mold crosses like the trained one.',
         axes: [
-          { id: 'first', label: 'Day 1', note: 'crossing delay, sim minutes', min: 0, max: top, ticks, you: clampTo(val('first'), 0, top), fmt: 'int' },
-          { id: 'last', label: 'Last day', note: 'crossing delay, sim minutes', min: 0, max: top, ticks, you: clampTo(val('last'), 0, top), fmt: 'int' },
-          { id: 'fused', label: 'Fused', note: 'fused delay over trained', min: 0, max: 2, ticks: [0, 0.5, 1, 1.5, 2], band: { lo: 1 - tol, hi: 1 + tol, label: 'pass' }, ref: { value: 1, label: 'trained' }, you: clampTo(val('fusedRatio'), 0, 2), fmt: 'x2' },
+          { id: 'first', label: 'Day 1', note: 'crossing delay, sim minutes', min: 0, max: top, ticks, you: val('first'), fmt: 'int' },
+          { id: 'last', label: 'Last day', note: 'crossing delay, sim minutes', min: 0, max: top, ticks, you: val('last'), fmt: 'int' },
+          { id: 'fused', label: 'Fused', note: 'fused delay over trained', min: 0, max: 2, ticks: [0, 0.5, 1, 1.5, 2], band: { lo: 1 - tol, hi: 1 + tol, label: 'pass' }, ref: { value: 1, label: 'trained' }, you: val('fusedRatio'), fmt: 'x2' },
         ],
         stats: [
           { label: 'Delay drop', value: pct(val('drop')) },
@@ -144,8 +144,8 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
         caption: 'A pulsed lane (a) and a control lane that never felt a pulse (b). After the pulses stopped, the pulsed mold slowed on its own when the next one was due.',
         axes: [
           { id: 'hits', label: 'On time', note: 'expected times with a slowdown', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], limit: { value: 0.5, label: 'silver' }, you: val('hitRate'), fmt: 'pct' },
-          { id: 'dip', label: 'Slowdown', note: 'largest unprompted slowdown', min: 0, max: 0.6, ticks: [0, 0.15, 0.3, 0.45, 0.6], limit: { value: minDip, label: 'pass' }, you: clampTo(val('bestDip'), 0, 0.6), fmt: 'pct' },
-          { id: 'recall', label: 'Recall', note: 'slowdown after one new pulse', min: 0, max: 0.6, ticks: [0, 0.15, 0.3, 0.45, 0.6], limit: { value: minDip, label: 'gold' }, you: clampTo(val('recall'), 0, 0.6), fmt: 'pct' },
+          { id: 'dip', label: 'Slowdown', note: 'largest unprompted slowdown', min: 0, max: 0.6, ticks: [0, 0.15, 0.3, 0.45, 0.6], limit: { value: minDip, label: 'pass' }, you: val('bestDip'), fmt: 'pct' },
+          { id: 'recall', label: 'Recall', note: 'slowdown after one new pulse', min: 0, max: 0.6, ticks: [0, 0.15, 0.3, 0.45, 0.6], limit: { value: minDip, label: 'gold' }, you: val('recall'), fmt: 'pct' },
         ],
         stats: [
           { label: 'Interval', value: mins(val('intervalMin')) },
@@ -163,7 +163,7 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
         maps: [map(0, `Calm, in the dark (dish ${n(0)})`), map(1, `Stressed, under light (dish ${n(1)})`)],
         caption: 'A calm mold (a) and a stressed one (b) choosing between discs of 10, 8 and 6 percent oatmeal. Light lowers the evidence it waits for before it commits.',
         axes: [
-          { id: 'time', label: 'Time', note: 'stressed over calm decision time', min: 0, max: 1.5, ticks: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], limit: { value: maxRatio, label: 'pass' }, ref: { value: 1, label: 'same' }, you: clampTo(val('timeRatio'), 0, 1.5), fmt: 'x2' },
+          { id: 'time', label: 'Time', note: 'stressed over calm decision time', min: 0, max: 1.5, ticks: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], limit: { value: maxRatio, label: 'pass' }, ref: { value: 1, label: 'same' }, you: val('timeRatio'), fmt: 'x2' },
           { id: 'calm', label: 'Calm', note: 'chose the richest disc', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.54, label: 'paper' }, you: val('calmAcc'), fmt: 'pct' },
           { id: 'stressed', label: 'Stressed', note: 'chose the richest disc', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.54, label: 'paper' }, you: val('stressedAcc'), fmt: 'pct' },
         ],
