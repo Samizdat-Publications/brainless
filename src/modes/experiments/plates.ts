@@ -38,6 +38,8 @@ export interface RunRecord {
   similarity?: number;
   /** Level 3: strokes of light the player added (docs/AGENCY.md). */
   lightStrokes?: number;
+  /** Level 9: the lamp brightness the player chose, in words (docs/AGENCY.md). */
+  lamp?: string;
   /** Levels 5 to 9: the detector's numbers and the two lanes Fig. 1 shows. */
   lab?: LabRecord;
 }
@@ -63,6 +65,9 @@ function lines(polys: readonly (readonly Vec2[])[]): Graph {
   return g;
 }
 
+/** Level 9: the lamp the player chose (docs/AGENCY.md), for the caption. */
+const lampWord = (run: RunRecord): string => (run.lamp ? ` (${run.lamp})` : '');
+
 const LAB_LEVELS = new Set(['level5', 'level6', 'level7', 'level8', 'level9']);
 // Fig. 2 values are passed unclamped: the axis pins an out-of-range dot to its end, and the label still prints the true value (E3).
 const hrs = (v: number): string => (Number.isFinite(v) ? `hour ${v.toFixed(1)}` : 'none');
@@ -76,12 +81,19 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
   const lanes = run.lab?.lanes ?? [0, 1];
   const map = (i: 0 | 1, title: string): PlateMap => ({ title, graph: pan[i]?.graph ?? null, nodes: pan[i]?.nodes ?? [], yours: true });
   const n = (i: 0 | 1): number => (lanes[i] ?? i) + 1;
+  // E12: Fig. 1 is the run's dish photographed at two moments (a) and the paper's kind of figure with the
+  // run's series (b), when the runner captured them; older records fall back to the two lanes' networks.
+  const figs = (a: string, b: string, fallback: [PlateMap, PlateMap]): [PlateMap, PlateMap] => {
+    const lab = run.lab;
+    if (!lab?.tiles?.length || !lab.chart) return fallback;
+    return [{ title: a, graph: null, nodes: [], yours: true, tiles: lab.tiles }, { title: b, graph: null, nodes: [], yours: true, chart: lab.chart }];
+  };
   const common = { citation, finding, stamp, verdict: labVerdict(level.id, v, run.metrics), footnote: 'Every trial ran side by side on the one dish, and every trial was scored the same way, from what grew on the agar.' };
   switch (level.id) {
     case 'level5': return {
       plate: 5, title: 'Memory Without a Brain: the slime trail', subtitle: `Your run, ${hour}. U-shaped traps, half of them on agar coated in old slime.`,
-      maps: [map(0, `Fresh agar (trial ${n(0)})`), map(1, `Slime-coated agar (trial ${n(1)})`)],
-      caption: 'A trap on fresh agar (a) and one on coated agar (b), the food beyond each. On fresh agar the mold avoids its own trail, so it backs out and goes round.',
+      maps: figs('Your traps, fresh and coated', 'Escapes over time', [map(0, `Fresh agar (trial ${n(0)})`), map(1, `Slime-coated agar (trial ${n(1)})`)]),
+      caption: `Your dish (a): a trap on fresh agar (top) and one on coated agar (bottom), the food beyond the wall, at two moments. The share of traps escaped over the run (b), as the paper counted them; diamonds are its 96% and 33%, after up to 120 hours.`,
       axes: [
         { id: 'fresh', label: 'Fresh', note: 'trials that reached the food', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.96, label: 'paper' }, you: val('fresh'), fmt: 'pct' },
         { id: 'coated', label: 'Coated', note: 'trials that reached the food', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.33, label: 'paper' }, you: val('coated'), fmt: 'pct' },
@@ -98,8 +110,8 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
       const target = Number.isFinite(val('target')) ? val('target') : 2; const tol = Number.isFinite(val('tol')) ? val('tol') : 0.5;
       return {
         plate: 6, title: 'The Balanced Diet: mixing its own meal', subtitle: `Your run, ${hour}. Two unbalanced foods per dish, with and without nutrient balancing.`,
-        maps: [map(0, `Balancing mold (dish ${n(0)})`), map(1, `Control, no balancing (dish ${n(1)})`)],
-        caption: 'A balancing mold (a) and a control that eats both foods alike (b). The balancing mold spreads over the two foods in the share that brings its intake near 2 to 1.',
+        maps: figs('Your dishes, two moments', 'Protein and carbohydrate eaten', [map(0, `Balancing mold (dish ${n(0)})`), map(1, `Control, no balancing (dish ${n(1)})`)]),
+        caption: 'Your dish (a): a balancing mold (top) and a control (bottom), early and at the end. Intake drawn as the paper drew it (b): each food is a faint rail, and a balancing mold eats between them onto the 2 to 1 rail.',
         axes: [
           { id: 'pc', label: 'P:C', note: 'protein per carbohydrate eaten', min: 0.5, max: 4, ticks: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], band: { lo: target - tol, hi: target + tol, label: 'pass' }, ref: { value: 2, label: 'paper' }, you: val('ratio'), fmt: 'x2' },
           { id: 'control', label: 'Control', note: 'P:C without balancing', min: 0.5, max: 4, ticks: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], ref: { value: 2, label: 'target' }, you: val('control'), fmt: 'x2' },
@@ -121,8 +133,8 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
       const ticks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
       return {
         plate: 7, title: 'Learning to Ignore: the bitter bridge', subtitle: `Your run, ${hour}. Three days across a quinine bridge, then a trained piece fused with a naive one.`,
-        maps: [map(0, `Trained mold (dish ${n(0)})`), map(1, `Fused trained and naive (dish ${n(1)})`)],
-        caption: 'A trained mold (a) and the fused pair (b) on day 3, the quinine bridge between the start and the oat. The fused mold crosses like the trained one.',
+        maps: figs('Your dishes, day 1 and day 3', 'Time to cross, day by day', [map(0, `Trained mold (dish ${n(0)})`), map(1, `Fused trained and naive (dish ${n(1)})`)]),
+        caption: 'Your dish (a): a trained mold (top) and the fused pair (bottom) on day 1 and day 3. The delay before crossing the quinine bridge (b), the measure the paper tracked: it falls as the mold learns, and the fused pair crosses like the trained one.',
         axes: [
           { id: 'first', label: 'Day 1', note: 'crossing delay, sim minutes', min: 0, max: top, ticks, you: val('first'), fmt: 'int' },
           { id: 'last', label: 'Last day', note: 'crossing delay, sim minutes', min: 0, max: top, ticks, you: val('last'), fmt: 'int' },
@@ -140,8 +152,8 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
       const minDip = Number.isFinite(val('minDip')) ? val('minDip') : 0.15;
       return {
         plate: 8, title: 'It Saw That Coming: keeping time', subtitle: `Your run, ${hour}. Three cold, dry pulses on the trained lanes, then none.`,
-        maps: [map(0, `Pulsed lane (lane ${n(0)})`), map(1, `Control lane (lane ${n(1)})`)],
-        caption: 'A pulsed lane (a) and a control lane that never felt a pulse (b). After the pulses stopped, the pulsed mold slowed on its own when the next one was due.',
+        maps: figs('Your lanes, pulsed and control', 'Speed through the run', [map(0, `Pulsed lane (lane ${n(0)})`), map(1, `Control lane (lane ${n(1)})`)]),
+        caption: 'Your dish (a): a pulsed lane (top) and a control lane (bottom) at two moments. Speed over the run (b), as the paper plotted it: shaded bars are the pulses, dashed lines the times the next one was due.',
         axes: [
           { id: 'hits', label: 'On time', note: 'expected times with a slowdown', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], limit: { value: 0.5, label: 'silver' }, you: val('hitRate'), fmt: 'pct' },
           { id: 'dip', label: 'Slowdown', note: 'largest unprompted slowdown', min: 0, max: 0.6, ticks: [0, 0.15, 0.3, 0.45, 0.6], limit: { value: minDip, label: 'pass' }, you: val('bestDip'), fmt: 'pct' },
@@ -160,8 +172,8 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
       const gap = val('calmAcc') - val('stressedAcc');
       return {
         plate: 9, title: 'Haste Makes Waste: speed against accuracy', subtitle: `Your run, ${hour}. Three oatmeal discs close in quality, half the dishes under a lamp.`,
-        maps: [map(0, `Calm, in the dark (dish ${n(0)})`), map(1, `Stressed, under light (dish ${n(1)})`)],
-        caption: 'A calm mold (a) and a stressed one (b) choosing between discs of 10, 8 and 6 percent oatmeal. Light lowers the evidence it waits for before it commits.',
+        maps: figs('Your dishes, calm and lamp', 'Decisions over time', [map(0, `Calm, in the dark (dish ${n(0)})`), map(1, `Stressed, under light (dish ${n(1)})`)]),
+        caption: `Your dish (a): a calm mold (top) and one under the lamp${lampWord(run)} (bottom), discs of 10, 8 and 6 percent oatmeal, the richest drawn large. The share of molds committed to a disc over time (b), the timing the paper measured.`,
         axes: [
           { id: 'time', label: 'Time', note: 'stressed over calm decision time', min: 0, max: 1.5, ticks: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], limit: { value: maxRatio, label: 'pass' }, ref: { value: 1, label: 'same' }, you: val('timeRatio'), fmt: 'x2' },
           { id: 'calm', label: 'Calm', note: 'chose the richest disc', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], ref: { value: 0.54, label: 'paper' }, you: val('calmAcc'), fmt: 'pct' },
@@ -317,6 +329,6 @@ export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | n
       { label: 'On lit ground', value: pct(run.water) },
     ],
     citation: mp.countryPaper.citation, finding, stamp, footnote,
-    verdict: `${run.reached ?? 0} of ${mp.nodes.length} cities linked, motorway match ${x2(run.similarity ?? Number.NaN)}; TL ${x2(n2(m['net.tl']))}, MD ${x2(md)}, FT ${x2(n2(m['net.ft']))}, against the roads' ${x2(real.tl)}, ${x2(real.md)} and ${x2(real.ft)}.`,
+    verdict: `${run.reached ?? 0} of ${mp.nodes.length} cities linked${run.lightStrokes ? ` with ${run.lightStrokes} ${run.lightStrokes === 1 ? 'stroke' : 'strokes'} of your own light` : ''}, motorway match ${x2(run.similarity ?? Number.NaN)}; TL ${x2(n2(m['net.tl']))}, MD ${x2(md)}, FT ${x2(n2(m['net.ft']))}, against the roads' ${x2(real.tl)}, ${x2(real.md)} and ${x2(real.ft)}.`,
   };
 }

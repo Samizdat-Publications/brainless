@@ -1,0 +1,17 @@
+// BRAINLESS release: the static Vite build (dist/) served by Cloudflare Workers static assets.
+// Not deployed. Deploying, and any public address, needs Stewart's go-ahead.
+// When approved: `npm run build`, then `npx wrangler deploy --config deploy/wrangler.jsonc`
+// (wrangler is not a dependency of this repo; npx fetches it).
+{
+  "name": "brainless",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../dist",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  // Keep it off the public workers.dev address and preview URLs until Stewart decides where it lives
+  // (for example a Cloudflare Access preview first, as with Contained).
+  "workers_dev": false,
+  "preview_urls": false
+}

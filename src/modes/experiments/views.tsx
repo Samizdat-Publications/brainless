@@ -8,7 +8,7 @@ import { Button, Label, Pencil, Tape, cx } from '../../ui/kit/kit.tsx';
 import type { LevelDef } from '../../data/levels/index.ts';
 import { HIGHWAY_COUNTRIES, type HighwayCountryId, type HighwayMap } from '../../data/maps/index.ts';
 import { ResultsPlate, type PlateData } from '../../ui/results/plate.tsx';
-import type { Kind } from './runner.ts';
+import { BRIEF_CHOICES, type Kind } from './runner.ts';
 import type { MedalTier } from './medals.ts';
 import { parseVoScript, spokenSeconds } from './vo.ts';
 import { useVoMemo, type VoPlayer } from '../../audio/index.ts';
@@ -111,8 +111,10 @@ function Numbers(p: { level: LevelDef }) {
   );
 }
 
-export function BriefView(p: { level: LevelDef; kind: Kind; country: HighwayCountryId; map: HighwayMap | null; onCountry: (c: HighwayCountryId) => void; onBegin: () => void; onBack: () => void }) {
+export function BriefView(p: { level: LevelDef; kind: Kind; country: HighwayCountryId; map: HighwayMap | null; onCountry: (c: HighwayCountryId) => void; onBegin: () => void; onBack: () => void; onChoice?: (id: string) => void }) {
   const l = p.level;
+  const choice = BRIEF_CHOICES[p.kind];
+  const [picked, setPicked] = useState(choice?.paper ?? '');
   return (
     <div class="bl-brief" data-flow="brief">
       <div class="bl-brief-paper bl-card bl-paper">
@@ -139,6 +141,16 @@ export function BriefView(p: { level: LevelDef; kind: Kind; country: HighwayCoun
         <div class="bl-brief-task bl-card bl-paper bl-index">
           <Label>Tonight's job</Label>
           <p>{l.card.inGame}</p>
+          {l.card.agency && <p class="bl-brief-agency">{l.card.agency}</p>}
+          {choice && (
+            <div class="bl-choice" role="radiogroup" aria-label={choice.title}>
+              <span class="bl-choice-title">{choice.title}</span>
+              {choice.options.map((o) => (
+                <button type="button" role="radio" aria-checked={o.id === picked} data-choice={o.id} class={cx('bl-country', o.id === picked && 'is-on')}
+                  onClick={() => { sfx('tap'); setPicked(o.id); p.onChoice?.(o.id); }}>{o.name}</button>
+              ))}
+            </div>
+          )}
           {p.kind === 'highways' && (
             <div class="bl-countries" role="radiogroup" aria-label="Country">
               {HIGHWAY_COUNTRIES.map((c) => (

@@ -5,6 +5,8 @@
 //   npm run qa:play -- --country italy    the Highways country to pick (default uk)
 //   npm run qa:play -- --shots DIR        save the brief and results screens as PNGs
 //   npm run qa:play -- --port 5241        the Vite server's port (default 5209)
+//   npm run qa:play -- --choice memory=wall,haste=bright   pick a brief decision (docs/AGENCY.md) instead of the paper's
+//   npm run qa:play -- --early-food       the maze: put the food in at hour 2.5 instead of waiting for the hold
 // For each level it does what a player does: opens the notebook, picks the experiment, reads the
 // brief (picks a country for Highways), begins, performs the setup (waters the sclerotium with the
 // pipette, places the maze's two food blocks with the tweezers; levels 5 to 9: at each setup stop
@@ -23,6 +25,8 @@ const LABS = new Set(['memory', 'diet', 'ignore', 'anticipate', 'haste']);
 const only = arg('--only', null)?.split(',') ?? ALL;
 const country = arg('--country', 'uk');
 const shotsDir = arg('--shots', null);
+const choices = Object.fromEntries((arg('--choice', '') || '').split(',').filter(Boolean).map((kv) => kv.split('=')));
+const earlyFood = args.includes('--early-food');
 const W = Number(arg('--w', 1920)); const H = Number(arg('--h', 1080));
 const TITLES = {
   'first-contact': 'First Contact', maze: 'The Maze', tokyo: 'Tokyo', highways: 'Highways',
@@ -78,6 +82,7 @@ async function playLevel(page, id) {
     await waitFor(page, (c) => window.__LEVEL__?.flow().phase === 'brief' && window.__LEVEL__.flow().country === c && !window.__APP__.loading.value.visible && window.__LEVEL__.flow().levelPhase === 'setup', country, 600000, 'country reload');
     await sleep(600);
   }
+  if (choices[id]) { await page.locator(`.bl-choice [data-choice="${choices[id]}"]`).click(); await sleep(200); log(id, 'brief choice', choices[id]); }
   await shot(page, `${id}-brief`);
   await page.locator('.bl-begin').click();
   await waitFor(page, () => window.__LEVEL__?.flow().phase === 'run', null, 30000, 'run');
@@ -98,6 +103,19 @@ async function playLevel(page, id) {
     await top.click();
   } else if (id === 'maze') {
     await top.click();
+    if (earlyFood) {
+      // Player agency (docs/AGENCY.md): the food goes in at hour 2.5, before the hold at hour 4.
+      await waitFor(page, () => (window.__LEVEL__.flow().step ?? 0) >= 1250, null, 600000, 'maze hour 2.5');
+      await page.evaluate(() => { window.__APP__.hud.tool.value = 'tweezers'; });
+      const ex = await page.evaluate(() => window.__LEVEL__.exits().map((e) => window.__LEVEL__.screenOf(e.x, e.y)));
+      for (const e of ex) { await page.mouse.click(e.x, e.y); await sleep(150); }
+      const st = await page.evaluate(() => ({ step: window.__LEVEL__.flow().step, early: window.__LEVEL__.flow().earlyFood }));
+      log('early food placed', JSON.stringify(st));
+      if (!st.early) throw new Error('the early food placement did not take');
+      await sleep(800);
+      await shot(page, 'maze-food-early');
+    }
+    if (!earlyFood) {
     await waitFor(page, () => window.__LEVEL__.flow().waitingFood, null, 600000, 'maze full (food stage)');
     await shot(page, 'maze-food-stage');
     const exits = await page.evaluate(() => window.__LEVEL__.exits().map((e) => window.__LEVEL__.screenOf(e.x, e.y)));
@@ -111,6 +129,7 @@ async function playLevel(page, id) {
     // The blocks once they have settled on the agar (the drop animation runs about half a second).
     await sleep(800);
     await shot(page, 'maze-food-placed');
+    }
     const speed = await page.evaluate(() => window.__APP__.hud.speed.value);
     if (speed !== '1000x') await top.click();
   } else if (LABS.has(id)) {

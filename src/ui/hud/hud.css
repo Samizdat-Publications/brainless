@@ -15,7 +15,7 @@
 .bl-guide-line { font: 400 0.98rem/1.45rem var(--serif); margin: 0 0 0.75rem; }
 
 /* ---------- lab clock ---------- */
-.bl-clock { position: absolute; left: 50%; top: 1.4rem; transform: translateX(-50%); display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.1rem 0.7rem 0.8rem; }
+.bl-clock { position: absolute; left: 42%; top: 1.4rem; transform: translateX(-50%); display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.1rem 0.7rem 0.8rem; }
 .bl-dial { width: 3.4rem; height: 3.4rem; flex: none; }
 .bl-dial circle { fill: rgba(255, 252, 240, 0.6); stroke: var(--ink); stroke-width: 1.4; }
 .bl-dial line { stroke: var(--ink); stroke-width: 1; stroke-linecap: round; }

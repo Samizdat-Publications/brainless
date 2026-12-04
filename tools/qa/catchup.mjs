@@ -226,7 +226,7 @@ async function main(base) {
     await shot(page, `${EVIDENCE}/S12-while-you-were-away.jpg`, { type: 'jpeg', quality: 88 });
     log(`S12 at u ${tlView.u.toFixed(2)}, sim ${(tlView.simSeconds / 86400).toFixed(2)} d`);
     check(!!tlView && Math.abs(tlView.u - holdU) < 0.01, 'time-lapse holds mid-way for the S12 shot');
-    const overlay = await page.evaluate(() => ({ day: document.querySelector('[data-tl-day]')?.textContent ?? '', name: document.querySelector('.bl-tl-name')?.textContent ?? '', notes: document.querySelectorAll('.bl-tl-note').length, buttons: [...document.querySelectorAll('.bl-tl-actions button')].map((b) => b.textContent) }));
+    const overlay = await page.evaluate(() => ({ day: document.querySelector('[data-tl-day]')?.textContent ?? '', name: document.querySelector('.bl-away-name')?.textContent ?? '', notes: document.querySelectorAll('.bl-away-note').length, buttons: [...document.querySelectorAll('.bl-away-actions button')].map((b) => b.textContent) }));
     check(/^Day \d+/.test(overlay.day) && overlay.name === 'Gerald', `overlay shows the name and day counter (${overlay.name}, ${overlay.day}, ${overlay.notes} notes)`);
     check(overlay.buttons.some((b) => /Skip/.test(b)) && overlay.buttons.some((b) => /Replay/.test(b)), `skip and replay buttons (${overlay.buttons.join(', ')})`);
     if (args.includes('--export')) {

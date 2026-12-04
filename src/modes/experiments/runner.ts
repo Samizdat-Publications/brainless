@@ -21,6 +21,7 @@ import type { LevelDef } from '../../data/levels/index.ts';
 import { LAB_KINDS, labPulseCount, type LabKind } from '../../data/levels/lab-params.ts';
 import { MetaRecorder } from '../../sim/physarum/meta-recorder.ts';
 import { judgeLab, labPanels, labStatus } from './labs.ts';
+import { SNAP_AT, labChart, labTiles, type LabSnap } from './lab-figs.ts';
 import type { HighwayMap } from '../../data/maps/index.ts';
 import { MAZE } from '../../data/maze.ts';
 import { ColonyState } from '../../sim/physarum/colonies/tracker.ts';
@@ -34,6 +35,23 @@ import { extractNetwork } from '../../analysis/extract.ts';
 import { mazeTube, routeLabel, type MazeRouteInfo } from './maze-score.ts';
 import { awardMedal, type Refs, type RunMetrics } from './medals.ts';
 import type { RunRecord } from './plates.ts';
+
+/** A decision the player makes on the brief (docs/AGENCY.md): the options, the paper's own, and what each sets. */
+export interface BriefChoice { title: string; paper: string; options: { id: string; name: string; value: number }[] }
+
+/**
+ * Brief decisions, each swept with qa:sim before it was offered (docs/AGENCY.md):
+ * - level 5, where the start piece sits inside the U-trap (lane x; the scenario's start zone is 0.52), sweeps
+ *   d4-start-wall and d4-start-mouth;
+ * - level 9, the lamp over the stressed dishes (light value; the scenario's 0.6 stands for the paper's 6600 lux,
+ *   the others scale linearly and are approximate), sweeps d8-lamp-dim and d8-lamp-bright.
+ */
+export const BRIEF_CHOICES: Partial<Record<string, BriefChoice>> = {
+  memory: { title: 'Where the start piece sits in the trap', paper: 'zone', options: [
+    { id: 'wall', name: 'Against the wall', value: 0.45 }, { id: 'zone', name: 'The start zone (paper)', value: 0.52 }, { id: 'mouth', name: 'Near the mouth', value: 0.64 }] },
+  haste: { title: 'How bright the lamp is', paper: 'paper', options: [
+    { id: 'dim', name: 'About 3900 lux', value: 0.35 }, { id: 'paper', name: '6600 lux (paper)', value: 0.6 }, { id: 'bright', name: 'About 9900 lux', value: 0.9 }] },
+};
 
 export type Kind = 'first-contact' | 'maze' | 'tokyo' | 'highways' | LabKind;
 export const isLab = (k: Kind): k is LabKind => (LAB_KINDS as readonly string[]).includes(k);
@@ -59,8 +77,16 @@ const PUMP_MAX = 400;
 const fmt2 = (v: number): string => (Number.isFinite(v) ? v.toFixed(2) : '...');
 /** Level 2: a food block snaps to an exit when the tweezers are this close to its centre (dish units, about 8 mm). */
 const SNAP = 0.09;
+/**
+ * Level 2: the earliest step the food blocks may go in (hour 2 at 2 s a step; docs/AGENCY.md). The scenario puts
+ * them in at hour 4 (step 2000) and the clock holds there; the qa:sim sweeps d2-maze-food-h2 and -h3 checked
+ * that D2 still passes when they go in at hour 2 or 3.
+ */
+export const MAZE_FOOD_FROM = 1000;
 /** Level 3: strokes of player light per run (docs/AGENCY.md). */
 export const LIGHT_STROKES = 3;
+/** Level 4: strokes of player light per run, to close a pass or guard a coast (docs/AGENCY.md). */
+export const HIGHWAY_STROKES = 2;
 
 export class LevelRun {
   readonly kind: Kind;
@@ -94,6 +120,8 @@ export class LevelRun {
   // Levels 3 and 4.
   /** Level 3: strokes of light the player has painted. */
   lightUsed = 0;
+  /** Strokes of player light this level allows (Tokyo 3, Highways 2; docs/AGENCY.md). */
+  get lightBudget(): number { return this.kind === 'highways' ? HIGHWAY_STROKES : LIGHT_STROKES; }
   live: { tl: number; md: number; ft: number; reached: number; water: number; f1?: number } | null = null;
   // Levels 5 to 9 (lab levels).
   private readonly recorder: MetaRecorder | null = null;
@@ -101,6 +129,11 @@ export class LevelRun {
   readonly holds: Hold[] = [];
   waitingHold: Hold | null = null;
   private speedBeforeHold: SpeedId = '10x';
+  /** The brief decision the player picked (BRIEF_CHOICES option id), or null for the paper's. */
+  choice: string | null = null;
+  /** Fig. 1a photographs of the dish (lab-figs.ts SNAP_AT). */
+  private snaps: LabSnap[] = [];
+  private snapping = false;
   /** Level 8: the schedule the player started (sim minutes), once started. */
   pulses: { intervalMin: number; durationMin: number; count: number } | null = null;
 
@@ -138,15 +171,16 @@ export class LevelRun {
       window.addEventListener('pointermove', move);
       this.disposers.push(() => window.removeEventListener('pointermove', move));
     }
-    if (this.kind === 'tokyo') {
+    if (this.kind === 'tokyo' || this.kind === 'highways') {
+      const budget = this.lightBudget;
       // Player agency (docs/AGENCY.md): a budget of light. Tero et al. lit the sea and lakes, and used light for
       // mountains in other runs; here the player may add LIGHT_STROKES strokes of their own to steer the network.
       setToolHook((tool) => {
         if (tool !== 'projector') return false;
-        if (this.lightUsed >= LIGHT_STROKES) { showToast(`The light budget is spent: ${LIGHT_STROKES} strokes a run.`); selectTool(null); return true; }
+        if (this.lightUsed >= budget) { showToast(`The light budget is spent: ${budget} strokes a run.`); selectTool(null); return true; }
         this.lightUsed++;
         // The stroke that spends the budget still paints (the drag holds the tool); the projector goes back on the tray.
-        if (this.lightUsed >= LIGHT_STROKES) window.setTimeout(() => { if (hud.tool.value === 'projector') selectTool(null); }, 0);
+        if (this.lightUsed >= budget) window.setTimeout(() => { if (hud.tool.value === 'projector') selectTool(null); }, 0);
         return false;
       });
       this.disposers.push(() => setToolHook(null));
@@ -207,11 +241,54 @@ export class LevelRun {
       setSpeed('10x');
     }
     if (this.kind === 'tokyo' || this.kind === 'highways' || this.kind === 'haste') setOverlay('light', true);
+    this.applyChoice();
+  }
+
+  /** The option the player picked on the brief, or undefined for the paper's own. */
+  chosen(): BriefChoice['options'][number] | undefined {
+    const c = BRIEF_CHOICES[this.kind];
+    if (!c || !this.choice || this.choice === c.paper) return undefined;
+    return c.options.find((o) => o.id === this.choice);
+  }
+
+  /** Sets up the dish for the brief decision before the first step (the paper's choice leaves the scenario as tuned). */
+  private applyChoice(): void {
+    const o = this.chosen();
+    const run = this.look.run;
+    if (!o || !run) return;
+    const sim = this.look.sim;
+    const side = Math.max(1, Math.round(Number(this.params.lanes) || 1));
+    const centre = (lane: number): [number, number] => [((lane % side) + 0.5) / side, (Math.floor(lane / side) + 0.5) / side];
+    if (this.kind === 'haste') {
+      // The lamp over the stressed dishes, brighter or dimmer than the paper's.
+      const g = run.laneGroups.find((x) => x.name === (typeof this.params.d8Stressed === 'string' ? this.params.d8Stressed : 'stressed'));
+      for (const lane of g?.lanes ?? []) { const [x, y] = centre(lane); sim.paint({ channel: 'light', shape: { circle: [x, y, 0.5 / side] }, value: o.value, mode: 'set' }); }
+      this.params.labLight = o.value;
+    } else if (this.kind === 'memory') {
+      // The start piece moved along the trap's axis. At step 0 (the dish has not run yet) every lane is seeded
+      // again exactly as the scenario build seeds it, only at the new x, which is the swept d4-start variant.
+      const tpl = this.params.laneTemplate as { inoculum?: { y?: number; radius?: number; agents?: number } } | undefined;
+      const ino = { x: o.value, y: tpl?.inoculum?.y ?? 0.5, radius: tpl?.inoculum?.radius ?? 0.016, agents: tpl?.inoculum?.agents ?? 250 };
+      if (sim.stepIndex === 0) {
+        sim.seedInoculum(run.laneGroups.flatMap((g) => g.lanes.map((lane) => ({ ...ino, lane }))));
+      } else {
+        // Fallback (a dish that has already stepped): reset each lane, and give a coated lane its old slime back.
+        const rawGroups = (Array.isArray(this.params.laneGroups) ? this.params.laneGroups : []) as { name?: string; paint?: { channel?: string; value?: number }[] }[];
+        for (const g of run.laneGroups) {
+          const coat = rawGroups.find((x) => x.name === g.name)?.paint ?? [];
+          for (const lane of g.lanes) {
+            sim.resetLane(lane, [ino], 0);
+            const [x, y] = centre(lane);
+            for (const p of coat) if (p.channel === 'slime' && typeof p.value === 'number') sim.paint({ channel: 'slime', shape: { circle: [x, y, 0.5 / side] }, value: p.value, mode: 'set' });
+          }
+        }
+      }
+    }
   }
 
   // ---------- per frame ----------
   frame(dt: number): void {
-    this.foodFx?.update(dt, this.waitingFood ? this.hoverBlock : null);
+    this.foodFx?.update(dt, this.waitingFood || (this.ghostsEarly && this.look.sim.stepIndex < this.foodStep) ? this.hoverBlock : null);
     if (this.phase !== 'run') return;
     this.clock += dt;
     const look = this.look; const sim = look.sim;
@@ -225,6 +302,11 @@ export class LevelRun {
       if (this.watered && !this.reading && this.readClock >= 0.4) { this.readClock = 0; void this.readD1(); }
       // After the pass the network keeps maturing for a sim hour and a half (tubes thicken, idle ones fade), then it is judged.
       if (this.passStep !== null && sim.stepIndex - this.passStep >= Math.min(SETTLE_STEPS, this.budget - (this.passStep - this.startStep))) { void this.finish(); return; }
+    }
+    if (this.kind === 'maze' && !this.ghostsEarly && steps >= MAZE_FOOD_FROM && sim.stepIndex < this.foodStep) {
+      // From hour 2 the exits glow: the food may go in early (docs/AGENCY.md).
+      this.ghostsEarly = true;
+      this.foodFx?.ghosts(true, this.blocksPlaced);
     }
     if (this.kind === 'maze' && !this.waitingFood && this.blocksPlaced.size < MAZE.foodBlocks.length && sim.stepIndex >= this.foodStep) {
       // The maze is full: hold the clock before the layoutFood event until both blocks are placed.
@@ -246,6 +328,7 @@ export class LevelRun {
         selectTool(h.tool);
       }
     }
+    if (isLab(this.kind) && !this.snapping && this.snaps.length === 0 && steps >= SNAP_AT[this.kind][0] * this.budget) void this.snap();
     if (this.look.externalStepping) this.pump(dt);
     if (steps >= this.budget && this.phase === 'run' && !this.pumping) void this.finish();
   }
@@ -321,7 +404,11 @@ export class LevelRun {
   /** Tweezers in the maze place the food blocks at the exits (nothing else goes on this agar). */
   private mazeTool(tool: ToolId, p: { x: number; y: number }): boolean {
     if (tool !== 'tweezers') return false;
-    if (!this.waitingFood) return true;
+    if (!this.waitingFood) {
+      // Player agency (docs/AGENCY.md): the food may go in early, from hour 2, while the pieces are still fusing.
+      if (this.blocksPlaced.size >= MAZE.foodBlocks.length || this.look.sim.stepIndex >= this.foodStep) return true;
+      if (this.look.sim.stepIndex - this.startStep < MAZE_FOOD_FROM) { showToast('Too soon: the pieces have barely started to spread. The food can go in from hour 2.'); return true; }
+    }
     const best = this.nearestOpenBlock(p);
     if (best) this.placeBlock(best.id);
     else showToast('Set the food block on one of the two glowing exits.');
@@ -332,15 +419,34 @@ export class LevelRun {
     if (this.blocksPlaced.has(id)) return;
     this.blocksPlaced.add(id);
     this.foodFx?.drop(id);
-    this.foodFx?.ghosts(this.waitingFood, this.blocksPlaced);
+    this.foodFx?.ghosts(this.waitingFood || (this.ghostsEarly && this.look.sim.stepIndex < this.foodStep), this.blocksPlaced);
     sfx('tap');
     if (this.blocksPlaced.size >= MAZE.foodBlocks.length) {
-      // Both blocks are in: the scenario's layoutFood event puts the food on the agar on the next step.
+      // Both blocks are in: the scenario's layoutFood event puts the food on the agar on the next step. Placed
+      // before the scenario's hour, the event moves to now, and the dead-end peak window starts with it.
+      const sim = this.look.sim;
+      if (!this.waitingFood && sim.stepIndex < this.foodStep && this.look.run?.retimeEvent('layoutFood', sim.stepIndex)) {
+        this.foodStep = sim.stepIndex;
+        this.params.d2PeakFrom = this.foodStep;
+        this.earlyFood = true;
+      }
+      if (!this.waitingFood) { this.foodFx?.ghosts(false, this.blocksPlaced); selectTool(null); return; }
       this.waitingFood = false;
       this.foodFx?.ghosts(false, this.blocksPlaced);
       selectTool(null);
       setSpeed(this.speedBeforeFood);
     }
+  }
+
+  /** Level 2: the player put the food in before the maze was full (docs/AGENCY.md). */
+  earlyFood = false;
+  private ghostsEarly = false;
+
+  /** Level 2: pieces of plasmodium still separate (colonies holding at least 5% of the mold). */
+  private mazePieces(): number {
+    const cs = this.look.sim.tracker.colonies;
+    const total = cs.reduce((a, c) => a + Math.max(0, c.alive), 0);
+    return total > 0 ? cs.filter((c) => c.alive >= 0.05 * total).length : 0;
   }
 
   /** The paper's placement, if the player would rather not (the level's autoAction). */
@@ -444,7 +550,12 @@ export class LevelRun {
       }
       case 'maze': {
         if (this.waitingFood) return { phase: 'FOOD AT THE EXITS', line: `The maze is full. Pick up a food block with the tweezers and drop it on each glowing exit (${this.blocksPlaced.size} of 2 placed).`, action: { label: 'Place them as in the paper', run: () => this.placeAllBlocks() } };
-        if (sim.stepIndex < this.foodStep) return { phase: 'FILLING THE MAZE', line: `Hour ${h.toFixed(1)}. The pieces spread down every corridor and fuse into one organism.`, action: end };
+        if (sim.stepIndex < this.foodStep) {
+          const n = this.mazePieces();
+          const pieces = n > 1 ? `${n} pieces still separate` : 'one organism now';
+          if (steps < MAZE_FOOD_FROM) return { phase: 'FILLING THE MAZE', line: `Hour ${h.toFixed(1)}. The pieces spread down every corridor and fuse into one organism.`, action: end };
+          return { phase: 'FILLING THE MAZE', line: `Hour ${h.toFixed(1)}, ${pieces}. You may put the food on the glowing exits now (${this.blocksPlaced.size} of 2), or wait as the paper did; the clock stops at hour 4.`, action: end };
+        }
         const ml = this.mazeLive;
         const hf = hours(look, sim.stepIndex - this.foodStep);
         if (!ml) return { phase: 'FOOD IN', line: 'Both blocks are in. Tubes that carry the flow between them start to thicken.', action: end };
@@ -456,9 +567,9 @@ export class LevelRun {
       case 'highways': {
         const lv = this.live;
         const n = this.kind === 'tokyo' ? 36 : this.map?.nodes.length ?? 0;
-        if (!lv) return { phase: 'SPREADING', line: `Hour ${h.toFixed(1)}. The plasmodium spreads over the land from ${this.kind === 'tokyo' ? 'Tokyo' : 'the capital'} and keeps off the light.${this.kind === 'tokyo' ? ` You may lay ${LIGHT_STROKES - this.lightUsed} more strokes of light with the projector, as mountains it must go round.` : ''}`, action: end };
-        const left = LIGHT_STROKES - this.lightUsed;
-        const tail = this.kind === 'highways' && lv.f1 !== undefined ? `, motorway match ${fmt2(lv.f1)}` : this.kind === 'tokyo' ? `. Light strokes left: ${left} of ${LIGHT_STROKES}` : '';
+        if (!lv) return { phase: 'SPREADING', line: `Hour ${h.toFixed(1)}. The plasmodium spreads over the land from ${this.kind === 'tokyo' ? 'Tokyo' : 'the capital'} and keeps off the light.${this.kind === 'tokyo' ? ` You may lay ${LIGHT_STROKES - this.lightUsed} more strokes of light with the projector, as mountains it must go round.` : ` You may lay ${HIGHWAY_STROKES - this.lightUsed} more strokes of light, to close a pass or guard a coast.`}`, action: end };
+        const left = this.lightBudget - this.lightUsed;
+        const tail = this.kind === 'highways' ? `${lv.f1 !== undefined ? `, motorway match ${fmt2(lv.f1)}` : ''}. Light strokes left: ${left} of ${HIGHWAY_STROKES}` : `. Light strokes left: ${left} of ${LIGHT_STROKES}`;
         if (steps >= this.budget * 0.85) return { phase: 'CONVERGED', line: `Hour ${h.toFixed(1)}. ${lv.reached} of ${n} linked. TL ${fmt2(lv.tl)}, MD ${fmt2(lv.md)}, FT ${fmt2(lv.ft)}${tail}.`, action: end };
         return { phase: 'CONSOLIDATION', line: `Hour ${h.toFixed(1)}. Tubes with flow thicken, the rest are pruned. ${lv.reached} of ${n} linked, TL ${fmt2(lv.tl)}${tail}.`, action: end };
       }
@@ -502,7 +613,16 @@ export class LevelRun {
         const j = judgeLab(this.kind, meta, this.params);
         metrics = j.metrics;
         const live = await look.analyzeNow().catch(() => null);
-        rec.lab = { ...j.lab, panels: labPanels(j.lab.lanes, meta, live?.graph ?? null) };
+        while (this.snapping) await new Promise((r) => setTimeout(r, 30));
+        if (this.snaps.length === 0) this.snaps.push({ step: -1, hrefs: {} });
+        await this.snap();
+        const kind = this.kind;
+        if (kind === 'haste') rec.lamp = this.chosen()?.name.toLowerCase() ?? '6600 lux, as in the paper';
+        rec.lab = {
+          ...j.lab, panels: labPanels(j.lab.lanes, meta, live?.graph ?? null),
+          tiles: labTiles(kind, meta, this.params, j.lab.lanes, this.snaps, this.startStep),
+          chart: labChart(kind, meta, this.params, j.lab.lanes, step - this.startStep),
+        };
         console.info(`[level] ${this.kind}`, j.lab.detail);
       } else {
         const run = look.run!;
@@ -538,7 +658,7 @@ export class LevelRun {
           const m = measureHighways(th.grid, map, highwaysOptions(this.params));
           graph = m.graph;
           metrics = { pass: res.passed, 'net.tl': m.score.tl, 'net.md': m.score.md, 'net.ft': m.score.ft, 'net.connected': m.score.connected, water: m.waterFraction, oatsReached: m.reached, 'similarity.f1': m.similarity.f1 };
-          rec.reached = m.reached; rec.water = m.waterFraction; rec.similarity = m.similarity.f1;
+          rec.reached = m.reached; rec.water = m.waterFraction; rec.similarity = m.similarity.f1; rec.lightStrokes = this.lightUsed;
           refs = { ...refs, 'real.tl': map.roads.metrics.tl, 'real.md': map.roads.metrics.md, 'real.ft': map.roads.metrics.ft };
           console.info('[level] highways', res.detail);
         }
@@ -580,6 +700,63 @@ export class LevelRun {
     return n > 0 && on / n >= 0.7;
   }
 
+  /**
+   * Fig. 1a: photographs the first lane of every lane group (the lanes the plate shows) from a thickness
+   * readback, as warm ink on transparent PNGs (the plate draws them on its paper).
+   */
+  private async snap(): Promise<void> {
+    if (this.snapping) return;
+    this.snapping = true;
+    const sim = this.look.sim;
+    const step = sim.stepIndex;
+    const hrefs: Record<number, string | null> = {};
+    try {
+      const th = await sim.readThickness(4, true);
+      const side = Math.max(1, Math.round(Number(this.params.lanes) || 1));
+      const lanes = [...new Set((this.look.run?.laneGroups ?? []).map((g) => g.lanes[0]).filter((l): l is number => typeof l === 'number'))];
+      // Each lane is exposed for its own tubes (a thin mold under the lamp would vanish on a shared scale).
+      const tile = th.w / side;
+      for (const l of lanes) {
+        const vals: number[] = [];
+        const x0 = Math.floor((l % side) * tile); const y0 = Math.floor(Math.floor(l / side) * tile);
+        for (let y = 0; y < Math.floor(tile); y += 2) for (let x = 0; x < Math.floor(tile); x += 2) { const v = th.grid[(y0 + y) * th.w + x0 + x] ?? 0; if (v > 0) vals.push(v); }
+        vals.sort((a, b) => a - b);
+        const scale = Math.max(1e-6, vals[Math.floor(vals.length * 0.97)] ?? 1);
+        hrefs[l] = laneImage(th.grid, th.w, l, side, scale);
+      }
+    } catch (e) {
+      console.warn('dish photograph failed', e);
+    } finally {
+      this.snaps.push({ step, hrefs });
+      this.snapping = false;
+    }
+  }
+
   /** Keeps the latest maze graph for the plate (from the worker's measure). */
   noteGraph(g: Graph | null): void { if (g) this.lastGraph = g; }
+}
+
+/** One lane of a thickness grid as a PNG data URL: warm ink whose opacity follows the tube thickness. */
+function laneImage(grid: Float32Array, w: number, lane: number, side: number, scale: number): string | null {
+  if (typeof document === 'undefined') return null;
+  const tile = w / side;
+  const n = Math.max(1, Math.floor(tile));
+  const x0 = Math.floor((lane % side) * tile); const y0 = Math.floor(Math.floor(lane / side) * tile);
+  const c = document.createElement('canvas');
+  c.width = n; c.height = n;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const img = ctx.createImageData(n, n);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const v = grid[(y0 + y) * w + x0 + x] ?? 0;
+      const a = Math.min(1, Math.max(0, v / scale)) ** 0.6;
+      const i = (y * n + x) * 4;
+      // The plate's warm ink (#A8661A), darker where the tube is thick.
+      img.data[i] = Math.round(168 - 60 * a); img.data[i + 1] = Math.round(102 - 40 * a); img.data[i + 2] = Math.round(26 - 10 * a);
+      img.data[i + 3] = Math.round(255 * Math.min(1, a * 1.15));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c.toDataURL('image/png');
 }
