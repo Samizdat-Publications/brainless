@@ -17,6 +17,14 @@ import type { Params } from './params.ts';
 import { S_STEP, S_ALIVE, S_FOOD_FIRST, S_LANE_CONTACT, S_WORDS, NO_STEP, MAX_FOOD } from './kernels.ts';
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+/**
+ * How the flow accumulation (upstream occupied half-res cells, which sets vein strength G) scales with the
+ * cell size: k^FLOW_EXP fewer cells upstream at the coarse size. 2 if the colonized area were all sheet,
+ * 1 if it were all tubes one cell wide; measured against the full dish (D-023).
+ */
+export let FLOW_EXP = 2;
+/** QA: tries another flow exponent. */
+export function setFlowExp(e: number): void { FLOW_EXP = e; }
 /** A per-step fraction applied n times as often (n can be below 1). */
 const perStep = (x: number, n: number) => 1 - Math.pow(1 - clamp01(x), n);
 
@@ -73,7 +81,7 @@ export function scaleParams(p: Readonly<Params>, k: number): Params {
   // starvation death per check is starveRate * excess * growthEvery: keep the chance per check, times gi
   q.starveRate = p.starveRate * (ge / ge2) * gi;
   // flow accumulation counts half-res cells, k^2 fewer upstream of any point
-  q.guideRef = p.guideRef / m;
+  q.guideRef = p.guideRef / Math.pow(k, FLOW_EXP);
   // mass: a coarse agent bites k^2 times as much per step, k times as often per sim second
   q.eatRate = p.eatRate * m * t;
   q.massPerNutrient = p.massPerNutrient / m;
@@ -127,9 +135,9 @@ const FIELD_RULES: Record<string, { mode: Mode; scale?: (r: number, ts: number) 
   // first-colonized step stamps: the earliest arrival in a block going down, through sim seconds
   colonized: { mode: 'min0', stamp: true },
   // flow (upstream half-res cells): k^2 fewer cells upstream at the coarse size; going up a trunk widens by k
-  flux: { mode: 'max', scale: (r) => (r < 1 ? r * r : r) },
-  accA: { mode: 'max', scale: (r) => (r < 1 ? r * r : r) },
-  accB: { mode: 'max', scale: (r) => (r < 1 ? r * r : r) },
+  flux: { mode: 'max', scale: (r) => Math.pow(r, FLOW_EXP) },
+  accA: { mode: 'max', scale: (r) => Math.pow(r, FLOW_EXP) },
+  accB: { mode: 'max', scale: (r) => Math.pow(r, FLOW_EXP) },
   colonyGrid: { mode: 'max' },
   barrier: 'keep',
   dep: 'zero', count: 'zero', foodGrid: 'zero', solver: 'zero', solverKeep: 'zero', dye: 'zero', dyeB: 'zero', dyeVx: 'zero', dyeVy: 'zero',

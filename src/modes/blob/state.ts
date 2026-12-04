@@ -18,6 +18,7 @@ import { neverDiesCheck, statusOf, type BlobStatus } from './rules.ts';
 import { TimelapsePlayer, nextRender, timelapseFrames, type FrameSource, type KeyframeStore } from './timelapse.ts';
 import { TIMELAPSE_FPS, canRecordMp4, encodeFrames, fadeAt, timelapseActive, type TimelapseFormat } from '../../app/timelapse.ts';
 import { fitEven } from '../../core/recorder/index.ts';
+import { setFlowExp } from '../../sim/physarum/rescale.ts';
 import { createVoPlayer, stinger, type VoPlayer } from '../../audio/index.ts';
 export type { BlobStatus } from './rules.ts';
 
@@ -313,8 +314,6 @@ async function applyAway(l: Look): Promise<void> {
   bl.phase.value = 'away';
   dropReplay();
   bl.catchup.value = { phase: 'prepare', simDone: 0, simTotal: simAway, elapsedMs: 0, k: 2 };
-  const draw = l.minDrawInterval;
-  l.minDrawInterval = 0.5; // the dish behind the card redraws twice a second while the GPU is busy
   let res: CatchUpResult;
   try {
     await pumpIdle();
@@ -330,7 +329,7 @@ async function applyAway(l: Look): Promise<void> {
     bl.catchup.value = null; bl.phase.value = 'live';
     showToast('The time away could not be simulated; the Blob carries on from where you left it.');
     return;
-  } finally { l.minDrawInterval = draw; }
+  }
   lastRelaxSim = l.sim.simSeconds;
   lastStatus = readStatus(l); lastLabelStep = l.sim.lastLabelingStep;
   bl.status.value = lastStatus; bl.alive.value = l.sim.aliveTotal; bl.simSeconds.value = l.sim.simSeconds;
@@ -690,13 +689,23 @@ async function catchUpProbe(ms: number, k: number): Promise<Record<string, unkno
   bl.phase.value = 'away';
   try {
     await pumpIdle();
-    const r = await catchUp({ look: l, sim: l.sim, sinceWake: sinceWake(l), log: () => {}, k, frames: 0 }, ms);
+    const trace: number[][] = [];
+    let nextT = 0;
+    const r = await catchUp({
+      look: l, sim: l.sim, sinceWake: sinceWake(l), log: () => {}, k, frames: 0,
+      trace: (sim, m) => {
+        if (sim.simSeconds < nextT) return;
+        nextT = sim.simSeconds + 1800;
+        const budget = sim.tracker.colonies.reduce((a, c) => a + c.massBudget, 0);
+        trace.push([sim.simSeconds / 3600, sim.aliveTotal * m, budget * m, sim.food.reduce((a, f) => a + f.P + f.C, 0)]);
+      },
+    }, ms);
     const th = await l.sim.readThickness(8, true);
     let cov = 0; for (const v of th.grid) if (v > 0.15) cov++;
     return {
       k, wallMs: r.wallMs, simulated: r.simulated, after: r.after, eaten: r.eaten, alive: l.sim.aliveTotal, coverage: cov / th.grid.length,
       food: l.sim.food.map((f) => (f.P + f.C) / (f.P0 + f.C0)), notes: r.notes.map((n) => ({ kind: n.kind, h: n.simSeconds / 3600 })),
-      grid: Array.from(th.grid), w: th.w,
+      grid: Array.from(th.grid), w: th.w, trace,
     };
   } finally { bl.phase.value = 'live'; }
 }
@@ -721,6 +730,6 @@ async function shiftLastSeen(ms: number): Promise<number | null> {
 if (typeof window !== 'undefined') {
   window.__BLOB__ = {
     bl, openBlob, nameBlob, saveNow, exportBlob, importBytes, readStatus, getScheduler: () => scheduler,
-    shiftLastSeen, leaveBlob, skipTimelapse, replayTimelapse, holdTimelapse, timelapseFrameSource, timelapseSeconds, exportAwayVideo, catchUpProbe,
+    shiftLastSeen, leaveBlob, skipTimelapse, replayTimelapse, holdTimelapse, timelapseFrameSource, timelapseSeconds, exportAwayVideo, catchUpProbe, setFlowExp,
   };
 }

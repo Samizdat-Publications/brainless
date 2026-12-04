@@ -121,15 +121,18 @@ async function main(base) {
       // The same absence on the full dish (the reference) and on the coarse dishes, from the same Blob.
       const hours = Number(arg('--hours', 24));
       const out = {};
-      for (const k of [1, 2, 4]) {
+      const ks = String(arg('--ks', '1,2,4')).split(',').map(Number);
+      if (args.includes('--flow')) await page.evaluate((e) => window.__BLOB__.setFlowExp(e), Number(arg('--flow', 2)));
+      for (const [ri, k] of ks.entries()) {
         await page.evaluate(async () => { await window.__BLOB__.importBytes(window.__QA_SNAP__); window.__APP__.hud.speed.value = 'pause'; });
         await page.waitForFunction(() => window.__BLOB__.bl.phase.value === 'live' && !window.__BLOB__.bl.busy.value, null, { timeout: 300000 });
         await sleep(500);
         const r = await page.evaluate(([ms, kk]) => window.__BLOB__.catchUpProbe(ms, kk), [(hours / 6) * 3600_000, k]);
-        out[k] = r;
+        out[`${k}${ks.indexOf(k) === ri ? '' : `#${ri}`}`] = r;
+        log(`  trace (h, agents, budget, food): ${r.trace.filter((_, i) => i % 2 === 0).map((t) => `${t[0].toFixed(1)}:${Math.round(t[1])}/${Math.round(t[2])}/${t[3].toFixed(0)}`).join(' ')}`);
         log(`k ${k}: ${(r.wallMs / 1000).toFixed(1)} s, status ${r.after}, ${r.alive} agents, eaten ${r.eaten.toFixed(1)}, coverage ${(r.coverage * 100).toFixed(2)}%, food ${r.food.map((f) => f.toFixed(2)).join(' ')}, events ${r.notes.map((n) => `${n.kind}@${n.h.toFixed(1)}h`).join(' ')}`);
       }
-      for (const k of [2, 4]) log(`k ${k} vs full: thickness correlation ${corr(out[1].grid, out[k].grid).toFixed(3)}, eaten ${out[k].eaten.toFixed(1)} vs ${out[1].eaten.toFixed(1)}, agents ${out[k].alive} vs ${out[1].alive}`);
+      for (const k of ks.filter((x) => x !== 1 && out[x])) log(`k ${k} vs full: thickness correlation ${corr(out[1].grid, out[k].grid).toFixed(3)}, eaten ${out[k].eaten.toFixed(1)} vs ${out[1].eaten.toFixed(1)}, agents ${out[k].alive} vs ${out[1].alive}`);
       writeFileSync(resolve(`qa/results/catchup-fidelity-${hours}h.json`), JSON.stringify(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ...v, grid: undefined }])), null, 2));
       return;
     }

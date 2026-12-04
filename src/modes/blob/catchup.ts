@@ -44,6 +44,8 @@ export interface CatchUpState {
   /** Sim seconds since the Blob last woke (born, revived or imported), for the never-dies grace. */
   sinceWake?: number;
   onProgress?: (p: CatchUpProgress) => void;
+  /** QA: called after every colony update with the dish and its agent multiplier (k^2). */
+  trace?: (sim: PhysarumSim, agentScale: number) => void;
   /** Wall-time budget in ms (default BLOB_CATCHUP_BUDGET_MS). */
   budgetMs?: number;
   /** Keyframes to record (default BLOB_TIMELAPSE_FRAMES; 0 = none). */
@@ -164,8 +166,14 @@ function coarseDish(device: GPUDevice, full: PhysarumSim, fullParams: readonly P
 
 const foodState = (sim: PhysarumSim) => Float32Array.from(sim.food, (f) => (f.P0 + f.C0 > 0 ? (f.P + f.C) / (f.P0 + f.C0) : 0));
 
-/** Applies the time away (see the file header). */
+/** Applies the time away (see the file header). The dish on screen redraws only twice a second meanwhile. */
 export async function catchUp(state: CatchUpState, msAway: number): Promise<CatchUpResult> {
+  const draw = state.look.minDrawInterval;
+  state.look.minDrawInterval = Math.max(draw, 0.5);
+  try { return await run(state, msAway); } finally { state.look.minDrawInterval = draw; }
+}
+
+async function run(state: CatchUpState, msAway: number): Promise<CatchUpResult> {
   const { look } = state;
   const full = look.sim;
   const device = look.device;
@@ -188,7 +196,7 @@ export async function catchUp(state: CatchUpState, msAway: number): Promise<Catc
     const sps = full.params[0]!.secondsPerStep;
     const target = full.stepIndex + Math.round(simAway / sps);
     while (full.stepIndex < target) {
-      await look.runSteps(Math.min(600, target - full.stepIndex), { keepHistory: true, onUpdate: () => keeper.after(full) });
+      await look.runSteps(Math.min(600, target - full.stepIndex), { keepHistory: true, onUpdate: () => { keeper.after(full); state.trace?.(full, 1); } });
       progress({ phase: 'run', simDone: full.simSeconds - simStart, k: 1 });
     }
   } else {
@@ -230,6 +238,7 @@ export async function catchUp(state: CatchUpState, msAway: number): Promise<Catc
       await device.queue.onSubmittedWorkDone();
       await coarse.update({ labelEverySteps: 100 });
       keeper.after(coarse);
+      state.trace?.(coarse, k * k);
       if (store && !store.full && coarse.simSeconds >= nextKf - 1) captureKf();
       const now = performance.now();
       const done = coarse.simSeconds - simStart;
