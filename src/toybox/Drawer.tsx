@@ -2,7 +2,7 @@
 // tray. Ink drawings of the toys, a laser filter picker, the tilt control, and a notebook caption
 // for the toy in hand saying what the mold senses.
 import './toybox.css';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { sfx } from '../app/sfx.ts';
 import { mode } from '../app/state.ts';
 import { Chip, Label, Tip, cx, inkFlash } from '../ui/kit/kit.tsx';
@@ -43,7 +43,9 @@ function StencilCard() {
   const as = stencil.as.value;
   return (
     <div class="bl-toy-stencil">
-      <span class="bl-toy-k">Stencil</span>
+      <Tip up text="Type a word, or upload a picture, and lay it on the agar as a line of oat crumbs (it traces them) or as light (it keeps to the dark parts). Invert swaps light and dark.">
+        <span class="bl-toy-k bl-toy-help">Stencil: a word or picture on the agar</span>
+      </Tip>
       <input class="bl-toy-word" type="text" maxLength={14} value={stencil.word.value} aria-label="Word to lay as a stencil"
         onInput={(e) => { stencil.word.value = (e.target as HTMLInputElement).value; }} />
       <div class="bl-chips">
@@ -65,8 +67,36 @@ function pick(t: ToyId): void {
   toybox.toy.value = toybox.toy.value === t ? null : t;
 }
 
+/**
+ * Docks the drawer above the tool tray at the right and bounds its height so it never reaches the
+ * top-right panels (T5: it used to open over the tray's last tiles). Re-measured on resize and while
+ * the panels above change (the stress test panel, the time-lapse card).
+ */
+function useDock(box: { current: HTMLDivElement | null }): void {
+  useEffect(() => {
+    const fit = () => {
+      const el = box.current; if (!el) return;
+      const host = el.parentElement?.getBoundingClientRect();
+      const felt = document.querySelector('.bl-tray-felt')?.getBoundingClientRect();
+      const tr = document.querySelector('.bl-topright')?.getBoundingClientRect();
+      if (!host || !felt) return;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const bottom = host.bottom - felt.top + 0.6 * rem;
+      const top = tr ? tr.bottom - host.top + 0.75 * rem : rem;
+      el.style.bottom = `${bottom}px`;
+      el.style.maxHeight = `${Math.max(6 * rem, host.height - bottom - top)}px`;
+    };
+    fit();
+    const iv = window.setInterval(fit, 400);
+    window.addEventListener('resize', fit);
+    return () => { window.clearInterval(iv); window.removeEventListener('resize', fit); };
+  }, []);
+}
+
 export function ToyDrawer() {
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => { installToybox(); }, []);
+  useDock(box);
   if (mode.value !== 'sandbox') return null;
   const open = toybox.open.value;
   const toy = toybox.toy.value;
@@ -75,7 +105,7 @@ export function ToyDrawer() {
   const count = toybox.count.value;
   const f = toybox.filter.value;
   return (
-    <div class={cx('bl-toybox', open && 'is-open')}>
+    <div ref={box} class={cx('bl-toybox', open && 'is-open', open && (toy || tilt.strength > 0) && 'has-caption')}>
       {open && (toy ? (
         <div key={toy} class="bl-toy-caption bl-card bl-paper bl-enter">
           <Label>Notebook</Label>

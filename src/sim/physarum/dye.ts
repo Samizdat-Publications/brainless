@@ -38,7 +38,7 @@ const D_MAX = 0.05;
 const PRES_THICK = 0.03;
 const PRES_GEL = 0.35;
 /** Dye in a fresh drop (render saturates near 2 in a thick tube): a drop of concentrated food colouring. */
-const DROP = 3;
+const DROP = 5;
 
 const DYE_STEP_WGSL = /* wgsl */ `
 struct DyeU {

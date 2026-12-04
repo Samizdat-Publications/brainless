@@ -176,12 +176,12 @@
 .bl-seg button:hover { background: var(--ink-08); }
 .bl-seg button.is-on { background: var(--ink); color: var(--paper); }
 
-.bl-slider { display: grid; grid-template-columns: 7.5rem 1fr 3rem; align-items: center; gap: 0.9rem; font: 400 0.95rem/1.2 var(--serif); }
+.bl-slider { display: grid; grid-template-columns: 7.5rem 1fr 3.4rem; align-items: center; gap: 0.7rem; font: 400 0.95rem/1.2 var(--serif); }
 .bl-slider input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 1.4rem; background: transparent; cursor: pointer; }
 .bl-slider input[type='range']::-webkit-slider-runnable-track { height: calc(2 * var(--u)); background: linear-gradient(90deg, var(--ink) var(--v), var(--ink-35) var(--v)); }
 .bl-slider input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 0.95rem; height: 0.95rem; margin-top: calc(-0.475rem + var(--u)); border-radius: 50%; background: var(--paper); border: calc(1.8 * var(--u)) solid var(--ink); transition: transform var(--t-fast) var(--ease); }
 .bl-slider input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.15); }
-.bl-slider .bl-mono { font-size: 0.75rem; text-align: right; color: var(--ink-60); }
+.bl-slider-v { font: 500 0.82rem/1 var(--mono); text-align: left; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- tooltips ---------- */
 .bl-tipwrap { position: relative; display: inline-flex; }

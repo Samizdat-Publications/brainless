@@ -50,6 +50,8 @@ export const hud = {
   simSeconds: signal(0),
   speed: signal<SpeedId>('10x'),
   achievedX: signal(0),
+  /** The most this dish has been measured to reach (x), or null while it has met every ask (T8 honest chips). */
+  speedCeiling: signal<number | null>(null),
   view: signal<ViewId>('macro'),
   lightBox: signal(false),
   overlays: signal<Record<PillId, boolean>>({ rail: false, mst: false, gabriel: false, rng: false, delaunay: false, light: true, labels: false }),
@@ -71,6 +73,8 @@ export const hud = {
   strain: signal('default'),
   /** A short note over the tray (null = none); cleared by the HUD after a few seconds. */
   toast: signal<string | null>(null),
+  /** Short labels pinned to the dish while an effect is active (T3): projector light, salt, dye, sugar. */
+  tags: signal<readonly { key: string; x: number; y: number; text: string; until: number }[]>([]),
   /** Sandbox stress test panel open (M5 task 9). */
   stressOpen: signal(false),
   /** M7 microscope: off, armed (pick a tube), diving in, on, or easing back out. */
@@ -82,15 +86,49 @@ export const guidance = computed(() => hud.guidanceOverride.value ?? hud.autoGui
 export const resultsSlot = signal<ComponentChildren | null>(null);
 
 // ---------- settings (persisted per browser; storage may be unavailable) ----------
-export type QualityTier = 'low' | 'medium' | 'high';
-export interface Settings { quality: QualityTier; master: number; music: number; sfx: number; reduceMotion: boolean }
-const DEFAULTS: Settings = { quality: 'high', master: 0.8, music: 0.6, sfx: 0.8, reduceMotion: false };
+export type QualityTier = 'low' | 'medium' | 'high' | 'ultra';
+/** Frame cap in frames per second (0 = uncapped, the display's own rate). */
+export type FrameCap = 0 | 30 | 60 | 120;
+export interface Settings {
+  quality: QualityTier;
+  /** 'auto' while the tier is the benchmark's pick, 'user' once the player chose one, 'default' before either. */
+  qualitySource: 'auto' | 'user' | 'default';
+  /** Median ms per frame from the last auto benchmark (null before the first run). */
+  benchMs: number | null;
+  /** Extra resolution scale on top of the tier (0.5 to 1). */
+  resScale: number;
+  frameCap: FrameCap;
+  reduceMotion: boolean;
+  /** Colorblind-safe overlay palette (Okabe and Ito hues, wider lines). */
+  colorblind: boolean;
+  master: number; music: number; sfx: number;
+}
+const DEFAULTS: Settings = { quality: 'high', qualitySource: 'default', benchMs: null, resScale: 1, frameCap: 0, reduceMotion: false, colorblind: false, master: 0.8, music: 0.6, sfx: 0.8 };
 const KEY = 'brainless.settings.v1';
+export const QUALITY_TIERS: readonly QualityTier[] = ['low', 'medium', 'high', 'ultra'];
+export const FRAME_CAPS: readonly FrameCap[] = [0, 30, 60, 120];
+
+/** Merges stored settings over the defaults, dropping anything malformed. */
+export function sanitizeSettings(raw: unknown): Settings {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const s = { ...DEFAULTS };
+  if (QUALITY_TIERS.includes(o.quality as QualityTier)) s.quality = o.quality as QualityTier;
+  if (o.qualitySource === 'auto' || o.qualitySource === 'user') s.qualitySource = o.qualitySource;
+  // Settings saved before the benchmark existed: a stored tier counts as the player's choice.
+  else if (QUALITY_TIERS.includes(o.quality as QualityTier)) s.qualitySource = 'user';
+  if (typeof o.benchMs === 'number' && Number.isFinite(o.benchMs)) s.benchMs = o.benchMs;
+  if (typeof o.resScale === 'number' && Number.isFinite(o.resScale)) s.resScale = Math.min(1, Math.max(0.5, o.resScale));
+  if (FRAME_CAPS.includes(o.frameCap as FrameCap)) s.frameCap = o.frameCap as FrameCap;
+  if (typeof o.reduceMotion === 'boolean') s.reduceMotion = o.reduceMotion;
+  if (typeof o.colorblind === 'boolean') s.colorblind = o.colorblind;
+  for (const k of ['master', 'music', 'sfx'] as const) { const v = o[k]; if (typeof v === 'number' && Number.isFinite(v)) s[k] = Math.min(1, Math.max(0, v)); }
+  return s;
+}
 
 function loadSettings(): Settings {
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (raw) return sanitizeSettings(JSON.parse(raw));
   } catch { /* private window or blocked storage: defaults */ }
   return { ...DEFAULTS };
 }
@@ -103,5 +141,13 @@ if (typeof window !== 'undefined') {
   });
 }
 
-/** Render scale per quality tier (drawing buffer against CSS pixels times devicePixelRatio). */
-export const RENDER_SCALE: Record<QualityTier, number> = { low: 0.6, medium: 0.8, high: 1 };
+/** Render scale per quality tier (drawing buffer against CSS pixels times devicePixelRatio). Ultra supersamples. */
+export const RENDER_SCALE: Record<QualityTier, number> = { low: 0.6, medium: 0.8, high: 1, ultra: 1.35 };
+/** The drawing-buffer scale the settings ask for: the tier times the resolution slider. */
+export const renderScaleOf = (s: Settings): number => RENDER_SCALE[s.quality] * s.resScale;
+
+/** True when the reduce-motion setting or the OS preference asks for it. */
+export function prefersReducedMotion(): boolean {
+  if (settings.value.reduceMotion) return true;
+  try { return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}

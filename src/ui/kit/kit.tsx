@@ -114,15 +114,19 @@ export function Segmented<T extends string>(p: { value: T; options: readonly { i
   );
 }
 
-export function Slider(p: { label: string; value: number; onInput: (v: number) => void }) {
-  const pct = Math.round(p.value * 100);
+/** Slider 0..1 (shown as a percentage), or over [min, max] with its own value label (M8: readable values beside the track). */
+export function Slider(p: { label: string; value: number; onInput: (v: number) => void; min?: number; max?: number; step?: number; format?: (v: number) => string }) {
+  const min = p.min ?? 0; const max = p.max ?? 1;
+  const pos = Math.round(((p.value - min) / (max - min)) * 1000) / 10;
+  const steps = p.step ? Math.round((max - min) / p.step) : 100;
+  const raw = Math.round(((p.value - min) / (max - min)) * steps);
   return (
     <label class="bl-slider">
       <span>{p.label}</span>
-      <input type="range" min={0} max={100} value={pct} style={{ '--v': `${pct}%` } as CSSProperties}
-        onInput={(e) => p.onInput(Number((e.currentTarget as HTMLInputElement).value) / 100)}
+      <input type="range" min={0} max={steps} value={raw} aria-valuetext={p.format ? p.format(p.value) : `${Math.round(p.value * 100)}%`} style={{ '--v': `${pos}%` } as CSSProperties}
+        onInput={(e) => p.onInput(min + (Number((e.currentTarget as HTMLInputElement).value) / steps) * (max - min))}
         onChange={() => sfx('slider')} />
-      <span class="bl-mono">{pct}</span>
+      <span class="bl-slider-v">{p.format ? p.format(p.value) : `${Math.round(p.value * 100)}%`}</span>
     </label>
   );
 }

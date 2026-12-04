@@ -25,3 +25,29 @@
 .bl-blob-when { font: 500 0.72rem/1.2rem var(--mono); color: var(--ink-60); }
 .bl-blob-panel .bl-blob-actions { justify-content: flex-start; }
 .bl-blob-foot { margin-top: 0.45rem; font: 400 0.72rem/1rem var(--mono); color: var(--ink-60); }
+
+/* While you were away: the catch-up card (real progress) and the time-lapse overlay. */
+.bl-blob-away { width: min(30rem, 100%); }
+.bl-blob-meter { height: 0.5rem; border: 1px solid var(--ink-35); border-radius: 0.25rem; background: rgba(31, 42, 68, 0.06); overflow: hidden; margin: 0.2rem 0 0.45rem; }
+.bl-blob-meter span { display: block; height: 100%; background: linear-gradient(90deg, #c98a2b, #b06a14); transition: width 160ms linear; }
+.bl-blob-meter-line { display: flex; justify-content: space-between; font: 500 0.78rem/1.1rem var(--mono); color: var(--ink-60); }
+
+.bl-tl { position: absolute; inset: 0; pointer-events: none; transition: opacity 900ms ease; }
+.bl-tl.is-easing { opacity: 0; }
+/* One notebook card, top left (where the Blob panel sits when live). */
+.bl-tl-card { position: absolute; left: 1.6rem; top: 1.6rem; width: min(27rem, calc(100% - 3.2rem)); padding: 0.72rem 1.2rem 0.9rem; transform: rotate(-0.8deg); pointer-events: auto; }
+.bl-tl-name { font: 700 1.45rem/1.7rem var(--serif); margin: 0.25rem 0 0.1rem; overflow-wrap: anywhere; }
+.bl-tl-day { font: 600 1.05rem/1.45rem var(--mono); color: var(--ink-80); letter-spacing: 0.02em; }
+.bl-tl-track { height: 3px; margin: 0.45rem 0 0.6rem; background: var(--ink-15); border-radius: 2px; overflow: hidden; }
+.bl-tl-track span { display: block; height: 100%; background: #b06a14; }
+.bl-tl-notes { border-top: 1px solid var(--ink-15); padding-top: 0.5rem; margin-bottom: 0.75rem; min-height: 3.6rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.bl-tl-note { display: grid; grid-template-columns: 6.6rem 1fr; column-gap: 0.75rem; align-items: baseline; font: 400 0.98rem/1.35rem var(--serif); color: var(--ink); animation: bl-tl-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.bl-tl-note.is-prev { color: var(--ink-60); font-size: 0.86rem; animation: none; }
+.bl-tl-note.is-empty { display: block; color: var(--ink-60); font-style: italic; animation: none; }
+.bl-tl-when { font: 500 0.72rem/1.2rem var(--mono); color: var(--ink-60); white-space: nowrap; }
+.bl-tl-actions { justify-content: flex-start; }
+@keyframes bl-tl-in { from { opacity: 0; translate: 0 -0.4rem; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .bl-tl-note { animation: none; } }
+
+/* The run HUD steps aside while the time away plays out. */
+.bl-blob-away-on [data-layer="hud"] { opacity: 0 !important; visibility: hidden; pointer-events: none !important; transition: opacity 400ms ease, visibility 0s 400ms; }

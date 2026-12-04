@@ -61,9 +61,13 @@ export const BEAD_R = 2 * MM;
 /** Contact footprint of the bead painted as wall (a sphere touches the agar near its middle third and the mold cannot squeeze under). */
 export const BEAD_WALL = 0.85;
 
-/** Sugar cube: a 10 mm cube. Dissolves over SUGAR_S sim seconds. */
-export const SUGAR_HALF = 5 * MM;
+/**
+ * Sugar cube: a small 7 mm cube (a full-size 16 mm cube dwarfed the oats on a 9 cm dish, critic r00).
+ * Dissolves over SUGAR_S sim seconds; its syrup halo then fades over SUGAR_FADE_S as the sugar soaks away.
+ */
+export const SUGAR_HALF = 3.5 * MM;
 export const SUGAR_S = 2 * 3600;
+export const SUGAR_FADE_S = 3600;
 /** Attractant added per sim step at full rate (an oat flake emits chemoEmit = 4 per food cell per update). */
 export const SUGAR_EMIT = 6;
 
@@ -93,12 +97,14 @@ export const TILT_BANDS = 32;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** Sugar: fraction dissolved at sim age t, and the emission rate (fraction of SUGAR_EMIT) at that age. */
-export function sugarState(age: number): { dissolved: number; rate: number; haloR: number; scale: number } {
+export function sugarState(age: number): { dissolved: number; rate: number; haloR: number; scale: number; glow: number } {
   const d = clamp01(age / SUGAR_S);
   // A dissolving cube loses mass faster while it is big (surface), so the rate falls with what is left.
   const left = 1 - d;
   const rate = d >= 1 ? 0 : 0.35 + 0.65 * left;
-  return { dissolved: d, rate, haloR: SUGAR_HALF * (1.3 + 1.6 * d), scale: Math.cbrt(Math.max(0, left)) };
+  // The syrup spreads to about five cube widths while it dissolves, then fades as it soaks into the agar.
+  const glow = 1 - clamp01((age - SUGAR_S) / SUGAR_FADE_S);
+  return { dissolved: d, rate, haloR: SUGAR_HALF * (1.8 + 3.4 * d + 1.0 * (1 - glow)), scale: Math.cbrt(Math.max(0, left)), glow };
 }
 
 /** Ice: what the cube is doing at sim age t (cold and wet contributions, their radius, cube scale). */

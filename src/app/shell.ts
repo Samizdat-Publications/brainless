@@ -3,10 +3,13 @@
 // tools. Public hooks for the level flow are re-exported from src/app/index.ts.
 import { effect } from '@preact/signals';
 import type { Look } from './tools.ts';
-import { ToolApplier, screenToDish, type DishPoint } from './tools.ts';
-import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, SANDBOX_TOOLS, RENDER_SCALE, hud, loading, menuPage, mode, resultsSlot, settings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
-import { AchievedMeter, adaptStepCap, simRateFor, type SpeedId } from './speed.ts';
-import { sfx, shot } from './sfx.ts';
+import { TOOL_SPEC, ToolApplier, placementProblem, screenToDish, type DishPoint } from './tools.ts';
+import { ALL_TOOLS, LINE_TOOLS, PANEL_TOOLS, SANDBOX_TOOLS, hud, loading, menuPage, mode, prefersReducedMotion, renderScaleOf, resultsSlot, settings, updateSettings, type Guidance, type Mode, type PillId, type PulseSchedule, type ToolId, type ViewId } from './state.ts';
+import { AchievedMeter, SPEEDS, adaptStepCap, ceilingFrom, simRateFor, type SpeedId } from './speed.ts';
+import { mazeWall, organismSense, petriLid, sfx, shot } from './sfx.ts';
+import { TOOL_ACTIONS, keys, keysVersion, type GameAction } from './keys.ts';
+import { keyLabel } from '../core/input/index.ts';
+import { needsBenchmark, runBenchmark, tierForMs } from './quality.ts';
 import type { AttackKind } from './stress.ts';
 import { ColonyState } from '../sim/physarum/colonies/tracker.ts';
 import { BLOB_DEFAULT_SPEED } from '../data/blob.ts';
@@ -64,12 +67,14 @@ export function getCanvas(): HTMLCanvasElement | null { return canvas; }
 export function currentExperimentId(): string | null { return currentExperiment; }
 
 /** URL params the app forwards to every dish (QA sizes, seeds). */
-const FORWARD = ['w', 'h', 'cap', 'size'];
+const FORWARD = ['w', 'h', 'cap', 'size', 'asyncpipe'];
 function dishQuery(q: string): string {
   const out = new URLSearchParams(q);
   const page = new URLSearchParams(location.search);
   for (const k of FORWARD) if (page.has(k) && !out.has(k)) out.set(k, page.get(k)!);
   out.set('results', '0');
+  // M8 S2: every dish opens on the desk; the run mode then eases the camera down into it.
+  out.set('view', 'bench');
   return out.toString();
 }
 
@@ -80,6 +85,8 @@ const STAGE_TEXT: Record<string, string> = {
   scene: 'Setting up the dish',
   assets: 'Laying out the bench',
   warm: 'Letting the culture grow',
+  compile: 'Preparing the shaders',
+  bench: 'Timing the graphics card',
   ready: 'Ready',
 };
 export const stageText = (k: string): string => STAGE_TEXT[k] ?? k;
@@ -101,10 +108,11 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
     const { startLook } = await import('../render/look.ts');
     const l = await startLook(canvas, null, {
       query: q,
-      onProgress: (stage, frac) => { loading.value = { ...loading.value, stage, frac }; },
+      // Progress only moves forward (a stage that discovers more work never pulls the bar back).
+      onProgress: (stage, frac) => { loading.value = { ...loading.value, stage, frac: Math.max(loading.value.frac, frac) }; },
     });
     l.keysEnabled = false; // the app owns the keyboard
-    l.setRenderScale(RENDER_SCALE[settings.value.quality]);
+    applyDisplaySettings(l);
     l.onFrame = (dt) => tick(l, dt);
     look = l; applier = new ToolApplier(l); currentDish = q;
     l.microscope.onChange = (s) => {
@@ -116,14 +124,21 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
     hud.strain.value = 'default';
     hud.pulse.value = { ...hud.pulse.value, running: false };
     meter.reset();
+    hud.tags.value = [];
+    loadCeiling(l);
     applyModeToLook();
     applyOverlays();
-    loading.value = { ...loading.value, frac: 1, stage: 'ready', visible: false };
+    // First run (or ?bench=1): the 3 s quality benchmark, behind the loading screen.
+    if (needsBenchmark(settings.value)) await benchmarkQuality(l, true);
+    // The caller sets the mode and starts the level, then reveal() lifts the loading screen.
+    loading.value = { ...loading.value, frac: 1, stage: 'ready' };
+    holdCamera = true;
     return l;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error(e);
-    loading.value = { ...loading.value, visible: true, error: msg };
+    // No adapter (blocked driver, a VM): the same page as a browser without WebGPU.
+    loading.value = { ...loading.value, visible: true, error: /WebGPU (is not available|adapter)/.test(msg) ? 'webgpu' : msg };
     return null;
   }
 }
@@ -134,6 +149,21 @@ export const BEAT_VIEW_SHIFT = -0.19;
 const RUN_MODES: ReadonlySet<Mode> = new Set(['experiment', 'sandbox', 'beat', 'mapgrow', 'blob']);
 export const isRunMode = (m: Mode): boolean => RUN_MODES.has(m);
 
+/**
+ * M8 S2: lifts the loading screen over a freshly loaded dish and starts the camera's ease from the desk
+ * into it. The mode is already set and the level started (that first frame can be a long one), so the
+ * move starts on a settled frame instead of being eaten by the hitch.
+ */
+let holdCamera = false;
+async function reveal(): Promise<void> {
+  if (!holdCamera && !loading.value.visible) return; // the dish was reused: nothing to lift
+  for (let i = 0; i < 2; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  loading.value = { ...loading.value, visible: false };
+  holdCamera = false;
+  applyModeToLook();
+  petriLid();
+}
+
 function applyModeToLook(): void {
   if (!look) return;
   const m = mode.value;
@@ -143,8 +173,10 @@ function applyModeToLook(): void {
   if (run && look.microscope.active) { applySpeed(); return; }
   // Beat the Mold: the dish sits right of the player's notebook map.
   look.world.viewShift = m === 'menu' ? 0.2 : m === 'beat' ? BEAT_VIEW_SHIFT : run ? 0 : 0.12;
-  if (!run) { look.world.setView('bench'); look.world.setLightBox(false); }
+  if (!run || holdCamera) { look.world.setView('bench'); look.world.setLightBox(false); }
   else { look.world.setView(hud.view.value); look.world.setLightBox(hud.lightBox.value); }
+  // Reduce motion: cut straight to the new framing instead of the eased camera move.
+  if (prefersReducedMotion()) look.world.snapCamera();
   applySpeed();
 }
 
@@ -162,16 +194,17 @@ export async function boot(c: HTMLCanvasElement): Promise<void> {
   installInput();
   effect(() => { void mode.value; void hud.speed.value; void hud.view.value; void hud.lightBox.value; applyModeToLook(); });
   effect(() => { void hud.overlays.value; applyOverlays(); });
-  effect(() => { const s = RENDER_SCALE[settings.value.quality]; look?.setRenderScale(s); });
-  effect(() => { document.documentElement.classList.toggle('bl-reduce-motion', settings.value.reduceMotion); });
+  effect(() => { void settings.value; if (look) applyDisplaySettings(look); });
+  effect(() => { document.documentElement.classList.toggle('bl-reduce-motion', prefersReducedMotion()); });
+  installResume();
   // Microscope armed: the HUD draws an objective reticle in place of the pointer.
   effect(() => { if (canvas) canvas.style.cursor = hud.micro.value === 'pick' ? 'none' : ''; });
-  if (!('gpu' in navigator)) {
+  if (!(await webgpuUsable())) {
     loading.value = { ...loading.value, visible: true, error: 'webgpu' };
     return;
   }
   const l = await loadDish('preset=growth&seed=3&view=bench&warm=1600', 'Preparing the lab');
-  if (l) { menuPage.value = 'home'; mode.value = 'menu'; }
+  if (l) { menuPage.value = 'home'; mode.value = 'menu'; await reveal(); }
 }
 
 /** Main menu over the current dish (no reload). */
@@ -193,6 +226,7 @@ export async function startSandbox(): Promise<void> {
   hud.view.value = 'macro'; hud.lightBox.value = false;
   hud.speed.value = '10x';
   mode.value = 'sandbox';
+  if (loading.value.visible) await reveal();
 }
 
 /** Starts a registered experiment by id. Resolves false if it has no dish yet. */
@@ -209,6 +243,7 @@ export async function startExperiment(levelId: string): Promise<boolean> {
   hud.speed.value = '10x';
   mode.value = 'experiment';
   for (const cb of startCbs) cb(def.id, l);
+  await reveal();
   return true;
 }
 
@@ -235,6 +270,7 @@ export async function startBlobDish(fresh = false): Promise<Look | null> {
   hud.view.value = 'macro'; hud.lightBox.value = false;
   hud.speed.value = BLOB_DEFAULT_SPEED;
   mode.value = 'blob';
+  await reveal();
   return l;
 }
 
@@ -260,6 +296,7 @@ export async function startMapLabDish(token: string, title: string): Promise<Loo
   hud.speed.value = '100x';
   hud.overlays.value = { ...hud.overlays.value, rail: true, labels: true };
   mode.value = 'mapgrow';
+  await reveal();
   return l;
 }
 
@@ -281,6 +318,7 @@ export async function startBeatDish(run: number, region: string | null = null): 
   hud.view.value = 'macro'; hud.lightBox.value = false;
   hud.speed.value = '10x';
   mode.value = 'beat';
+  await reveal();
   return l;
 }
 
@@ -347,12 +385,53 @@ function applyOverlays(): void {
 // ---------- per-frame: clock, achieved speed, step cap, guidance ----------
 const meter = new AchievedMeter(1);
 let realT = 0; let uiClock = 0; let capClock = 0; let capFrames = 0; let guideClock = 0;
+/** Seconds the clock has run short of the ask in a row, and the best it reached meanwhile (T8). */
+let shortFor = 0; let shortBest = 0; let speedSince = 0; let lastSpeed: SpeedId = 'pause';
+
+// The measured ceiling per dish build (preset and field size), remembered so the chips are honest next time.
+const CEILING_STORE = 'brainless.speedCeiling.v1';
+function readCeilings(): Record<string, number> { try { return JSON.parse(localStorage.getItem(CEILING_STORE) ?? '{}') as Record<string, number>; } catch { return {}; } }
+const dishKey = (l: Look): string => `${l.presetName}:${l.sim.size}`;
+function loadCeiling(l: Look): void { const v = readCeilings()[dishKey(l)]; hud.speedCeiling.value = typeof v === 'number' && v > 0 ? v : null; }
+function storeCeiling(l: Look, x: number | null): void {
+  hud.speedCeiling.value = x;
+  try { const all = readCeilings(); if (x === null) delete all[dishKey(l)]; else all[dishKey(l)] = Math.round(x * 10) / 10; localStorage.setItem(CEILING_STORE, JSON.stringify(all)); } catch { /* storage off */ }
+}
+
+function learnCeiling(l: Look, dt: number): void {
+  const id = hud.speed.value;
+  if (id !== lastSpeed) { lastSpeed = id; speedSince = 0; shortFor = 0; shortBest = 0; }
+  speedSince += dt;
+  const asked = SPEEDS.find((q) => q.id === id)?.x ?? 0;
+  // Skip the first seconds after a change (the meter's window still holds the old speed) and anything
+  // while the microscope, a menu or a level setup stop holds the clock.
+  if (l.paused || asked <= 0 || speedSince < 2 || hud.micro.value !== 'off' || !isRunMode(mode.value)) { shortFor = 0; shortBest = 0; return; }
+  const x = meter.x;
+  const c = ceilingFrom(asked, x);
+  const old = hud.speedCeiling.value;
+  if (c === null) {
+    // It met the ask: a stored ceiling under this speed was stale (a busier GPU at the time).
+    if (old !== null && x > old * 1.1) storeCeiling(l, x >= 900 ? null : Math.max(old, x));
+    shortFor = 0; shortBest = 0; return;
+  }
+  shortFor += dt; shortBest = Math.max(shortBest, c);
+  // Three seconds short in a row: a real ceiling, not a stall. Rises at once, falls slowly.
+  if (shortFor >= 3) { storeCeiling(l, old === null || shortBest > old ? shortBest : old * 0.8 + shortBest * 0.2); shortFor = 0; shortBest = 0; }
+}
 
 function tick(l: Look, dt: number): void {
   realT += dt;
   meter.push(realT, l.sim.simSeconds);
   capClock += dt; capFrames++;
-  if (capClock >= 1) { l.maxSpf = adaptStepCap(l.maxSpf, capFrames / capClock); capClock = 0; capFrames = 0; }
+  if (capClock >= 1) {
+    const st = l.capStats;
+    // With GPU timestamps the look budgets steps itself (budgetSpf); the frame-rate controller is the fallback.
+    if (l.budgetSpf > 0) l.maxSpf = l.budgetSpf;
+    else l.maxSpf = adaptStepCap(l.maxSpf, capFrames / capClock, st.frames ? st.clipped / st.frames : 0);
+    st.frames = 0; st.clipped = 0; capClock = 0; capFrames = 0;
+  }
+  learnCeiling(l, dt);
+  applier?.frame();
   uiClock += dt;
   if (uiClock >= 0.1) {
     uiClock = 0;
@@ -361,25 +440,75 @@ function tick(l: Look, dt: number): void {
   }
   guideClock += dt;
   if (guideClock >= 0.5) { guideClock = 0; hud.autoGuidance.value = readPhase(l); }
+  orgClock += dt;
+  if (orgClock >= 0.25) { senseOrganism(l, orgClock); orgClock = 0; }
   for (const cb of frameCbs) cb(l, dt);
+}
+
+// ---------- M8 S7: organism sonification feed ----------
+let orgClock = 0; let orgAlive = -1; let orgSim = 0; let orgGrowth = 0;
+function senseOrganism(l: Look, dt: number): void {
+  const alive = l.sim.aliveTotal; const cap = Math.max(1, l.sim.agents.capacity);
+  const simDt = l.sim.simSeconds - orgSim; orgSim = l.sim.simSeconds;
+  const g = orgAlive > 0 && dt > 0 ? (alive - orgAlive) / Math.max(1, orgAlive) / dt : 0;
+  orgAlive = alive;
+  orgGrowth = orgGrowth * 0.7 + g * 0.3;
+  const m = mode.value;
+  const micro = hud.micro.value === 'on';
+  const closeness = !isRunMode(m) ? (m === 'menu' ? 0.35 : 0.2) : micro ? 1.3 : hud.view.value === 'macro' ? 1 : 0.6;
+  organismSense({ density: Math.min(1, alive / cap), growth: orgGrowth, rate: l.paused ? 0 : Math.max(0, simDt / dt), simSeconds: l.sim.simSeconds, closeness });
 }
 
 let lastPhase = '';
 let lastGuide: Guidance | null = null;
-/** Plain-English phase of the dish, from the colony state and the oats it has reached. */
+
+/**
+ * What the dish is doing now, from the organism the player sees (T7): which oats it is feeding on at
+ * the moment (their nutrient falling over the last sim half hour), which are eaten out, and whether
+ * its mass is growing or pulling back. The old reader counted every oat ever bitten, so it claimed
+ * "7 of 11 oats" while the network shrank to a fragment.
+ */
+interface PhaseTrack { look: Look | null; samples: { t: number; alive: number; rem: Map<number, number> }[]; peak: number }
+const track: PhaseTrack = { look: null, samples: [], peak: 0 };
+const FEED_WINDOW_S = 1800;
+
 export function readPhase(l: Look): Guidance {
   const c = l.sim.tracker.colonies[0];
   const foods = l.sim.food;
-  const eaten = foods.filter((f) => f.P + f.C < (f.P0 + f.C0) * 0.98).length;
+  const t = l.sim.simSeconds;
+  if (track.look !== l || (track.samples.length && t < track.samples[track.samples.length - 1]!.t)) { track.look = l; track.samples = []; track.peak = 0; }
+  const rem = new Map<number, number>();
+  for (const f of foods) rem.set(f.id, f.P + f.C);
+  const last = track.samples[track.samples.length - 1];
+  if (!last || t - last.t >= 60) track.samples.push({ t, alive: l.sim.aliveTotal, rem });
+  while (track.samples.length > 2 && t - track.samples[1]!.t >= FEED_WINDOW_S) track.samples.shift();
+  const old = track.samples[0]!;
+  track.peak = Math.max(track.peak * 0.999, l.sim.aliveTotal);
+  const span = t - old.t;
+  // Feeding: nutrient fell over the window. Eaten out: under 5% left. Untouched: still full.
+  const eatenOut = foods.filter((f) => f.P + f.C <= (f.P0 + f.C0) * 0.05).length;
+  const bitten = foods.filter((f) => f.P + f.C < (f.P0 + f.C0) * 0.98).length;
+  // Until there is a few sim minutes of history (a fresh dish, a dish just opened), bitten and not eaten out stands in.
+  const feeding = span >= 300
+    ? foods.filter((f) => (old.rem.get(f.id) ?? f.P0 + f.C0) - (f.P + f.C) > (f.P0 + f.C0) * 0.002 && f.P + f.C > (f.P0 + f.C0) * 0.05).length
+    : bitten - foods.filter((f) => f.P + f.C <= (f.P0 + f.C0) * 0.05 && f.P + f.C < (f.P0 + f.C0) * 0.98).length;
+  const left = foods.length - eatenOut;
+  const shrinking = span >= 600 && l.sim.aliveTotal < old.alive * 0.85 && l.sim.aliveTotal < track.peak * 0.8;
+  const mstAction = { label: 'Show the shortest network (MST)', run: () => setOverlay('mst', !hud.overlays.value.mst) };
+  const oatAction = { label: 'Drop an oat', run: () => selectTool('tweezers') };
+  const of = (n: number) => `${n} of ${foods.length} ${foods.length === 1 ? 'oat' : 'oats'}`;
   let g: Guidance;
   if (!c) g = { phase: 'SETTLING IN', line: 'The culture is on the agar. It takes a little while to start spreading.', action: { label: 'Watch the light box', run: () => toggleLightBox() } };
   else if (l.sim.aliveTotal === 0) g = { phase: 'EMPTY DISH', line: 'Nothing is alive on this agar.', action: { label: 'Back to the notebook', run: () => goToMenu() } };
   else if (c.state === ColonyState.SCLEROTIUM) g = { phase: 'SCLEROTIUM', line: 'It has dried into a dormant crust. Water will wake it within the hour.', action: { label: 'Pick up the pipette', run: () => selectTool('pipette') } };
   else if (c.state === ColonyState.DRYING) g = { phase: 'DRYING OUT', line: 'Hungry and dry, it is starting to harden. Water it now to keep it moving.', action: { label: 'Pick up the pipette', run: () => selectTool('pipette') } };
   else if (c.state === ColonyState.REVIVING) g = { phase: 'REVIVING', line: 'The water reached it. The crust is softening back into a moving plasmodium.', action: { label: 'Watch in Macro', run: () => setView('macro') } };
-  else if (eaten === 0) g = { phase: 'FORAGING', line: 'A fan-shaped front is searching the agar. It only senses food once it is close.', action: { label: 'Drop an oat', run: () => selectTool('tweezers') } };
-  else if (eaten < foods.length) g = { phase: 'LINKING FOOD', line: `It has reached ${eaten} of ${foods.length} oats and is thickening the tubes between them.`, action: { label: 'Compare with the MST', run: () => setOverlay('mst', !hud.overlays.value.mst) } };
-  else g = { phase: 'NETWORK', line: 'Every oat is linked. Tubes nobody uses are being pruned away.', action: { label: 'Open the light box', run: () => toggleLightBox() } };
+  else if (foods.length > 0 && left === 0) g = { phase: 'EATEN OUT', line: `It has eaten all ${foods.length === 1 ? 'the oat' : `${foods.length} oats`} bare and is thinning out, hunting for more. Fresh oats will draw it out again.`, action: oatAction };
+  else if (shrinking) g = { phase: 'PULLING BACK', line: feeding > 0 ? `The network is shrinking. It still feeds on ${of(feeding)} and is letting tubes to the rest wither.` : `The network is shrinking: ${eatenOut > 0 ? `${eatenOut} eaten out, ` : ''}nothing new to feed on. Fresh oats near the front will turn it round.`, action: oatAction };
+  else if (feeding === 0 && bitten === 0) g = { phase: 'FORAGING', line: 'A fan-shaped front is searching the agar. It only senses food once it is close.', action: oatAction };
+  else if (feeding === 0) g = { phase: 'SEARCHING', line: `No oat is feeding it right now${eatenOut > 0 ? ` (${eatenOut} eaten out)` : ''}. The front is spreading out to look for more.`, action: oatAction };
+  else if (feeding < left) g = { phase: 'LINKING FOOD', line: `It is feeding on ${of(feeding)} now and thickening the tubes between them.`, action: mstAction };
+  else g = { phase: 'NETWORK', line: `It feeds on every oat left (${left}). Tubes nobody uses are being pruned away.`, action: { label: 'Open the light box', run: () => toggleLightBox() } };
   // Keep the same object while nothing changed so the card does not re-render.
   const key = `${g.phase}|${g.line}`;
   if (key === lastPhase && lastGuide) return lastGuide;
@@ -399,8 +528,12 @@ let toolHook: ((tool: ToolId, p: DishPoint) => boolean) | null = null;
 /** Level scripts: handle a tool click on the dish (return true to skip the tool's default effect). */
 export function setToolHook(fn: ((tool: ToolId, p: DishPoint) => boolean) | null): void { toolHook = fn; }
 
-const TOOL_KEYS: Record<string, ToolId> = { q: 'tweezers', w: 'pipette', e: 'projector', r: 'salt', t: 'scalpel', y: 'tablets', u: 'bridge', i: 'fuse', o: 'env', p: 'strain', a: 'dye' };
+/** Key hint per tool (the HUD's tray labels); kept in step with the player's bindings (src/app/keys.ts). */
 export const TOOL_KEY_OF: Record<ToolId, string> = { tweezers: 'Q', pipette: 'W', projector: 'E', salt: 'R', scalpel: 'T', tablets: 'Y', bridge: 'U', fuse: 'I', env: 'O', strain: 'P', dye: 'A' };
+function syncToolHints(): void { void keysVersion.value; for (const t of TOOL_ACTIONS) TOOL_KEY_OF[t] = keyLabel(keys.primary(t)); }
+syncToolHints();
+keys.onChange(syncToolHints);
+const TOOL_SET: ReadonlySet<string> = new Set(TOOL_ACTIONS);
 
 // ---------- live stress test (M5 task 9): the panel hears every attack made with the tools ----------
 const attackCbs = new Set<(kind: AttackKind, simSeconds: number) => void>();
@@ -416,6 +549,14 @@ async function checkDyeLanding(l: Look, p: DishPoint): Promise<void> {
   let cov = 0;
   for (let y = Math.max(0, cy - r); y <= Math.min(w - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(w - 1, cx + r); x++) cov = Math.max(cov, grid[y * w + x] ?? 0);
   if (cov < 0.15) showToast('The dye soaked into bare agar. Drop it on the mold to watch it stream.');
+}
+/**
+ * Pins a short label to the dish at (x, y) for `seconds` of real time (T3: each effect is named while
+ * it is active). The same key replaces its label (a sugar cube keeps one label while it dissolves).
+ */
+export function tagDish(key: string, x: number, y: number, text: string, seconds = 6): void {
+  const until = performance.now() + seconds * 1000;
+  hud.tags.value = [...hud.tags.value.filter((t) => t.key !== key && t.until > performance.now()), { key, x, y, text, until }];
 }
 let toastTimer = 0;
 export function showToast(text: string): void {
@@ -469,15 +610,20 @@ function installInput(): void {
     const p = screenToDish(look, canvas, e.clientX, e.clientY);
     if (!p) { fx('flash', e.clientX, e.clientY); return; }
     // A level script may take the click instead (the maze's food blocks snap to the exits).
-    if (toolHook?.(tool, p)) { hud.toolUses.value++; sfx('drop'); fx('flash', e.clientX, e.clientY); return; }
+    if (toolHook?.(tool, p)) { hud.toolUses.value++; if (look.level === 'maze') mazeWall(); else sfx('drop'); fx('flash', e.clientX, e.clientY); return; }
+    if (tool === 'tweezers' || tool === 'tablets') {
+      const blockers = [...document.querySelectorAll('.bl-tray-felt, .bl-tray .bl-toolcard, .bl-toy-felt, .bl-toy-caption, .bl-guide, .bl-clock, .bl-topright > *')].map((el) => el.getBoundingClientRect());
+      const why = placementProblem(look, canvas, p, TOOL_SPEC[tool].radius, blockers);
+      if (why) { showToast(why); fx('flash', e.clientX, e.clientY); return; }
+    }
     canvas.setPointerCapture(e.pointerId);
     active = { tool, last: p, start: p, sx: e.clientX, sy: e.clientY, id: e.pointerId };
     if (!LINE_TOOLS.has(tool)) {
       applier.tabletIndex = hud.tabletRatio.value;
       applier.begin(tool, p);
-      if (tool === 'dye') void checkDyeLanding(look, p).catch(() => {});
-      else if (tool === 'salt') attack('salt');
-      else if (tool === 'projector') attack('light');
+      if (tool === 'dye') { void checkDyeLanding(look, p).catch(() => {}); tagDish('dye', p.x, p.y, 'Food dye: watch it stream', 8); }
+      else if (tool === 'salt') { attack('salt'); tagDish(`salt-${hud.toolUses.value}`, p.x, p.y, 'Salt: it avoids the brine', 5); }
+      else if (tool === 'projector') { attack('light'); tagDish('light', p.x, p.y, 'Light: it pulls away', 6); }
       if ((tool === 'tweezers' || tool === 'tablets') && Object.entries(hud.overlays.value).some(([k, v]) => v && k !== 'light' && k !== 'rail' && k !== 'labels')) look.refreshProximity();
       if (tool === 'salt') shot('salt-sprinkle', 'paint');
       else sfx(tool === 'tweezers' || tool === 'tablets' ? 'drop' : 'paint');
@@ -509,27 +655,93 @@ function installInput(): void {
 
   let speedBeforePause: SpeedId = '10x';
   window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // Typing in a field (the Blob's name) takes keys, but Esc still steps back (S9).
+    if (e.target instanceof HTMLInputElement) { if (e.key !== 'Escape') return; e.target.blur(); }
     const m = mode.value;
+    if (keyCapture && e.key !== 'Escape') return; // the settings page is listening for a new key
     if (e.key === 'Escape') {
+      if (keyCapture) return;
       if (hud.micro.value !== 'off') { exitMicroscope(); sfx('page'); return; }
       if (isRunMode(m) && hud.tool.value) { hud.tool.value = null; return; }
       if (m === 'menu' && menuPage.value !== 'home') { menuPage.value = 'home'; sfx('page'); return; }
       if (m !== 'menu' && m !== 'boot') { goToMenu(); sfx('page'); }
       return;
     }
-    if (!isRunMode(m)) return;
-    const k = e.key.toLowerCase();
-    if (k === '1') setView('bench');
-    else if (k === '2') setView('macro');
-    else if (k === '3' || k === 'm') toggleMicroscope();
-    else if (k === 'l') toggleLightBox();
-    else if (e.key === ' ') {
+    if (!isRunMode(m) || keyCapture) return;
+    const a: GameAction | null = keys.actionFor(e.key);
+    if (!a) return;
+    if (a === 'viewBench') setView('bench');
+    else if (a === 'viewMacro') setView('macro');
+    else if (a === 'microscope') toggleMicroscope();
+    else if (a === 'lightBox') toggleLightBox();
+    else if (a === 'pause') {
       e.preventDefault();
       if (hud.speed.value === 'pause') setSpeed(speedBeforePause);
       else { speedBeforePause = hud.speed.value; setSpeed('pause'); }
-    } else if (TOOL_KEYS[k]) selectTool(TOOL_KEYS[k]!);
+    } else if (TOOL_SET.has(a)) selectTool(a as ToolId);
     else return;
     sfx('tick');
+  });
+}
+
+// ---------- M8 settings: display, quality benchmark, key capture ----------
+/** Render scale, frame cap and overlay palette from the settings, on the live dish. */
+function applyDisplaySettings(l: Look): void {
+  const s = settings.value;
+  l.setRenderScale(renderScaleOf(s));
+  l.minFrameMs = s.frameCap > 0 ? 1000 / s.frameCap : 0;
+  l.setOverlayPalette(s.colorblind ? 'colorblind' : 'default');
+}
+
+export const benchState = { running: false };
+/**
+ * The 3 s quality benchmark (STUDIO_PIPELINE 6.4) on the live dish: times whole frames (sim, gel,
+ * scene, post, awaited on the GPU) at the High scale and picks Low, Medium, High or Ultra. During
+ * loading it reports into the loading screen; from the settings page it runs over the menu.
+ */
+export async function benchmarkQuality(l: Look | null = look, inLoading = false): Promise<number | null> {
+  if (!l || benchState.running) return null;
+  benchState.running = true;
+  try {
+    const ms = await runBenchmark(l, 3, (f) => { if (inLoading) loading.value = { ...loading.value, stage: 'bench', frac: 0.97 + 0.025 * f }; });
+    if (ms !== null) updateSettings({ benchMs: ms, quality: tierForMs(ms), qualitySource: 'auto' });
+    return ms;
+  } finally {
+    benchState.running = false;
+    applyDisplaySettings(l);
+  }
+}
+
+/** True when WebGPU can run here (?nogpu=1 forces the unavailable page for QA). */
+async function webgpuUsable(): Promise<boolean> {
+  if (new URLSearchParams(location.search).get('nogpu') === '1') return false;
+  const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
+  if (!gpu) return false;
+  try { return !!(await gpu.requestAdapter({ powerPreference: 'high-performance' })); } catch { return false; }
+}
+
+/** While the settings page waits for a new key, the game ignores the keyboard. */
+let keyCapture = false;
+export function setKeyCapture(on: boolean): void { keyCapture = on; }
+
+// ---------- M8 S8: tab-away and refocus ----------
+/**
+ * Hidden tabs get no animation frames, so the dish simply stops (the frame step is clamped to 0.1 s and
+ * the audio context suspends). On return: the achieved-speed meter restarts (no spike from the gap),
+ * the canvas is re-fitted (the window may have changed size meanwhile) and the camera and speed are
+ * re-applied. Counts are kept for QA.
+ */
+export const resumeStats = { hidden: 0, shown: 0, lastHiddenMs: 0 };
+function installResume(): void {
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); resumeStats.hidden++; organismSense(null); return; }
+    resumeStats.shown++;
+    resumeStats.lastHiddenMs = hiddenAt ? performance.now() - hiddenAt : 0;
+    meter.reset();
+    orgAlive = -1;
+    window.dispatchEvent(new Event('resize'));
+    applyModeToLook();
   });
 }

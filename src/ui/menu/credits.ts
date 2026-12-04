@@ -23,6 +23,13 @@ export const CREDITS: readonly CreditGroup[] = [
     ],
   },
   {
+    heading: 'Sound and voice',
+    items: [
+      { what: 'Music, lab ambience, sound effects and the PI voice memos', who: 'ElevenLabs music, sound and voice design models; the PI is an original designed voice', licence: 'Generated for this game' },
+      { what: 'The sound of the mold (gel crackle, streaming swell, retraction rustle)', who: 'Synthesized live in the browser with the Web Audio API', licence: 'Original' },
+    ],
+  },
+  {
     heading: 'Type',
     items: [
       { what: 'Literata', who: 'TypeTogether for Google Fonts', licence: 'SIL Open Font License 1.1', url: 'github.com/googlefonts/literata' },
@@ -42,6 +49,10 @@ export const CREDITS: readonly CreditGroup[] = [
       { what: 'three.js', who: 'three.js authors', licence: 'MIT' },
       { what: 'Preact and Preact Signals', who: 'Preact team', licence: 'MIT' },
       { what: 'Delaunator', who: 'Mapbox', licence: 'ISC' },
+      { what: 'Mediabunny (MP4 time-lapses)', who: 'Vanilagy', licence: 'MPL 2.0' },
+      { what: 'gifenc (GIF time-lapses)', who: 'Matt DesLauriers', licence: 'MIT' },
+      { what: 'fflate (saves and snapshots)', who: 'Arjun Barrett', licence: 'MIT' },
+      { what: 'Fontsource packaging of the typefaces', who: 'Fontsource contributors', licence: 'MIT' },
     ],
   },
 ];

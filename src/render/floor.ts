@@ -204,9 +204,15 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const sigmaDye = vec3(1.9, 1.25, 0.12);
     const dyeOd = dyeC.mul(od.add(0.25)).mul(U.dyeStrength);
     const Tdye = exp(sigmaDye.mul(dyeOd).negate());
-    const inkAmt = float(1).sub(exp(dyeOd.mul(-1.6)));
-    const ink = vec3(...lin(0x2a58d0).toArray()).mul(exp(od.mul(-0.45)));
+    // Seen from above, food colouring reads by its concentration more than by the tube's depth: even a
+    // dilute smear in a thin tube is plainly blue (critic r00: "no visible ink"). dyeVis saturates by
+    // about a tenth of a fresh drop, so the ink stays readable as it spreads along the network.
+    const dyeVis = float(1).sub(exp(dyeC.mul(-6.0)));
+    const inkAmt = max(float(1).sub(exp(dyeOd.mul(-1.6))), dyeVis.mul(0.9));
+    const ink = vec3(...lin(0x1f4fe0).toArray()).mul(exp(od.mul(-0.35)));
     const albedoGel = mix(mix(through, body, opacity).mul(mix(vec3(1.0), Tdye, 0.5)), ink, inkAmt.mul(gelAmt));
+    // A faint blue lift so the ink holds its hue under the warm lamp and the tone map (not on the light box).
+    const inkGlow = vec3(...lin(0x2f6cff).toArray()).mul(dyeVis.mul(gelAmt).mul(0.16)).mul(float(1).sub(U.lightBox));
     // Flat plastic film: milky, a little lighter than the agar it covers.
     const albedo = mix(albedoGel, agarCol.mul(vec3(1.22, 1.25, 1.25)), plastic.mul(0.55));
 
@@ -240,11 +246,15 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox));
     // Light pool: light falling on clear agar lights the agar and the surface below it. Warm
     // white, strongest in the core; dimmed under the light box (the backlight swamps it).
-    const poolCol = vec3(...lin(0xfff0d8).toArray());
-    const pool = poolCol.mul(lit.mul(lit).mul(0.16).add(lit.mul(0.05))).mul(float(1).sub(U.lightBox.mul(0.75)));
+    // A projector throws a crisp-edged pool of cool white light (critic r00: the soft warm ramp read as a
+    // beige smudge): a sharp core, a little spill outside it, and a faint brighter rim at the edge.
+    const poolCol = vec3(...lin(0xf3f5ff).toArray());
+    const core = smoothstep(0.42, 0.58, lit);
+    const rimL = smoothstep(0.3, 0.5, lit).mul(float(1).sub(smoothstep(0.5, 0.72, lit)));
+    const pool = poolCol.mul(core.mul(0.45).add(rimL.mul(0.15)).add(lit.mul(0.03))).mul(float(1).sub(U.lightBox.mul(0.75)));
     // Plastic catches a broad lamp sheen of its own.
     const filmSheen = lampLin.mul(pow(nh, float(24))).mul(plastic).mul(0.1).mul(float(1).sub(U.lightBox));
-    return { albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen) };
+    return { albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen).add(inkGlow) };
   };
 
   const r = shade();

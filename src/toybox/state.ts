@@ -3,8 +3,8 @@ import { signal } from '@preact/signals';
 import type { FilterId, TiltDir, ToyId } from './toys.ts';
 
 export const toybox = {
-  /** Drawer open (Sandbox only). */
-  open: signal(true),
+  /** Drawer open (Sandbox only). Starts closed: only its lid shows above the tray (critic r00). */
+  open: signal(false),
   /** Toy in hand, or null. Picking up a tray tool puts the toy down, and the other way round. */
   toy: signal<ToyId | null>(null),
   /** Laser filter. */
