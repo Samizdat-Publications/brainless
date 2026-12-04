@@ -1,0 +1,396 @@
+{
+  "critic": "claude",
+  "round": "r00",
+  "date": "2026-12-04",
+  "commit": "1b519bf",
+  "rubric": "v1",
+  "model": "claude (subagent, contact sheets)",
+  "tours": [
+    {
+      "tour": "level",
+      "result": {
+        "scores": {
+          "visual": 5,
+          "clarity": 4,
+          "polish": 3,
+          "motion": 4,
+          "ui": 5,
+          "first": 5,
+          "audio": null,
+          "buy": 4
+        },
+        "overall": 44,
+        "summary": "The brief and results plates look like a handsome lab notebook, but the actual run is let down by stamped, artificial-looking slime, placeholder food blocks and a results page whose numbers contradict each other and leak developer text. The player stalls for half a minute at the food step and the network then collapses to one tube in about one sim hour, which makes the gold medal feel unearned. Frame pacing cannot be judged from contact sheets, but the 01:04 to 01:08 collapse reads as a jump.",
+        "issues": [
+          {
+            "id": "results-debug-text",
+            "severity": "major",
+            "where": "level-03-results.png",
+            "what": "Footer of the results plate reads 'scored by the same detector the QA harness runs', developer text shown to players.",
+            "fix": "Remove the line or rewrite it as player-facing copy about how the tube is measured."
+          },
+          {
+            "id": "results-numbers-contradict",
+            "severity": "major",
+            "where": "level-03-results.png",
+            "what": "Path ratio 'you 0.95' says your tube (102 mm) is shorter than the shortest possible route (107 mm); Hours shows 'you 1.0' vs paper 8.0 yet the PI says 'right on the paper's eight-hour schedule'; the medal text says 95% of dead ends gone while the chart says 97%.",
+            "fix": "Compute all result figures from one source, clamp the path ratio to at least 1.00, and generate the PI line and medal text from those same values."
+          },
+          {
+            "id": "results-figure-mismatch",
+            "severity": "major",
+            "where": "level-03-results.png",
+            "what": "Fig 1a 'Your tube' takes a different route from Fig 1b 'Shortest route' and still shows leftover side stubs, yet the result claims a single shortest tube with dead ends gone.",
+            "fix": "Only award the pass when the extracted tube matches the shortest route, and draw the same route and stub state the score was computed from."
+          },
+          {
+            "id": "network-collapses-instantly",
+            "severity": "major",
+            "where": "level 01:04",
+            "what": "The full maze network at hour 4 becomes a single clean tube by hour 5 (01:08), one sim hour instead of the paper's eight, with no visible retraction in between.",
+            "fix": "Slow the pruning so dead ends visibly retract over several sim hours and the single tube appears near the published timing."
+          },
+          {
+            "id": "stamped-slime-blobs",
+            "severity": "major",
+            "where": "level 00:20",
+            "what": "At hour 0 the maze is filled with dozens of identical spiky star shaped stamps, an obviously repeated sprite rather than an organism.",
+            "fix": "Seed the maze with irregular, varied plasmodium fragments that spread and fuse organically."
+          },
+          {
+            "id": "square-slime-patches",
+            "severity": "major",
+            "where": "level 00:24",
+            "what": "Two bright rectangular patches of slime texture with hard straight edges appear at the left and bottom of the maze, and branches outside the maze are cut off at rectangle edges (level-02-run.png).",
+            "fix": "Mask the gel with soft organic boundaries and never let the simulation domain edge show as a straight cut."
+          },
+          {
+            "id": "placeholder-food-blocks",
+            "severity": "major",
+            "where": "level 01:04",
+            "what": "Food blocks appear as huge flat beige untextured rectangles that pop in and cover the slime under them.",
+            "fix": "Give the agar blocks a textured, translucent, slightly domed look with soft shadows and an animated placement."
+          },
+          {
+            "id": "food-placement-unclear",
+            "severity": "major",
+            "where": "level 00:36",
+            "what": "The player sits at '0 of 2 placed' from 00:36 to 01:00 with tweezers in hand and no visible target, then relies on the 'Place them as in the paper' button.",
+            "fix": "Highlight the two exit drop zones with a ghost block and snap the block when the cursor is near."
+          },
+          {
+            "id": "brief-text-duplicated",
+            "severity": "minor",
+            "where": "level-01-brief.png",
+            "what": "The voice memo transcript repeats the brief paragraph almost word for word, and the brief cards fully cover the dish.",
+            "fix": "Cut the transcript to the new information only and let the dish stay visible beside a smaller brief."
+          },
+          {
+            "id": "irrelevant-tools-and-overlays",
+            "severity": "minor",
+            "where": "level-02-run.png",
+            "what": "A maze experiment shows 11 tools and railway overlays (Real rail, MST, Gabriel, RNG, Delaunay, City labels) that do nothing here; Tweezers and Pipette both look selected.",
+            "fix": "Show only the tools and overlays the experiment uses and give exactly one tile a selected state."
+          },
+          {
+            "id": "audio-timer-clipped",
+            "severity": "minor",
+            "where": "level-03-results.png",
+            "what": "The PI tape timer reads '0:09 / 0:0' with the end cut off by the card edge.",
+            "fix": "Widen the result card or shrink the player row so the full duration fits."
+          },
+          {
+            "id": "placeholder-greek-letters",
+            "severity": "minor",
+            "where": "level-01-brief.png",
+            "what": "Corridors are labeled 'alpha1 and alpha2' and 'beta1 and beta2' in plain text.",
+            "fix": "Use proper Greek letters with subscripts, as in the paper."
+          },
+          {
+            "id": "stray-light-hotspot",
+            "severity": "minor",
+            "where": "level-02-run.png",
+            "what": "A bright lens flare blob sits over the upper left of the maze and washes out that corridor.",
+            "fix": "Move or dim the lamp highlight so it does not sit on the play area."
+          },
+          {
+            "id": "routes-left-grammar",
+            "severity": "minor",
+            "where": "level-03-results.png",
+            "what": "Stat box reads '1 ROUTES LEFT'.",
+            "fix": "Pluralize correctly ('1 route left')."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "maplab",
+      "result": {
+        "scores": {
+          "visual": 6,
+          "clarity": 5,
+          "polish": 5,
+          "motion": 6,
+          "ui": 6,
+          "first": 6,
+          "audio": null,
+          "buy": 5
+        },
+        "overall": 55,
+        "summary": "Map Lab is the most convincing mode: the picker is clear and watching the mold grow a road-like network over Ohio is genuinely interesting. It is undermined by a jagged road overlay, a headline score that silently drops from 67% to 51% while a different 'judged' score is quoted, and a poster export that never shows the poster. Motion looks steady between frames, but smoothness cannot be judged from stills.",
+        "issues": [
+          {
+            "id": "score-drops-confusingly",
+            "severity": "major",
+            "where": "maplab 01:12",
+            "what": "The big number falls from 67% to 51% while the text below still says 'Judged on day one: 67%', so the player cannot tell which score counts.",
+            "fix": "Show the judged day-one score as the headline and the live value as a smaller secondary figure."
+          },
+          {
+            "id": "poster-never-shown",
+            "severity": "major",
+            "where": "maplab 01:24",
+            "what": "Clicking Poster only shows 'Printing the poster' and a toast 'Poster saved: a 3600 by 4800 pixel plate'; the player never sees what was exported.",
+            "fix": "Open a preview of the poster with a save and share option before or after writing the file."
+          },
+          {
+            "id": "jagged-road-overlay",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "The Motorways overlay is drawn as stair-stepped, aliased double grey lines that look like a low resolution raster.",
+            "fix": "Render real roads as smoothed antialiased vector polylines."
+          },
+          {
+            "id": "speed-cap-misleading",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "1000x is selected but the label says 'running at 73x (capped)'.",
+            "fix": "Disable or relabel speeds the simulation cannot reach, or explain the cap once in a tooltip."
+          },
+          {
+            "id": "hour-mismatch",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "Clock reads Hour 28:56 while the panel says 'Now, at hour 26', and later Hour 46 vs 'hour 47'.",
+            "fix": "Drive the panel text from the same clock value and rounding as the sim time display."
+          },
+          {
+            "id": "unexplained-jargon",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "Cost, Travel and Fault tol. columns and MST, Gabriel, RNG, Delaunay overlays are never explained to a newcomer.",
+            "fix": "Add one line hover explanations and say whether lower or higher is better for each column."
+          },
+          {
+            "id": "map-reads-as-shadow",
+            "severity": "minor",
+            "where": "maplab 00:32",
+            "what": "Ohio is a soft dark silhouette with blurred edges on a pale disc and reads more like a shadow than a map; the southern part has no towns at all.",
+            "fix": "Add a crisp state outline and faint geography so the region reads clearly."
+          },
+          {
+            "id": "irrelevant-tool-tray",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "All 11 bench tools stay in the tray in Map Lab, with Projector, Salt and Scalpel highlighted for no stated reason.",
+            "fix": "Trim the tray to the tools that matter for map runs and explain any highlighted tile."
+          },
+          {
+            "id": "loading-card",
+            "severity": "minor",
+            "where": "maplab 00:28",
+            "what": "A small loading card on a blank dark screen interrupts the flow between picking a region and the dish.",
+            "fix": "Transition straight from the picker into the dish with an in-scene loading effect."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "menu",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 6,
+          "polish": 5,
+          "motion": 5,
+          "ui": 7,
+          "first": 5,
+          "audio": null,
+          "buy": 5
+        },
+        "overall": 57,
+        "summary": "The lab notebook menu over a lamplit desk with a live dish is a strong, distinctive look and the text is crisp. The first ten seconds are a tiny loading card on an empty dark screen, a 'LATER BUILD' placeholder is visible on the contents page, and the hero organism visibly withers away while you browse. Transitions between pages cannot be judged from contact sheets.",
+        "issues": [
+          {
+            "id": "long-cold-loading-card",
+            "severity": "major",
+            "where": "menu 00:00",
+            "what": "For about 10 seconds the screen is a small 'Preparing the lab' card centered on a blank dark background.",
+            "fix": "Show the desk scene immediately and load the culture in the background, or shorten and dress the loading screen."
+          },
+          {
+            "id": "later-build-placeholder",
+            "severity": "major",
+            "where": "menu-01-title.png",
+            "what": "The Blob entry carries a 'LATER BUILD' tag, an unfinished-feature placeholder on the main menu.",
+            "fix": "Hide unfinished modes or present them as a clearly designed 'coming soon' state."
+          },
+          {
+            "id": "title-culture-withers",
+            "severity": "major",
+            "where": "menu-03-experiments.png",
+            "what": "The dish labeled 'culture on the bench: hour 0' starts as a full starburst and by hour 9 has shrunk to a few faint squiggles, so the menu's hero organism looks like it is dying.",
+            "fix": "Keep the title culture in a healthy looping state, or feed it so the network keeps growing while the menu is open."
+          },
+          {
+            "id": "second-loading-card",
+            "severity": "minor",
+            "where": "menu 01:16",
+            "what": "Starting an experiment drops back to the same small loading card on a blank screen.",
+            "fix": "Use an in-scene transition such as a camera move to the bench."
+          },
+          {
+            "id": "credits-cramped",
+            "severity": "minor",
+            "where": "menu 00:52",
+            "what": "Credits are tiny monospace columns, and scrolled text ('and ETOPO1') slides under the header with no mask.",
+            "fix": "Use larger type with clear sections and clip scrolling content below the page header."
+          },
+          {
+            "id": "experiment-list-inconsistent",
+            "severity": "minor",
+            "where": "menu-03-experiments.png",
+            "what": "Subtitles mix descriptions and author lists, 'It Saw That Coming' sits at the page edge with a scrollbar, and nothing shows which experiments are done or medaled.",
+            "fix": "Use one subtitle style, fit the list or page it, and show completion and medal state per row."
+          },
+          {
+            "id": "settings-thin",
+            "severity": "minor",
+            "where": "menu-02-settings.png",
+            "what": "Settings offer only quality, volumes and reduce motion, with slider values in very faint grey far from the sliders.",
+            "fix": "Add display, resolution and key binding options and give values readable contrast next to each slider."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "sandbox",
+      "result": {
+        "scores": {
+          "visual": 5,
+          "clarity": 3,
+          "polish": 3,
+          "motion": 5,
+          "ui": 4,
+          "first": 5,
+          "audio": null,
+          "buy": 4
+        },
+        "overall": 42,
+        "summary": "The opening starburst is attractive, but the sandbox quickly turns confusing: the organism shrinks to thin fragments while the status claims it is thickening tubes between 7 of 11 oats, toys leave unexplained grey smudges, and the light box view shows no slime at all. Panels and tooltips overlap each other and the tray. Motion between frames looks steady but cannot really be judged.",
+        "issues": [
+          {
+            "id": "status-contradicts-visual",
+            "severity": "major",
+            "where": "sandbox-02-grown.png",
+            "what": "The status says 'It has reached 7 of 11 oats and is thickening the tubes between them' while the network is visibly shrinking into a few thin, disconnected strands and a small loop.",
+            "fix": "Base the status line on the visible network and keep the organism healthy and growing toward food in free play."
+          },
+          {
+            "id": "lightbox-shows-no-slime",
+            "severity": "major",
+            "where": "sandbox-03-lightbox.png",
+            "what": "In the light box view the dish shows oats and beads on a white plate but no visible slime network at all.",
+            "fix": "Render the plasmodium in bench and light box views with enough contrast to read at that scale."
+          },
+          {
+            "id": "toybox-overlaps-tray",
+            "severity": "major",
+            "where": "sandbox-01-start.png",
+            "what": "The open toy box panel covers the right end of the tool tray, clipping the Strains tile.",
+            "fix": "Dock the toy box above the tray or shift the tray when the panel is open."
+          },
+          {
+            "id": "tooltips-overlap-panels",
+            "severity": "major",
+            "where": "sandbox 01:36",
+            "what": "The food dye info card and its tooltip overlap each other at the bottom, and at 00:52 and 01:08 tooltips and notebook cards stack on top of the toy box.",
+            "fix": "Show one info surface at a time and position tooltips so they never cover other panels."
+          },
+          {
+            "id": "toy-effects-read-as-smudges",
+            "severity": "major",
+            "where": "sandbox 00:40",
+            "what": "The projector light appears as a blurry beige capsule and the dissolved sugar cube leaves a grey disc with a dark dot, both reading as lens smudges rather than light or sugar.",
+            "fix": "Give each effect a clear visual identity, such as a crisp light pool and a visible sugar gradient, plus a label while it is active."
+          },
+          {
+            "id": "food-dye-no-visible-effect",
+            "severity": "major",
+            "where": "sandbox 01:40",
+            "what": "After picking food dye and clicking tubes, no blue dye is visible moving through the network.",
+            "fix": "Show an obvious blue pulse travelling along the tube after each click."
+          },
+          {
+            "id": "speed-cap-misleading",
+            "severity": "major",
+            "where": "sandbox-02-grown.png",
+            "what": "1000x is selected but the sim runs at 5.8x (capped), so the speed buttons do not do what they say.",
+            "fix": "Only offer speeds the sim can reach or explain the cap clearly."
+          },
+          {
+            "id": "flat-oat-cutouts",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "Oats are hard-edged photo cutouts that are huge relative to the network, overlap each other when placed, and get cut off by the tray at the bottom.",
+            "fix": "Scale oats down, add contact shadows and stop placement under the tray or on other oats."
+          },
+          {
+            "id": "oversized-sugar-cube",
+            "severity": "minor",
+            "where": "sandbox 01:00",
+            "what": "The sugar cube appears as a large floating white block much bigger than the oats, then shrinks away.",
+            "fix": "Scale the cube to the dish and seat it on the agar with a shadow."
+          },
+          {
+            "id": "two-view-chips-active",
+            "severity": "minor",
+            "where": "sandbox-03-lightbox.png",
+            "what": "Both Bench and Light box chips are highlighted at once.",
+            "fix": "Make the view selector mutually exclusive or style the light box as a separate toggle."
+          },
+          {
+            "id": "unexplained-sandbox-controls",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "Stress Test, Compare with the MST, and the 'BRAINLESS' text field with As food, As light, Invert are never explained, and disabled Real rail and City labels chips add noise.",
+            "fix": "Add short tooltips or a first-use hint and hide overlays that do not apply in the sandbox."
+          },
+          {
+            "id": "hollow-polygon-center",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "The inoculation point is a hollow octagonal ring with perfectly radial branches, which looks procedural rather than organic.",
+            "fix": "Fill the inoculum with an irregular blob and add asymmetry to the initial spread."
+          }
+        ]
+      }
+    }
+  ],
+  "mean": {
+    "scores": {
+      "visual": 5.75,
+      "clarity": 4.5,
+      "polish": 4,
+      "motion": 5,
+      "ui": 5.5,
+      "first": 5.25,
+      "audio": null,
+      "buy": 4.5
+    },
+    "overall": 49.5,
+    "n": 4
+  },
+  "totalUsd": 0,
+  "skipped": []
+}

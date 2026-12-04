@@ -43,7 +43,7 @@ From the repo root, on the build being judged (commit first, so the round names 
 
 | Round | Date | Commit | Gemini overall | Gemini visual / clarity / polish / motion / ui / first / audio / buy | Claude overall | Claude visual / clarity / polish / motion / ui / first / audio / buy | Top fixes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| r00 | 2026-12-04 | 444d0cc | 57.75 | 7.25 / 6 / 4.5 / 6.5 / 6.25 / 7 / 3 / 5.25 | pending | pending | Music and ambience everywhere (only UI clicks are audible); remove the "QA harness" footnote and fix the clipped tape time and the contradictory numbers on the results plate; make 100x and 1000x reach their speed (or relabel); keep the toy box off the tool tray; make the food dye visible |
+| r00 | 2026-12-04 | 444d0cc | 57.75 | 7.25 / 6 / 4.5 / 6.5 / 6.25 / 7 / 3 / 5.25 | 49.5 | 5.75 / 4.5 / 4 / 5 / 5.5 / 5.25 / n/a / 4.5 | Music and ambience everywhere (only UI clicks are audible); remove the "QA harness" footnote and fix the clipped tape time and the contradictory numbers on the results plate; make 100x and 1000x reach their speed (or relabel); keep the toy box off the tool tray; make the food dye visible |
 
 ## r00: baseline (2026-12-04)
 
@@ -69,3 +69,14 @@ Top issues (all "major"; 19 major and 16 minor in total, no blockers):
 Also worth a look: the maze's bottom exit sits under the tool tray in Macro; the Map Lab road overlay is stair-stepped; "Motorways" and "Real roads" are two toggles for one thing; the Map Lab card's "Now, at hour" lags the clock; The Blob says "later build" on the main menu; jargon (MST, Gabriel, RNG, Delaunay, Fault tol.) has no plain explanation; loading sits at 96% and at "Ready 100%" for a few seconds.
 
 Claude critic: pending.
+
+Claude per tour (contact sheets and stills, no sound; visual, clarity, polish, motion, ui, first, buy; overall):
+
+- level: 5, 4, 3, 4, 5, 5, 4; 44
+- maplab: 6, 5, 5, 6, 6, 6, 5; 55
+- menu: 7, 6, 5, 5, 7, 5, 5; 57
+- sandbox: 5, 3, 3, 4, 4, 5, 4; 42 (motion 5 in the answer file; the file is the record)
+
+Claude is harsher than Gemini (49.5 against 57.75) and looks closer at the organism: stamped star-shaped slime at the start of the maze, square slime patches with hard edges, flat food blocks, the title culture withering, the light box hiding the slime, toys that read as smudges, and a status line that contradicts the dish. Both agree on the results plate (QA harness text, clipped tape time, numbers that contradict), the capped fast-forward, the toy box over the tray, the invisible dye and the jagged road overlay.
+
+Already fixed before r01 was filmed: the audio pass (music, ambience, 74 SFX and UI sounds, all VO) and The Blob is no longer a "later build" (both merged after r00 was filmed). The speed caps were filmed while four other builders shared the GPU, so r01 will be filmed with the GPU otherwise idle.
