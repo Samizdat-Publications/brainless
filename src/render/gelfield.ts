@@ -52,7 +52,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   // Height also follows vein strength (G, the sim's flow-accumulation guidance): trunks stand tall
   // and read as main veins, the fine mesh stays low, so the network shows a hierarchy.
   let h = pow(clamp(s.r * (u.heightBase + u.heightVein * s.g), 0.0, 1.0), u.heightGamma);
-  let front = clamp(s.b * u.frontGain, 0.0, 1.0);
+  // B: front-ness (0..1), or minus the colony's dryness (the sclerotium crust), passed through signed.
+  let front = select(-clamp(-s.b, 0.0, 1.0), clamp(s.b * u.frontGain, 0.0, 1.0), s.b >= 0.0);
   textureStore(dst, p, vec4f(cov, h, front, clamp(s.a, 0.0, 1.0)));
 }
 `;

@@ -348,7 +348,7 @@ export class PhysarumSim {
         { buffer: this.layoutBuf }, { buffer: this.cutBuf }, { buffer: this.cutRBuf }, { buffer: a.pos }, { buffer: a.state },
         { buffer: a.counters }, { buffer: a.freeList },
       ]),
-      exp: ent(this.pipes.exp, [{ buffer: this.layoutBuf }, F, this.thickness.createView(), { buffer: this.prmBuf }]),
+      exp: ent(this.pipes.exp, [{ buffer: this.layoutBuf }, F, this.thickness.createView(), { buffer: this.prmBuf }, Ua, { buffer: this.tableBuf }]),
     };
     const barrier = this.fields.get('barrier');
     const p0 = this.params[0]!;

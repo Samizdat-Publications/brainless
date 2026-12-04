@@ -21,6 +21,7 @@ await withLook('preset=blob&seed=1&pause=1', async (page) => {
   for (let i = 0; i < 30; i++) {
     await page.evaluate(() => window.__LOOK__.runSteps(900));
     st = await page.evaluate(() => { const c = [...window.__LOOK__.sim.tracker.colonies].sort((a, b) => b.alive - a.alive)[0]; const lw = window.__LOOK__.sim.size / 8; return c ? { state: c.state, alive: c.alive, x: c.cx / lw, y: c.cy / lw, h: window.__LOOK__.sim.simSeconds / 3600 } : null; });
+    console.log('h', st?.h?.toFixed(1), 'state', st?.state, 'alive', st?.alive, 'total', await page.evaluate(() => window.__LOOK__.sim.aliveTotal));
     if (st && st.state === 2) break;
   }
   console.log('colony', JSON.stringify(st));

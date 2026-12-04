@@ -190,7 +190,14 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const gelAmt = clamp(max(cov, f.film), 0.0, 1.0);
     // Physarum is strongly pigmented: even a thin film reads clearly yellow.
     const opacity = float(1).sub(exp(od.mul(-8.0)));
-    const body = mix(thin, thick, smoothstep(0.15, 0.85, s.g));
+    // Sclerotium crust (S7, ART_BIBLE #A0522D, matte and cracked): the colony's dryness rides in B as a
+    // negative value. The crust darkens toward rust-brown and splits along static cracks (Worley edges in
+    // dish space, so nothing boils); a drying colony shades over gradually, a reviving one back.
+    const dry = clamp(s.b.negate(), 0.0, 1.0);
+    const crackW = mx_worley_noise_vec2(fuv.mul(420.0));
+    const crack = float(1).sub(smoothstep(0.02, 0.09, crackW.y.sub(crackW.x))).mul(dry);
+    const crust = mix(vec3(...lin(0x8c5a33).toArray()), vec3(...lin(0x45291a).toArray()), crack.mul(0.8));
+    const body = mix(mix(thin, thick, smoothstep(0.15, 0.85, s.g)), crust, smoothstep(0.1, 0.9, dry));
 
     // Albedo: agar seen through the gel (tinted by T), blended toward the gel body by opacity.
     const agar = mix(agarCol, agarCol.mul(vec3(0.97, 0.985, 1.0)), mx_noise_float(vec3(fuv.mul(9.0), 3.1)).mul(0.5).add(0.5));
@@ -227,7 +234,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     // bloom (O9). mirrorZone is 1 where the flat agar would mirror the lamp into the camera.
     const Hflat = normalize(normalize(U.lampPos.sub(positionWorld)).add(normalize(cameraPosition.sub(positionWorld))));
     const mirrorZone = smoothstep(0.992, 0.9992, Hflat.y);
-    const baseR = max(mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic), mirrorZone.mul(0.2));
+    const baseR = max(max(mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic), mirrorZone.mul(0.2)), dry.mul(gelAmt).mul(0.62));
     const rough = clamp(filt(baseR), 0.08, 0.95);
     const ccRough = clamp(filt(max(float(0.1), mirrorZone.mul(0.18))), 0.04, 0.95);
 
@@ -260,7 +267,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const nh = max(dot(nW, Hw), float(0));
     // Capped: where the gel lies on the lamp's mirror point (upper left of the dish in Macro) the uncapped
     // lobe summed to a white starburst through bloom (O9); capped it stays a wet ridge highlight.
-    const glintTerm = lampLin.mul(min(pow(nh, expo).mul(1.6), float(0.5))).mul(gelAmt).mul(U.glint).mul(float(1).sub(mirrorZone.mul(0.8)));
+    const glintTerm = lampLin.mul(min(pow(nh, expo).mul(1.6), float(0.5))).mul(gelAmt).mul(U.glint).mul(float(1).sub(mirrorZone.mul(0.8))).mul(float(1).sub(dry.mul(0.85)));
     // Wet agar: a broad, faint sheen of the lamp so the bare surface reads as glossy, not void.
     const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox)).mul(float(1).sub(mirrorZone.mul(0.6)));
     // Light pool: light falling on clear agar lights the agar and the surface below it. Warm
@@ -273,14 +280,14 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const pool = poolCol.mul(core.mul(0.45).add(rimL.mul(0.15)).add(lit.mul(0.03))).mul(float(1).sub(U.lightBox.mul(0.75)));
     // Plastic catches a broad lamp sheen of its own.
     const filmSheen = lampLin.mul(pow(nh, float(24))).mul(plastic).mul(0.1).mul(float(1).sub(U.lightBox));
-    return { mirrorZone, albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen).add(inkGlow) };
+    return { mirrorZone, dry, albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen).add(inkGlow) };
   };
 
   const r = shade();
   mat.colorNode = vec4(r.albedo.mul(float(1).sub(U.lightBox.mul(0.85))), 1.0);
   mat.normalNode = transformNormalToView(r.nW);
   mat.roughnessNode = r.rough;
-  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35).mul(float(1).sub(r.mirrorZone))), 0.0, 1.0).mul(float(1).sub(r.mirrorZone.mul(0.8)));
+  mat.clearcoatNode = clamp(r.gelAmt.mul(float(1).sub(r.dry.mul(0.9))).add(r.slime.mul(0.35).mul(float(1).sub(r.mirrorZone))), 0.0, 1.0).mul(float(1).sub(r.mirrorZone.mul(0.8)));
   mat.clearcoatRoughnessNode = r.ccRough;
   mat.emissiveNode = r.emissive;
   mat.specularIntensityNode = float(1).sub(r.mirrorZone.mul(0.85));

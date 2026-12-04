@@ -337,7 +337,10 @@ fn agentStep(i: u32, step: u32) -> u32 {
     // The limit is higher on the front (dense sheet) and on veins (1 + guideDensity * G).
     let gLim = 1.0 + P(lane, P_guideDensity) * G;
     let dmax = mix(P(lane, P_deathMaxDensity), P(lane, P_frontDeathMaxDensity), front) * gLim;
-    if (dens > dmax && fid == 0u) { pdie = pdie + 0.5; }
+    // Not while drying (cstate 1): the plasmodium contracts and thickens into a sclerotium, its mass kept,
+    // so the crowding of that contraction must not kill it (a big colony fell from 33,000 agents to none
+    // in half a sim hour of drying, M8 T1).
+    if (dens > dmax && fid == 0u && cstate != 1u) { pdie = pdie + 0.5; }
     // Nutrient balancing: biomass leaves a food whose preference is negative (it unbalances the diet).
     if (fid > 0u && fid <= ${MAX_FOOD}u) { pdie = pdie + P(lane, P_balKill) * max(0.0, -colony[L.oFoodBal + fid - 1u]); }
     // Young agar behind the front with little guidance (G under 0.25) thins out: space opens between veins.
@@ -580,6 +583,8 @@ ${LAYOUT_WGSL}
 @group(0) @binding(1) var<storage, read> F: array<f32>;
 @group(0) @binding(2) var outTex: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(3) var<storage, read> prm: array<f32>;
+@group(0) @binding(4) var<storage, read> Uc: array<u32>;
+@group(0) @binding(5) var<storage, read> colony: array<f32>;
 fn guideAt(q: vec2f, hw: u32) -> f32 {
   // q in full-res cells; half-res cell centres sit at 2k + 1.
   let h = q * 0.5 - 0.5;
@@ -612,7 +617,13 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let col = F[L.oColonized + i];
   let age = f32(L.nowStep) - col;
   let front = select(0.0, 1.0 - clamp(age / max(L.stamp, 1.0), 0.0, 1.0), col > 0.0);
-  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), G, front, min(1.0, s)));
+  // Drying (S7): the colony's dryness (drying 0 to 1, sclerotium 1, reviving 1 to 0) rides in B as a
+  // negative value (a drying colony is never fresh front), so the gel shader can turn it into the crust.
+  var slot = Uc[L.oColonyGrid + (gid.y / 8u) * (L.N / 8u) + gid.x / 8u] & 63u;
+  if (slot == 0u) { slot = u32(colony[14u] + 0.5) & 63u; }
+  let cst = u32(colony[slot * ${TABLE_STRIDE}u + 7u] + 0.5);
+  let dry = select(0.0, clamp(colony[slot * ${TABLE_STRIDE}u + 9u], 0.0, 1.0), cst >= 1u && cst <= 3u);
+  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), G, front - dry * (1.0 - front), min(1.0, s)));
 }
 `;
 
