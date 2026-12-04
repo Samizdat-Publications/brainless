@@ -75,7 +75,7 @@ Claude per tour (contact sheets and stills, no sound; visual, clarity, polish, m
 - level: 5, 4, 3, 4, 5, 5, 4; 44
 - maplab: 6, 5, 5, 6, 6, 6, 5; 55
 - menu: 7, 6, 5, 5, 7, 5, 5; 57
-- sandbox: 5, 3, 3, 4, 4, 5, 4; 42 (motion 5 in the answer file; the file is the record)
+- sandbox: 5, 3, 3, 5, 4, 5, 4; 42
 
 Claude is harsher than Gemini (49.5 against 57.75) and looks closer at the organism: stamped star-shaped slime at the start of the maze, square slime patches with hard edges, flat food blocks, the title culture withering, the light box hiding the slime, toys that read as smudges, and a status line that contradicts the dish. Both agree on the results plate (QA harness text, clipped tape time, numbers that contradict), the capped fast-forward, the toy box over the tray, the invisible dye and the jagged road overlay.
 
