@@ -14,6 +14,8 @@ export interface PosterInput {
   score: { hours: number; road: number; overlap: number; tl: number; md: number; ft: number; reached: number; towns: number } | null;
   /** Draw the real roads under the network. */
   roads: boolean;
+  /** Town-link match of random networks and the shortest tree on this region (context for the score). */
+  baseline?: { rand: number; mst: number } | null;
   /** Progress (0 to 1) and what is being drawn; the renderer yields to the page between stages. */
   onProgress?: (fraction: number, what: string) => void;
 }
@@ -159,10 +161,14 @@ export async function renderPoster(p: PosterInput): Promise<Blob> {
   const cols = [M, M + 900, M + 1700, M + 2500];
   const row = (cells: string[], yy: number, alpha = 1) => { g.fillStyle = `rgba(31, 42, 68, ${alpha})`; cells.forEach((t, i) => g.fillText(t, cols[i]!, yy)); };
   row(['', 'COST (TL)', 'TRAVEL (MD)', 'FAULT TOL. (FT)'], y, 0.6);
-  row(['Slime mold', s ? f2(s.tl) : '-', s ? f2(s.md) : '-', s ? f2(s.ft) : '-'], y + 80);
+  row([s ? `Mold, hour ${Math.floor(s.hours)}` : 'Slime mold', s ? f2(s.tl) : '-', s ? f2(s.md) : '-', s ? f2(s.ft) : '-'], y + 80);
   row(['Real roads', f2(r.tl), f2(r.md), f2(r.ft)], y + 160, 0.8);
   g.strokeStyle = 'rgba(31, 42, 68, 0.35)'; g.lineWidth = 3;
   g.beginPath(); g.moveTo(M, y + 25); g.lineTo(POSTER_W - M, y + 25); g.stroke();
+  if (p.baseline && s) {
+    g.font = 'italic 400 46px Literata'; g.fillStyle = 'rgba(31, 42, 68, 0.8)';
+    g.fillText(`For scale: random networks on these towns match ${(p.baseline.rand * 100).toFixed(0)}% of town links, the shortest tree ${(p.baseline.mst * 100).toFixed(0)}%.`, M, y + 260, POSTER_W - 2 * M);
+  }
   // footer
   g.font = '400 40px "IBM Plex Mono"'; g.fillStyle = 'rgba(31, 42, 68, 0.7)';
   const date = new Date().toISOString().slice(0, 10);

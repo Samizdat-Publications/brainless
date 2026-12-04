@@ -81,7 +81,11 @@ try {
     labels: document.querySelectorAll('.bl-labels span').length,
   }));
   const clockHour = /Hour\s*(\d+)/.exec(panel.clock)?.[1]; const liveHour = /hour (\d+)/.exec(panel.live)?.[1];
+  panel.rows = await page.evaluate(() => [...document.querySelectorAll('[data-ml-row]')].map((r) => r.textContent));
+  panel.context = await page.evaluate(() => document.querySelector('[data-ml-context]')?.textContent ?? '');
   step('panel', panel);
+  if (panel.rows.length !== 2 || !/day one/.test(panel.rows[0]) || !/now/.test(panel.rows[1])) throw new Error(`metric table rows not labelled day one and now: ${JSON.stringify(panel.rows)}`);
+  if (!/random networks match \d+%/.test(panel.context)) throw new Error('score context line missing');
   if (panel.headline !== 'judged' || panel.big !== panel.judged) throw new Error(`headline is not the judged score: ${panel.big} vs ${panel.judged}`);
   if (clockHour !== liveHour) throw new Error(`panel hour ${liveHour} does not match the clock ${clockHour}`);
   if (panel.railPill) throw new Error('a second road toggle is still in the Overlays card');

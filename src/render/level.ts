@@ -261,11 +261,11 @@ function foodBlock(id: string, rect: readonly number[]): THREE.Group {
 function foodGhost(id: string, rect: readonly number[]): THREE.Group {
   const g = new THREE.Group();
   g.name = `food-ghost-${id}`;
-  const pad = padOver(rect, 0.12, new THREE.MeshBasicMaterial({ color: 0xffe2a8, map: softRectTexture(), transparent: true, opacity: 0.28, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }), 0.0008);
+  const pad = padOver(rect, 0.35, new THREE.MeshBasicMaterial({ color: 0xffb02e, map: softRectTexture(), transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }), 0.0008);
   pad.name = `food-ghost-pad-${id}`;
   pad.renderOrder = 1;
   const body = agarSlab(rect);
-  body.material = new THREE.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, opacity: 0.1, depthWrite: false });
+  body.material = new THREE.MeshBasicMaterial({ color: 0xffc04a, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false });
   body.name = `food-ghost-body-${id}`;
   const [x0, y0, x1, y1] = rect as [number, number, number, number];
   const y = AGAR_TOP + BLOCK_H;
@@ -273,7 +273,13 @@ function foodGhost(id: string, rect: readonly number[]): THREE.Group {
   const edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.6, depthWrite: false }));
   edge.name = `food-ghost-edge-${id}`;
   body.renderOrder = 3; edge.renderOrder = 3;
-  g.add(pad, body, edge);
+  // A thick amber outline (a flat frame, since lines are one pixel wide) that pulses: the unmistakable drop zone.
+  const short = Math.min(x1! - x0!, y1! - y0!);
+  const frameShape = blockShape(rect, -short * 0.32);
+  frameShape.holes.push(new THREE.Path(blockShape(rect, -short * 0.1).getPoints()));
+  const frame = new THREE.Mesh(new THREE.ShapeGeometry(frameShape), new THREE.MeshBasicMaterial({ color: 0xffa81c, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+  frame.rotation.x = Math.PI / 2; frame.position.y = y + 0.0005; frame.name = `food-ghost-frame-${id}`; frame.renderOrder = 4;
+  g.add(pad, body, edge, frame);
   g.visible = false;
   return g;
 }
@@ -338,9 +344,10 @@ export class MazeFoodFx {
       if (!g?.visible) continue;
       const hot = hover === b.id;
       const set = (name: string, base: number, amp: number) => { const m = this.obj(name) as THREE.Mesh | THREE.Line | undefined; if (m) (m.material as THREE.Material).opacity = base + amp * pulse; };
-      set(`food-ghost-pad-${b.id}`, hot ? 0.55 : 0.2, hot ? 0.15 : 0.14);
-      set(`food-ghost-body-${b.id}`, hot ? 0.2 : 0.06, hot ? 0.06 : 0.05);
-      set(`food-ghost-edge-${b.id}`, hot ? 0.95 : 0.4, hot ? 0.05 : 0.3);
+      set(`food-ghost-pad-${b.id}`, hot ? 0.8 : 0.4, hot ? 0.15 : 0.25);
+      set(`food-ghost-body-${b.id}`, hot ? 0.5 : 0.25, hot ? 0.1 : 0.15);
+      set(`food-ghost-edge-${b.id}`, hot ? 1 : 0.7, hot ? 0 : 0.3);
+      set(`food-ghost-frame-${b.id}`, hot ? 1 : 0.6, hot ? 0 : 0.4);
     }
   }
 }

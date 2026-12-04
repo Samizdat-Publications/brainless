@@ -11,7 +11,7 @@
   "overlays": ["paperFigure"],
   "events": [
     { "at": { "moment": "start" }, "action": "prompt", "text": "Small pieces of plasmodium go into the maze. Give them time: they spread down every corridor and fuse into one organism." },
-    { "at": { "tick": 2000 }, "action": "prompt", "text": "The maze is full. Put one food block at each exit.", "tool": "tweezers" },
+    { "at": { "tick": 2000 }, "action": "prompt", "text": "The maze is full. Put one food block at each of the two glowing exits. Medals: bronze solves it, silver also clears 95% of the dead ends, gold also wants a single tube 4 to 8 hours after the food, the paper's schedule.", "tool": "tweezers" },
     { "at": { "tick": 2000 }, "action": "pauseUntil", "tool": "tweezers" },
     { "at": { "tick": 2000 }, "action": "autoAction", "scenarioAction": "layoutFood", "text": "If the blocks are not placed, they go in at the two exits exactly as in the paper." },
     { "at": { "tick": 4000 }, "action": "prompt", "text": "Four hours on: the dead ends are emptying. Two routes are still in the running." },
