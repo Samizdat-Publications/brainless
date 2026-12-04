@@ -17,7 +17,7 @@ process.env.BRAINLESS_HEADED ??= '1';
 process.env.BRAINLESS_VSYNC ??= '1';
 import { build, createServer, preview } from 'vite';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Buffer } from 'node:buffer';
@@ -364,21 +364,23 @@ const TOURS = {
     for (const p of await onDish(page, [[0.55, 0.62], [0.42, 0.3]])) { await hand.clickAt(p.x, p.y, 300); await sleep(600); }
     await page.keyboard.press('Escape');
     await sleep(4000);
-    await hand.click(page.locator('.bl-toy-lid'));
-    await sleep(1200);
+    const openToys = async () => { if (!(await page.locator('.bl-toy').count())) { await hand.click(page.locator('.bl-toy-lid')); await sleep(1000); } };
+    await openToys();
     const toy = (name) => page.locator('.bl-toy', { hasText: name }).first();
     for (const t of ['Laser', 'Copper coin', 'Glass beads', 'Sugar cube']) await hand.hover(toy(t), 600);
     await hand.click(toy('Sugar cube'));
     for (const p of await onDish(page, [[0.78, 0.3]])) await hand.clickAt(p.x, p.y, 300);
     await sleep(1000);
+    await openToys();
     await hand.click(toy('Glass beads'));
     await hand.drag(await onDish(page, [[0.66, 0.4], [0.7, 0.42], [0.72, 0.46]]));
     await sleep(1000);
+    await openToys();
     await hand.click(toy('Laser'));
     await hand.drag(await onDish(page, [[0.4, 0.62], [0.45, 0.6], [0.5, 0.58], [0.48, 0.52]]), 40);
     await sleep(800);
     await page.keyboard.press('Escape');
-    await hand.click(page.locator('.bl-toy-lid'));
+    if (await page.locator('.bl-toy').count()) await hand.click(page.locator('.bl-toy-lid'));
     await sleep(1500);
     await hand.click(speedChip(page, '1000x'));
     await sleep(10000);
@@ -421,16 +423,19 @@ const TOURS = {
     await waitFor(page, () => window.__APP__.mode.value === 'mapgrow' && !window.__APP__.loading.value.visible, null, 300000, 'dish');
     await sleep(3000);
     await hand.click(speedChip(page, '100x'));
-    await sleep(8000);
+    await sleep(5000);
     await hand.click(speedChip(page, '1000x'));
-    await waitFor(page, () => window.__MAPLAB__.ml.final.value, null, 900000, 'day-one judgement');
-    await sleep(3000);
+    // Up to about 50 s of growth: the day-one judgement when it comes in time (a player would not wait longer).
+    await waitFor(page, () => window.__MAPLAB__.ml.final.value, null, 50000, 'day-one judgement').catch(() => log('maplab: no judgement within 50 s, going on'));
+    await sleep(2500);
     await rec.still('02-judged');
-    await hand.click(page.locator('.bl-ml-actions .bl-chip', { hasText: 'Real roads' }).first());
-    await sleep(4000);
-    await hand.click(page.locator('.bl-pills .bl-chip', { hasText: 'City labels' }).first());
-    await sleep(4000);
-    await hand.click(speedChip(page, 'Pause')).catch(() => {});
+    // Overlays the dish may already show stay on: a player turns on what is off, and looks.
+    for (const chip of [page.locator('.bl-ml-actions .bl-chip', { hasText: 'Real roads' }).first(), page.locator('.bl-pills .bl-chip', { hasText: 'City labels' }).first()]) {
+      if ((await chip.getAttribute('aria-pressed')) === 'true') await hand.hover(chip, 1500);
+      else await hand.click(chip);
+      await sleep(3000);
+    }
+    await hand.click(page.locator('.bl-clock .bl-pause').first());
     await sleep(2000);
     await rec.still('03-overlays');
     const [download] = await Promise.all([
@@ -438,8 +443,8 @@ const TOURS = {
       hand.click(page.getByRole('button', { name: 'Poster' })),
     ]);
     await download.saveAs(join(VIDEO_DIR, 'maplab-poster.png')).catch(() => {});
-    await sleep(3000);
-    await hand.wander(6000, 220);
+    await sleep(2500);
+    await hand.wander(4000, 220);
   },
 
   /** The Blob: skipped while its menu entry still says "later build". */
@@ -479,6 +484,8 @@ if (args.includes('--sheets-only')) {
   process.exit(0);
 }
 
+// A partial rerun (--tours sandbox) keeps the other tours' entries.
+const prior = existsSync(join(VIDEO_DIR, 'film.json')) ? JSON.parse(readFileSync(join(VIDEO_DIR, 'film.json'), 'utf8')) : null;
 const manifest = { round: ROUND, date: new Date().toISOString(), size: [W, H], stillSize: [2560, 1440], fps: FPS, commit: '', server: '', tours: {} };
 try { manifest.commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a repo */ }
 const server = await startServer();
@@ -523,6 +530,7 @@ try {
 } finally {
   await server.close();
 }
+if (prior?.tours) manifest.tours = { ...Object.fromEntries(Object.entries(prior.tours).filter(([k]) => !tours.includes(k))), ...manifest.tours };
 writeFileSync(join(VIDEO_DIR, 'film.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 log(`wrote qa/video/${ROUND}/film.json; ${failed ? 'FAILED (see above)' : 'done'}`);
 process.exit(failed ? 1 : 0);
