@@ -68,7 +68,7 @@ export function getCanvas(): HTMLCanvasElement | null { return canvas; }
 export function currentExperimentId(): string | null { return currentExperiment; }
 
 /** URL params the app forwards to every dish (QA sizes, seeds). */
-const FORWARD = ['w', 'h', 'cap', 'size', 'asyncpipe'];
+const FORWARD = ['w', 'h', 'cap', 'size', 'asyncpipe', 'cwd'];
 function dishQuery(q: string): string {
   const out = new URLSearchParams(q);
   const page = new URLSearchParams(location.search);

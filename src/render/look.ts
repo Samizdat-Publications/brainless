@@ -718,6 +718,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     const t0 = performance.now();
     const startView = world.view;
     let overran = false;
+    const watchdogMs = num('cwd', COMPILE_WATCHDOG_MS); // ?cwd=ms forces the fallback early (qa:reload --watchdog)
     for (const v of [startView, startView === 'bench' ? 'macro' : 'bench'] as ViewName[]) {
       world.setView(v); world.snapCamera();
       let calm = 0;
@@ -728,7 +729,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
         progress('compile', 0.82 + 0.15 * compileFraction(warmth.created(), warmth.pending(), elapsed));
         calm = warmth.pending() === 0 ? calm + 1 : 0;
         if (calm >= 3) break;
-        if (elapsed > COMPILE_WATCHDOG_MS) {
+        if (elapsed > watchdogMs) {
           warmth.fallbackToSync(`compile still running after ${Math.round(elapsed / 1000)} s with ${warmth.pending()} of ${warmth.created()} pipelines pending (${warmth.pendingLabels().join(', ')})`);
           overran = true;
           frame(1 / 60); // draws once with the forced pipelines, so the first visible frame is complete

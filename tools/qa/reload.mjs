@@ -6,10 +6,13 @@
 // --record), then page.reload() while the GPU is still busy; the menu must come back inside --limit
 // seconds. Also records the first load (cold or warm shader cache, see --profile) and every reload's
 // time, the loading timeline (stage, frac) and the longest stretch the drawn bar did not move.
-// Options: --cycles 5 --busy 45 --limit 90 --record (MP4 time-lapse instead of plain top speed)
+// Options: --dev (Vite dev server instead of the production build) --cycles 5 --busy 45 --limit 90 --record (MP4 time-lapse instead of plain top speed)
+//   --finish (let the recording end and download first) --hide N (no animation frames for the first N s
+//   of every load, a hidden page) --fresh (throwaway profile like qa:recorder)
+//   --watchdog MS (forces the compile watchdog after MS ms: every load must take the sync fallback, once)
 //   --profile <dir> (persistent Chrome profile; a fresh dir gives a cold shader cache on the first load)
-// Writes qa/results/reload.json. Exit 1 on any failure.
-import { createServer } from 'vite';
+// Writes qa/results/reload.json (--out name for another file). Exit 1 on any failure.
+import { build, createServer, preview } from 'vite';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -25,6 +28,7 @@ const LIMIT = Number(arg('--limit', 90)) * 1000;
 const RECORD = args.includes('--record');
 const FINISH = args.includes('--finish');
 const HIDE = Number(arg('--hide', 0));
+const WATCHDOG = Number(arg('--watchdog', 0));
 const PROFILE = resolve(arg('--profile', join(tmpdir(), 'brainless-qa-reload-profile')));
 const W = 1920; const H = 1080;
 mkdirSync('qa/results', { recursive: true });
@@ -107,23 +111,33 @@ async function busy(page) {
   log('busy done', JSON.stringify(st));
 }
 
-const server = await createServer({ server: { port: 5234, strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
-await server.listen();
+// The production build by default (what a player loads; the dev server's hundreds of module requests
+// sometimes time out on a reload under load, which is the dev server, not the game). --dev uses Vite dev.
+let server;
+if (args.includes('--dev')) {
+  server = await createServer({ server: { port: 5300 + Math.floor(Math.random() * 600), strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+  await server.listen();
+} else {
+  await build({ logLevel: 'error' });
+  // A fresh port per run: on this PC a port a previous run used sometimes stops accepting (connection timed out).
+  server = await preview({ preview: { port: 5300 + Math.floor(Math.random() * 600), strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
+}
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 if (args.includes('--cold')) rmSync(PROFILE, { recursive: true, force: true });
 // --fresh: a throwaway profile like qa:recorder (cold shader cache on the first load, warm after).
 const fresh = args.includes('--fresh') ? await launchChrome() : null;
 const ctx = fresh ? await fresh.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, acceptDownloads: true }) : await launchChromePersistent(PROFILE, { width: W, height: H });
 const errors = [];
+let watchdogLines = 0;
 try {
   const page = ctx.pages()[0] ?? await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url().slice(0, 160)} ${r.failure()?.errorText ?? ''}`));
-  page.on('console', (m) => { const t = m.text(); if (/compile watchdog|pipeline/i.test(t)) log('console', m.type(), t.slice(0, 300)); if (m.type() === 'error' && !/\[vite\]|WebSocket/.test(t)) errors.push(t.slice(0, 300)); });
+  page.on('console', (m) => { const t = m.text(); if (/compile watchdog|pipeline/i.test(t)) { log('console', m.type(), t.slice(0, 300)); if (/compile watchdog/.test(t)) watchdogLines++; } if (m.type() === 'error' && !/\[vite\]|WebSocket/.test(t)) errors.push(t.slice(0, 300)); });
   await page.addInitScript(PROBE, HIDE * 1000);
   page.setDefaultTimeout(60000);
   let t0 = Date.now();
-  await page.goto(`${base}/?w=${W}&h=${H}`, { waitUntil: 'load' });
+  await page.goto(`${base}/?w=${W}&h=${H}${WATCHDOG ? `&cwd=${WATCHDOG}` : ''}`, { waitUntil: 'load' });
   await assertAdapter(page);
   // A fresh checkout's first dev-server load can fail on Vite's dependency optimizer (504 Outdated
   // Optimize Dep); that is the dev server, not the game, so reload once and time from there.
@@ -138,6 +152,8 @@ try {
   let ms = await menuReady(page, t0, 'first');
   out.loads.push({ kind: 'first', ms, ...(await timeline(page)) });
   check('first load reaches the menu', ms > 0, { ms });
+  if (WATCHDOG && ms > 0) check('first load: watchdog took the sync path and logged once', watchdogLines === 1, { watchdogLines });
+  watchdogLines = 0;
   for (let i = 0; i < CYCLES && ms > 0; i++) {
     await busy(page);
     t0 = Date.now();
@@ -145,6 +161,11 @@ try {
     ms = await menuReady(page, t0, `reload ${i + 1}`);
     const tl = ms > 0 ? await timeline(page) : await timeline(page).catch(() => ({}));
     out.loads.push({ kind: `reload ${i + 1}`, ms, ...tl });
+    if (WATCHDOG && ms > 0) {
+      const mode = await page.evaluate(() => window.__PIPES__?.mode());
+      check(`reload ${i + 1}: watchdog took the sync path and logged once`, mode === 'sync' && watchdogLines === 1, { mode, watchdogLines });
+    }
+    watchdogLines = 0;
     check(`reload ${i + 1} after heavy use reaches the menu`, ms > 0, { ms, longestGapMs: tl.longestGapMs, gapAt: tl.gapAt });
   }
   check('no page errors', errors.length === 0, { errors: errors.slice(0, 5) });
@@ -152,10 +173,10 @@ try {
   check('run', false, { error: String(e?.stack ?? e).slice(0, 500) });
 } finally {
   out.ok = out.checks.length > 0 && out.checks.every((c) => c.pass);
-  writeFileSync('qa/results/reload.json', JSON.stringify(out, null, 2));
+  writeFileSync(`qa/results/${arg('--out', 'reload')}.json`, JSON.stringify(out, null, 2));
   await ctx.close().catch(() => {});
   await fresh?.close().catch(() => {});
-  await server.close();
+  await (server.close?.() ?? server.httpServer?.close());
 }
 log(out.ok ? 'ALL PASS' : 'FAILED', JSON.stringify(out.loads.map((l) => [l.kind, l.ms])));
 process.exit(out.ok ? 0 : 1);
