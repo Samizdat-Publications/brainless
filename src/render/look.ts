@@ -37,7 +37,7 @@ import type { Graph } from '../analysis/graph.ts';
 import { TOKYO } from '../data/tokyo.ts';
 import type { ResultsPanel } from '../ui/results.ts';
 import { MicroscopeController } from './microscope-control.ts';
-import { installAsyncPipelines, type PipelineWarmth } from './async-pipelines.ts';
+import { installAsyncPipelines, SYNC_PIPELINES, type PipelineWarmth } from './async-pipelines.ts';
 
 export type OverlayName = 'rail' | 'mold' | 'mst' | 'gabriel' | 'rng' | 'delaunay';
 const OVERLAY_NAMES: OverlayName[] = ['rail', 'mold', 'mst', 'gabriel', 'rng', 'delaunay'];
@@ -262,7 +262,8 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size, dyeTex: wrapTexture(dyeTex, 1) });
   await world.init();
   // M8 S1: pipelines compile off the main thread (the first frame used to freeze the page for seconds).
-  const warmth = q.get('asyncpipe') === '0' ? { created: () => 0, pending: () => 0, slowestMs: () => 0 } : installAsyncPipelines(world.renderer);
+  const warmth = q.get('asyncpipe') === '0' ? SYNC_PIPELINES : installAsyncPipelines(world.renderer);
+  (window as unknown as { __PIPES__?: PipelineWarmth }).__PIPES__ = warmth;
   progress('assets', 0.45);
   await world.bench.ready.catch((e: unknown) => console.warn('bench props failed to load', e));
   progress('warm', 0.55);
@@ -419,7 +420,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   let warmTarget = 0; let warmStart = 0;
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
-    simRate: null, maxSpf: 160, capStats: { frames: 0, clipped: 0 }, stepCostMs: 0, budgetSpf: 0, keysEnabled: true, minFrameMs: 0, holdLoop: false, pipelines: { created: () => 0, pending: () => 0, slowestMs: () => 0 }, syncFood: () => syncCpu(), onFrame: null,
+    simRate: null, maxSpf: 160, capStats: { frames: 0, clipped: 0 }, stepCostMs: 0, budgetSpf: 0, keysEnabled: true, minFrameMs: 0, holdLoop: false, pipelines: SYNC_PIPELINES, syncFood: () => syncCpu(), onFrame: null,
     consolidationListeners: new Set(), externalStepping: false, exportOverride: null, minDrawInterval: 0, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {

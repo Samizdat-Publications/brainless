@@ -33,6 +33,7 @@
     "qa:polish": "node tools/qa/polish.mjs",
     "qa:film": "node tools/qa/film.mjs",
     "qa:speed": "node tools/qa/speed.mjs",
+    "qa:reload": "node tools/qa/reload.mjs",
     "critic:blind": "tsx tools/critic/blind/gemini.ts"
   },
   "simple-git-hooks": {
