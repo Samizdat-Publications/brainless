@@ -337,10 +337,12 @@ fn agentStep(i: u32, step: u32) -> u32 {
     // The limit is higher on the front (dense sheet) and on veins (1 + guideDensity * G).
     let gLim = 1.0 + P(lane, P_guideDensity) * G;
     let dmax = mix(P(lane, P_deathMaxDensity), P(lane, P_frontDeathMaxDensity), front) * gLim;
-    // Not while drying (cstate 1): the plasmodium contracts and thickens into a sclerotium, its mass kept,
-    // so the crowding of that contraction must not kill it (a big colony fell from 33,000 agents to none
-    // in half a sim hour of drying, M8 T1).
-    if (dens > dmax && fid == 0u && cstate != 1u) { pdie = pdie + 0.5; }
+    // While drying (cstate 1) the plasmodium contracts and thickens into a sclerotium: the crowding of that
+    // contraction thins it only down to its budget, which drying sets to the sclerotium's share of the
+    // mass (scleroMassFraction, sim.ts stepStateMachine), never to nothing (at the full rate a big colony
+    // fell from 33,000 agents to none in half a sim hour of drying, M8 T1).
+    let crowdKill = select(0.5, select(0.0, 0.5, alivePrev > budget), cstate == 1u);
+    if (dens > dmax && fid == 0u) { pdie = pdie + crowdKill; }
     // Nutrient balancing: biomass leaves a food whose preference is negative (it unbalances the diet).
     if (fid > 0u && fid <= ${MAX_FOOD}u) { pdie = pdie + P(lane, P_balKill) * max(0.0, -colony[L.oFoodBal + fid - 1u]); }
     // Young agar behind the front with little guidance (G under 0.25) thins out: space opens between veins.

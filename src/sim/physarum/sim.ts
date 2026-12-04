@@ -1134,10 +1134,12 @@ export class PhysarumSim {
   private stepStateMachine(c: ColonyRecord, hum: number, dtH: number): void {
     const p = this.params[0]!;
     if (c.state === ColonyState.ACTIVE) {
-      if (c.starveSeconds / 3600 >= p.starveHours && hum < p.dryHumidity) { c.state = ColonyState.DRYING; c.dryness = 0; }
+      // Drying: the budget drops to the sclerotium's share of the living mass at once, so the contraction
+      // thins the colony toward it over the drying hours and stops there (kernel: crowding while drying).
+      if (c.starveSeconds / 3600 >= p.starveHours && hum < p.dryHumidity) { c.state = ColonyState.DRYING; c.dryness = 0; c.massBudget = Math.min(c.massBudget, Math.max(1, c.alive * p.scleroMassFraction)); }
     } else if (c.state === ColonyState.DRYING) {
       c.dryness += dtH / p.dryingHours;
-      if (hum >= p.wetHumidity || c.starveSeconds === 0) { c.state = ColonyState.ACTIVE; c.dryness = 0; }
+      if (hum >= p.wetHumidity || c.starveSeconds === 0) { c.state = ColonyState.ACTIVE; c.dryness = 0; c.massBudget = Math.max(c.massBudget, c.alive) * p.reviveBudget; }
       else if (c.dryness >= 1) { c.state = ColonyState.SCLEROTIUM; c.dryness = 1; c.massBudget = Math.max(1, c.alive * p.scleroMassFraction); }
     } else if (c.state === ColonyState.SCLEROTIUM) {
       if (hum >= p.wetHumidity) { c.state = ColonyState.REVIVING; c.dryness = 1; c.massBudget = Math.max(c.massBudget, c.alive) * p.reviveBudget; c.starveSeconds = 0; }
