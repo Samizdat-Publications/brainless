@@ -1,0 +1,121 @@
+{
+  "critic": "gemini",
+  "round": "r02-audio",
+  "date": "2026-12-04",
+  "commit": "63343bc",
+  "rubric": "v1",
+  "model": "gemini-4-neon",
+  "tours": [
+    {
+      "tour": "sandbox",
+      "result": {
+        "scores": {
+          "visual": 8,
+          "clarity": 6,
+          "polish": 6,
+          "motion": 7,
+          "ui": 6,
+          "first": 8,
+          "audio": 5,
+          "buy": 7
+        },
+        "overall": 68,
+        "summary": "BRAINLESS has a strong hook, tactile slime mold visuals, and a cozy lab bench atmosphere that make its $15 concept genuinely tempting. However, a grating, repetitive buzzing sound effect undermines the relaxing music, and several UI popups and tooltips overlap other controls or block the dish. Polishing the audio, cleaning up the cramped right-side overlays, and smoothing out camera transitions and speed controls would elevate it significantly.",
+        "issues": [
+          {
+            "id": "harsh-sim-buzz",
+            "severity": "major",
+            "where": "sandbox 00:04",
+            "what": "A repetitive, harsh buzzing and rasping sound effect plays every few seconds during simulation and clashes with the calm ambient music.",
+            "fix": "Replace the rasping noise with a softer organic audio cue and reduce how often it triggers."
+          },
+          {
+            "id": "speed-cap-button-vanish",
+            "severity": "major",
+            "where": "sandbox 00:29",
+            "what": "The 100x speed button disappears mid-session and Max drops to Max 11x, making the speed bar feel unstable and bottlenecked.",
+            "fix": "Keep the speed buttons consistent and accurately labeled from the start instead of removing options dynamically."
+          },
+          {
+            "id": "ui-panel-overlap",
+            "severity": "major",
+            "where": "sandbox 00:54",
+            "what": "Toy Box descriptions completely cover the Overlays panel on the right, and the Food Dye info box at 01:28 blocks the lower part of the dish while you try to use the tool.",
+            "fix": "Place tool descriptions in a dedicated non-overlapping area or auto-hide them once the cursor moves onto the dish."
+          },
+          {
+            "id": "unexplained-graph-jargon",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "The Overlays panel uses unexplained acronyms (MST, Gabriel, RNG, Delaunay), and RNG looks like random number generation to gamers.",
+            "fix": "Use plain-language labels or brief tooltips that explain each network overlay in simple terms."
+          },
+          {
+            "id": "abrupt-view-cuts",
+            "severity": "minor",
+            "where": "sandbox 01:43",
+            "what": "Switching between Macro view and Bench view cuts abruptly with no camera motion.",
+            "fix": "Add a brief, eased camera transition when moving between Bench and Macro views."
+          },
+          {
+            "id": "mismatched-light-audio",
+            "severity": "minor",
+            "where": "sandbox 01:05",
+            "what": "Using the light tool on the dish plays a liquid droplet plop sound effect that does not match shining a light.",
+            "fix": "Replace the droplet sound with a subtle switch click or soft hum for the light tool."
+          },
+          {
+            "id": "awkward-eaten-out-label",
+            "severity": "minor",
+            "where": "sandbox-02-grown.png",
+            "what": "The top-left status card reads EATEN OUT when all oats are consumed, which comes across as unintended slang.",
+            "fix": "Rename the status heading to a clearer phrase like OUT OF FOOD or OATS DEPLETED."
+          },
+          {
+            "id": "low-contrast-bottom-hint",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "The instructional hint line under the tool tray sits flush against the bottom edge and loses contrast over the lit dish.",
+            "fix": "Give the bottom hint line a subtle dark backing pill and a few pixels of bottom padding."
+          },
+          {
+            "id": "tooltip-covers-button",
+            "severity": "minor",
+            "where": "sandbox-03-lightbox.png",
+            "what": "Hover tooltips for Light box and the speed bar directly overlap the STRESS TEST button and the speed readout underneath.",
+            "fix": "Offset hover tooltips so they open into clear space instead of covering adjacent controls."
+          }
+        ]
+      },
+      "video": "qa/video/r02-audio/sandbox.mp4",
+      "durationS": 135.6,
+      "stills": [
+        "sandbox-01-start.png",
+        "sandbox-02-grown.png",
+        "sandbox-03-lightbox.png"
+      ],
+      "usage": {
+        "input": 18375,
+        "output": 5400,
+        "usd": 0.126938
+      },
+      "attempts": 1
+    }
+  ],
+  "mean": {
+    "scores": {
+      "visual": 8,
+      "clarity": 6,
+      "polish": 6,
+      "motion": 7,
+      "ui": 6,
+      "first": 8,
+      "audio": 5,
+      "buy": 7
+    },
+    "overall": 68,
+    "n": 1
+  },
+  "totalUsd": 0.126938,
+  "skipped": []
+}

@@ -1,0 +1,495 @@
+{
+  "critic": "gemini",
+  "round": "r02",
+  "date": "2026-12-04",
+  "commit": "632f7a9",
+  "rubric": "v1",
+  "model": "gemini-4-neon",
+  "tours": [
+    {
+      "tour": "menu",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 7,
+          "polish": 4,
+          "motion": 6,
+          "ui": 8,
+          "first": 4,
+          "audio": 3,
+          "buy": 5
+        },
+        "overall": 54,
+        "summary": "The lab notebook presentation, typography, and late-night desk atmosphere give Brainless a distinctive, appealing look for a $15 science sim. However, the experience is undercut by serious audio problems, including 31 seconds of initial silence, a persistent harsh rattling noise that drowns out the music, and a loud audio glitch on level load. Repeated 10-to-14 second shader loading screens and missing PC basics like a Quit button also make the menus feel rough.",
+        "issues": [
+          {
+            "id": "harsh-rattling-audio-loop",
+            "severity": "major",
+            "where": "menu 00:41",
+            "what": "A loud, grating rattling and static-like noise begins and loops continuously over the menus and experiment briefing, drowning out the music and sounding like audio distortion.",
+            "fix": "Remove or drastically rebalance and filter the background mold or ambience synth so it does not clip or overpower the soundtrack."
+          },
+          {
+            "id": "load-transition-audio-glitch",
+            "severity": "major",
+            "where": "menu 01:18",
+            "what": "A sudden, loud burst of rapid squeaky and scratchy audio distortion plays for about a second right as Experiment 2 finishes loading.",
+            "fix": "Flush or fade the audio buffer cleanly during scene transitions so loading never triggers an audio burst."
+          },
+          {
+            "id": "silent-start-until-click",
+            "severity": "major",
+            "where": "menu 00:00",
+            "what": "The game is completely silent for the first 31 seconds across the boot screen and main menu, and the welcome voiceover only starts when the player clicks Settings at 00:31.",
+            "fix": "Initialize audio automatically on launch without waiting for a click, or start the intro voiceover only when the player is on the main title screen."
+          },
+          {
+            "id": "slow-repeated-shader-loads",
+            "severity": "major",
+            "where": "menu 01:08",
+            "what": "After a 14-second initial loading screen to prewarm shaders, clicking Set Up on an experiment triggers another 10-second loading screen that prewarms shaders again.",
+            "fix": "Cache compiled shaders after the first launch and reduce per-experiment load times so entering a level feels responsive."
+          },
+          {
+            "id": "slow-silent-first-impression",
+            "severity": "major",
+            "where": "menu 00:00",
+            "what": "The entire first 10 seconds of the game consist of a silent loading screen with a slow progress bar.",
+            "fix": "Cut initial load time dramatically or transition immediately into the live desk scene with ambient audio while assets finish streaming."
+          },
+          {
+            "id": "missing-quit-and-display-options",
+            "severity": "minor",
+            "where": "menu-01-title.png",
+            "what": "There is no Quit or Exit button on the main menu, and the Settings screen lacks standard PC display options like Fullscreen or Windowed mode.",
+            "fix": "Add a Quit option to the main menu contents and include basic window mode and VSync controls in Display settings."
+          },
+          {
+            "id": "typo-in-loading-message",
+            "severity": "minor",
+            "where": "menu 01:09",
+            "what": "The loading card displays 'Baking the graphic card', which has a typo and reads like rough developer placeholder text.",
+            "fix": "Replace the string with clear, proofread lab-themed loading text such as 'Preparing the dish'."
+          },
+          {
+            "id": "unexplained-test-again-button",
+            "severity": "minor",
+            "where": "menu-02-settings.png",
+            "what": "The Display settings tab includes a 'TEST AGAIN' button next to the Quality description with no explanation of what it tests or when it ran previously.",
+            "fix": "Label the button clearly, such as 'Run Auto-Detect', and add a short note explaining that it benchmarks your hardware."
+          },
+          {
+            "id": "flat-notebook-lighting",
+            "severity": "minor",
+            "where": "menu-01-title.png",
+            "what": "The open lab notebook is uniformly bright and flatly lit, making it look pasted on top of the moody, lamp-lit 3D desk scene.",
+            "fix": "Add a subtle lighting gradient and drop shadow to the notebook so it blends naturally with the desk lamp illumination."
+          },
+          {
+            "id": "opaque-experiment-descriptions",
+            "severity": "minor",
+            "where": "menu-03-experiments.png",
+            "what": "The Experiments list only shows academic paper citations under each title instead of telling a newcomer what they will actually do in each scenario.",
+            "fix": "Add a brief, plain-language one-line description of the challenge alongside or instead of the journal citation."
+          }
+        ]
+      },
+      "video": "qa/video/r02/menu.mp4",
+      "durationS": 92.9,
+      "stills": [
+        "menu-01-title.png",
+        "menu-02-settings.png",
+        "menu-03-experiments.png"
+      ],
+      "usage": {
+        "input": 13870,
+        "output": 5264,
+        "usd": 0.113635
+      },
+      "attempts": 1
+    },
+    {
+      "tour": "level",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 7,
+          "polish": 5,
+          "motion": 8,
+          "ui": 7,
+          "first": 7,
+          "audio": 3,
+          "buy": 6
+        },
+        "overall": 62,
+        "summary": "Brainless has a distinctive late-night lab aesthetic, smooth camera work, and a genuinely fascinating slime mold simulation framed like a real scientific paper. However, a loud, grating buzzing loop that plays even while paused and on the results screen severely hurts the experience, alongside a truncated intro voiceover and crude orange target boxes that overlap the bottom UI. At $15, the concept is compelling, but the audio bugs and minimal interactivity in this experiment make it feel unfinished.",
+        "issues": [
+          {
+            "id": "persistent-harsh-buzzing-audio",
+            "severity": "major",
+            "where": "level 00:15",
+            "what": "A loud, grating mechanical buzzing and rattling loop plays continuously over the piano during the briefing, while the simulation is paused at 00:40, and again on the results screen at 01:29.",
+            "fix": "Tie simulation sound effects strictly to active simulation ticks, soften their harshness, and mute them whenever the game is paused or showing UI screens."
+          },
+          {
+            "id": "truncated-loading-voiceover",
+            "severity": "major",
+            "where": "level 00:12",
+            "what": "The narrator voiceover that begins during the transition is abruptly cut off mid-word when loading finishes.",
+            "fix": "Allow the voice line to finish playing across the transition or fade it out smoothly before the briefing opens."
+          },
+          {
+            "id": "crude-overlapping-exit-markers",
+            "severity": "major",
+            "where": "level-02-run.png",
+            "what": "The glowing orange exit targets look like flat placeholder rectangles that clash with the realistic dish, and the bottom-right marker overlaps behind the tool tray and clips at the bottom of the screen.",
+            "fix": "Replace the flat orange frames with subtler diegetic guides on the agar and adjust the Macro camera framing so both exits sit cleanly above the tool tray."
+          },
+          {
+            "id": "unexplained-gold-medal-criteria",
+            "severity": "minor",
+            "where": "level-03-results.png",
+            "what": "The run receives a Silver medal because retraction took 2.8 hours rather than the 4 to 8 hour Gold range, which is never explained in the briefing or on the results summary card.",
+            "fix": "Explain the Gold medal timing requirement in the brief and state clearly on the results card what the player can adjust to earn Gold."
+          },
+          {
+            "id": "cramped-results-chart-labels",
+            "severity": "minor",
+            "where": "level-03-results.png",
+            "what": "On the Fig. 2 Route scale, the labels 'shortest 1.00' and 'you 1.01' run right into each other with almost no horizontal gap.",
+            "fix": "Stagger or offset nearby axis labels vertically so close values never collide."
+          },
+          {
+            "id": "awkward-clock-colon-spacing",
+            "severity": "minor",
+            "where": "level-02-run.png",
+            "what": "The simulation clock reads 'Hour 4 :00' with an awkward gap before the colon between the large hour digit and smaller minutes.",
+            "fix": "Tighten the spacing and align the baseline between the hour number and the minutes readout."
+          },
+          {
+            "id": "low-player-agency-in-level",
+            "severity": "minor",
+            "where": "level 01:09",
+            "what": "Aside from clicking two highlighted spots to drop food blocks and changing simulation speed, the experiment runs almost entirely on its own.",
+            "fix": "Add clearer interactive choices or meaningful trade-offs during setup so the player feels like an active experimenter rather than a spectator."
+          }
+        ]
+      },
+      "video": "qa/video/r02/level.mp4",
+      "durationS": 108.2,
+      "stills": [
+        "level-01-brief.png",
+        "level-02-run.png",
+        "level-03-results.png"
+      ],
+      "usage": {
+        "input": 15445,
+        "output": 5648,
+        "usd": 0.123333
+      },
+      "attempts": 1
+    },
+    {
+      "tour": "sandbox",
+      "result": {
+        "scores": {
+          "visual": 8,
+          "clarity": 6,
+          "polish": 6,
+          "motion": 7,
+          "ui": 7,
+          "first": 8,
+          "audio": 3,
+          "buy": 6
+        },
+        "overall": 64,
+        "summary": "BRAINLESS makes a striking visual impression with its cozy lab-bench atmosphere, tactile notebook UI, and fascinating slime mold simulation. However, a loud, grating buzzing noise plays continuously over the simulation and severely hurts the experience, while rough edges like HUD occlusion of the dish, a faulty rim placement boundary, and unexplained graph-theory jargon hold the sandbox back at $15.",
+        "issues": [
+          {
+            "id": "harsh-buzzing-audio",
+            "severity": "major",
+            "where": "sandbox 00:05",
+            "what": "A loud, continuous, grating buzzing and scraping noise plays throughout the simulation, drowning out the gentle ambient music and interaction sounds.",
+            "fix": "Replace or significantly soften and lower the simulation audio so it complements the calm lab atmosphere."
+          },
+          {
+            "id": "dish-clipped-by-hud",
+            "severity": "major",
+            "where": "sandbox-02-grown.png",
+            "what": "In Macro view, the top and bottom edges of the petri dish sit behind the SIM TIME card and the bottom tool tray, obscuring part of the play area.",
+            "fix": "Zoom the Macro camera slightly out so the entire petri dish rim stays unobstructed between the top and bottom HUD elements."
+          },
+          {
+            "id": "false-rim-placement-block",
+            "severity": "major",
+            "where": "sandbox 00:23",
+            "what": "Attempting to drop an oat well inside the upper-right area of the dish is rejected with a message saying the spot is under the rim.",
+            "fix": "Match the tool placement boundary radius to the visible inner edge of the petri dish."
+          },
+          {
+            "id": "debug-speed-hud-reflow",
+            "severity": "minor",
+            "where": "sandbox-02-grown.png",
+            "what": "The 100x speed button disappears mid-session and the Max button changes to shifting hardware-jargon labels like Max 11x with GPU speed caveats.",
+            "fix": "Keep a fixed set of speed controls with a simple Max label and remove hardware performance text from the main HUD."
+          },
+          {
+            "id": "opaque-black-glass-beads",
+            "severity": "minor",
+            "where": "sandbox-03-lightbox.png",
+            "what": "The Glass Beads from the Toy Box look like opaque grey spheres in normal lighting and turn pitch black when the Light Box is turned on.",
+            "fix": "Give the beads a translucent glass shader so they transmit light properly in both bench and lightbox views."
+          },
+          {
+            "id": "jargon-overlay-labels",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "The Overlays panel uses unexplained graph-theory acronyms (MST, Gabriel, RNG, Delaunay) that are unclear to newcomers.",
+            "fix": "Use plain-language labels or clear hover descriptions explaining what each network overlay shows."
+          },
+          {
+            "id": "tooltips-and-callouts-obstruct",
+            "severity": "minor",
+            "where": "sandbox-03-lightbox.png",
+            "what": "Hover tooltips cover adjacent buttons like Stress Test, and world-space callouts sit directly on top of the dye or salt effect you just placed.",
+            "fix": "Offset hover tooltips away from neighboring UI buttons and anchor world-space callouts beside the active effect."
+          },
+          {
+            "id": "cramped-toy-box-panel",
+            "severity": "minor",
+            "where": "sandbox 01:04",
+            "what": "Selecting an item in the Toy Box expands an info box that crowds the right-hand panel tightly against the bottom tool tray.",
+            "fix": "Give the Toy Box a fixed scrollable height with a dedicated description area that does not shift the panel layout."
+          }
+        ]
+      },
+      "video": "qa/video/r02/sandbox.mp4",
+      "durationS": 135.8,
+      "stills": [
+        "sandbox-01-start.png",
+        "sandbox-02-grown.png",
+        "sandbox-03-lightbox.png"
+      ],
+      "usage": {
+        "input": 18381,
+        "output": 5415,
+        "usd": 0.127178
+      },
+      "attempts": 1
+    },
+    {
+      "tour": "maplab",
+      "result": {
+        "scores": {
+          "visual": 8,
+          "clarity": 5,
+          "polish": 5,
+          "motion": 8,
+          "ui": 6,
+          "first": 7,
+          "audio": 4,
+          "buy": 5
+        },
+        "overall": 58,
+        "summary": "BRAINLESS has a charming lab-notebook aesthetic and genuinely impressive slime-mold visuals, making it fun to watch the organism wire up Ohio's cities. However, the experience is hurt by a grating buzzing sound at high sim speeds, a flickering status card, unexplained graph-theory jargon, and web-app leftovers like referencing a browser downloads folder. At $15, this mode feels more like an unpolished interactive visualizer than a finished game.",
+        "issues": [
+          {
+            "id": "harsh-growth-audio",
+            "severity": "major",
+            "where": "maplab 00:34",
+            "what": "Running the simulation at 100x turns the growth sound effect into a loud, grating, repetitive buzzing and rasping noise until paused.",
+            "fix": "Throttle or smooth the procedural growth audio at high simulation speeds so it remains a subtle organic hum."
+          },
+          {
+            "id": "status-card-flickering",
+            "severity": "major",
+            "where": "maplab 00:46",
+            "what": "The top-left status card repeatedly flickers between LINKING FOOD and NETWORK, swaps its action button back and forth, and goes completely blank at 01:00.",
+            "fix": "Add hysteresis to the network-phase detector and ensure the status card never renders an empty state."
+          },
+          {
+            "id": "browser-downloads-copy",
+            "severity": "major",
+            "where": "maplab-04-poster.png",
+            "what": "The poster dialog says it saves to your browser's downloads folder, which breaks immersion and makes a $15 game feel like a wrapped web page.",
+            "fix": "Use a native file save dialog or neutral wording that displays the actual saved file path without mentioning a browser."
+          },
+          {
+            "id": "unexplained-graph-jargon",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "The overlays (MST, Gabriel, RNG, Delaunay) and stats table (Cost, Travel, Fault tol.) use academic graph-theory terms without plain-language explanations on screen.",
+            "fix": "Replace jargon with plain-English labels or short inline descriptions so newcomers understand each overlay and metric."
+          },
+          {
+            "id": "poster-labels-unreadable",
+            "severity": "minor",
+            "where": "maplab-04-poster.png",
+            "what": "White city labels on the poster preview have no dark backdrop and overlap each other and the bright yellow mold veins around Cleveland, Strongsville, and Akron.",
+            "fix": "Add subtle label backdrops or collision-avoiding offsets on the poster so every town name stays legible."
+          },
+          {
+            "id": "oat-count-contradiction",
+            "severity": "minor",
+            "where": "maplab-03-overlays.png",
+            "what": "At hour 48 the top-left card says the mold is feeding on 13 of 16 oats, while the poster generated at the same moment claims 16 of 16 towns linked.",
+            "fix": "Use a single consistent definition for connected towns across the status card, judging panel, and poster."
+          },
+          {
+            "id": "tooltip-overlaps-hud",
+            "severity": "minor",
+            "where": "maplab-03-overlays.png",
+            "what": "Hover tooltips on the speed controls cover live HUD readouts, including Pause the clock obscuring the minutes in Hour 48 and the Max speed tooltip covering the speed text in maplab-02-judged.png.",
+            "fix": "Anchor the time-control tooltips below the entire sim-time panel so they never cover clock or speed readouts."
+          },
+          {
+            "id": "poster-export-no-progress",
+            "severity": "minor",
+            "where": "maplab 01:19",
+            "what": "Clicking POSTER waits six seconds with only small muted Drawing the plate text at the bottom of the side panel, giving weak feedback that the export is working.",
+            "fix": "Display a visible loading spinner or progress state directly on the POSTER button while the image renders."
+          },
+          {
+            "id": "long-dish-load",
+            "severity": "minor",
+            "where": "maplab 00:25",
+            "what": "Preparing the Ohio dish takes roughly eight seconds on a loading screen before the simulation opens.",
+            "fix": "Optimize map terrain initialization or load secondary overlays asynchronously to cut the wait time."
+          }
+        ]
+      },
+      "video": "qa/video/r02/maplab.mp4",
+      "durationS": 102.5,
+      "stills": [
+        "maplab-01-picker.png",
+        "maplab-02-judged.png",
+        "maplab-03-overlays.png",
+        "maplab-04-poster.png"
+      ],
+      "usage": {
+        "input": 16046,
+        "output": 5386,
+        "usd": 0.120905
+      },
+      "attempts": 1
+    },
+    {
+      "tour": "blob",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 6,
+          "polish": 5,
+          "motion": 7,
+          "ui": 6,
+          "first": 6,
+          "audio": 3,
+          "buy": 5
+        },
+        "overall": 56,
+        "summary": "The slime mold simulation itself looks genuinely organic and the vintage lab notebook aesthetic has strong visual charm. However, harsh and distorted background audio, a cropped petri dish view, and several rough UI edges undermine the presentation. At $15, it feels intriguing but unpolished enough that I would wait for fixes before buying.",
+        "issues": [
+          {
+            "id": "harsh-audio-noise",
+            "severity": "major",
+            "where": "blob 00:08",
+            "what": "A loud, distorted low-frequency rumble and harsh static-like scraping sounds play over the dish, overpowering the gentle piano music.",
+            "fix": "Replace or heavily lower the background hum and scraping effects with clean, subtle ambient sound and soft foley."
+          },
+          {
+            "id": "dish-clipped-by-viewport",
+            "severity": "major",
+            "where": "blob-03-grown.png",
+            "what": "In the default Macro view, the top and bottom edges of the petri dish are cut off, causing the slime mold to grow off-screen and underneath the UI bars.",
+            "fix": "Zoom the default Macro camera out slightly so the entire dish fits cleanly between the top and bottom panels."
+          },
+          {
+            "id": "unexplained-overlay-jargon",
+            "severity": "major",
+            "where": "blob-02-dish.png",
+            "what": "The Overlays panel uses unexplained graph-theory terms (MST, Gabriel, RNG, Delaunay) that a newcomer cannot understand.",
+            "fix": "Use plain-language labels or add clear hover tooltips explaining what each overlay visualizes."
+          },
+          {
+            "id": "flashed-intro-text",
+            "severity": "minor",
+            "where": "blob 00:08",
+            "what": "A narration box flashes on screen for a fraction of a second before the naming modal immediately covers it, making it unreadable.",
+            "fix": "Let the intro caption finish displaying before opening the naming modal, or remove the fleeting caption."
+          },
+          {
+            "id": "abrupt-dish-reset",
+            "severity": "minor",
+            "where": "blob 00:15",
+            "what": "The petri dish visible behind the naming modal has a different oat arrangement and abruptly snaps to a new layout when Name It is clicked.",
+            "fix": "Generate and display the final starting dish layout before opening the naming modal so there is no visual jump."
+          },
+          {
+            "id": "confusing-speed-readout",
+            "severity": "minor",
+            "where": "blob-02-dish.png",
+            "what": "The simulation clock displays technical throttling text ('running at 0.9x, the top speed here' at 1x speed, and 'Max 67x' instead of 100x) that reads like an error.",
+            "fix": "Remove internal frame-rate cap readouts from the main HUD and keep the speed button labels consistent."
+          },
+          {
+            "id": "clashing-input-outline",
+            "severity": "minor",
+            "where": "blob-01-name.png",
+            "what": "The name input field displays a bright cyan focus ring that clashes with the warm paper-and-ink palette.",
+            "fix": "Style the focused text input border with a dark ink or muted accent color that matches the notebook aesthetic."
+          },
+          {
+            "id": "native-journal-scrollbar",
+            "severity": "minor",
+            "where": "blob-02-dish.png",
+            "what": "The journal box uses a tiny white-and-black default scrollbar that looks out of place on the aged paper card and appears even with only two entries.",
+            "fix": "Style the scrollbar to match the paper UI and hide it when the entries do not overflow."
+          },
+          {
+            "id": "rough-eaten-oat-artifacts",
+            "severity": "minor",
+            "where": "blob-03-grown.png",
+            "what": "Partially consumed oats leave behind jagged, pixelated rings of grey speckles that look like rendering glitches next to the smooth slime mold.",
+            "fix": "Shrink and fade consumed oats smoothly using a soft alpha mask instead of leaving pixelated ring remnants."
+          },
+          {
+            "id": "instant-oat-placement",
+            "severity": "minor",
+            "where": "blob 00:26",
+            "what": "Placing an oat with the tweezers makes it pop onto the dish instantly with no transition or animation.",
+            "fix": "Add a brief drop-in animation and subtle agar contact feedback when placing an oat."
+          }
+        ]
+      },
+      "video": "qa/video/r02/blob.mp4",
+      "durationS": 79.8,
+      "stills": [
+        "blob-01-name.png",
+        "blob-02-dish.png",
+        "blob-03-grown.png"
+      ],
+      "usage": {
+        "input": 12498,
+        "output": 4643,
+        "usd": 0.10089
+      },
+      "attempts": 1
+    }
+  ],
+  "mean": {
+    "scores": {
+      "visual": 7.4,
+      "clarity": 6.2,
+      "polish": 5,
+      "motion": 7.2,
+      "ui": 6.8,
+      "first": 6.4,
+      "audio": 3.2,
+      "buy": 5.4
+    },
+    "overall": 58.8,
+    "n": 5
+  },
+  "totalUsd": 0.585941,
+  "skipped": []
+}

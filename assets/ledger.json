@@ -2570,6 +2570,50 @@
       "status": "draft",
       "notes": "1 shot(s)",
       "milestone": "M8"
+    },
+    {
+      "id": "critic-blind-r02-2026-12-04T10-25-37-191Z",
+      "date": "2026-12-04",
+      "tool": "Gemini blind critic",
+      "model": "gemini-4-neon",
+      "prompt": "blind video critic, round r02, rubric v1",
+      "usd": 0.585941,
+      "output": "qa/critic/r02/gemini.json",
+      "status": "draft",
+      "notes": "5 tour(s): menu, level, sandbox, maplab, blob"
+    },
+    {
+      "id": "critic-blind-r02-audio-2026-12-04T10-34-39-803Z",
+      "date": "2026-12-04",
+      "tool": "Gemini blind critic",
+      "model": "gemini-4-neon",
+      "prompt": "blind video critic, round r02-audio, rubric v1",
+      "usd": 0.126938,
+      "output": "qa/critic/r02-audio/gemini.json",
+      "status": "draft",
+      "notes": "1 tour(s): sandbox"
+    },
+    {
+      "id": "critic-blind-r02-audio2-2026-12-04T10-45-01-024Z",
+      "date": "2026-12-04",
+      "tool": "Gemini blind critic",
+      "model": "gemini-4-neon",
+      "prompt": "blind video critic, round r02-audio2, rubric v1",
+      "usd": 0.122188,
+      "output": "qa/critic/r02-audio2/gemini.json",
+      "status": "draft",
+      "notes": "1 tour(s): sandbox"
+    },
+    {
+      "id": "critic-blind-r02-audio3-2026-12-04T10-54-21-446Z",
+      "date": "2026-12-04",
+      "tool": "Gemini blind critic",
+      "model": "gemini-4-neon",
+      "prompt": "blind video critic, round r02-audio3, rubric v1",
+      "usd": 0.123288,
+      "output": "qa/critic/r02-audio3/gemini.json",
+      "status": "draft",
+      "notes": "1 tour(s): sandbox"
     }
   ]
 }

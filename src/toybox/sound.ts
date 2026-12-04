@@ -7,7 +7,7 @@ import { volumes } from '../audio/volumes.ts';
 
 export type ToySound = 'laser' | 'coin' | 'bead' | 'sugar' | 'ice' | 'brick' | 'pickup' | 'tilt';
 
-const BASE: Record<ToySound, Sfx> = { laser: 'paint', coin: 'drop', bead: 'tick', sugar: 'drop', ice: 'cut', brick: 'tap', pickup: 'page', tilt: 'page' };
+const BASE: Record<ToySound, Sfx> = { laser: 'tap', coin: 'drop', bead: 'tick', sugar: 'drop', ice: 'cut', brick: 'tap', pickup: 'page', tilt: 'page' };
 /** Ringing partials (Hz) and decay (s) per object; empty for soft ones. */
 const RING: Partial<Record<ToySound, { f: number[]; decay: number; gain: number }>> = {
   coin: { f: [3150, 4930, 7210], decay: 0.35, gain: 0.05 },

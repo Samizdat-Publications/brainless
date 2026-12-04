@@ -1,0 +1,387 @@
+{
+  "critic": "claude",
+  "round": "r02",
+  "date": "2026-12-04",
+  "commit": "04fc07e",
+  "rubric": "v1",
+  "model": "claude (subagent, contact sheets)",
+  "tours": [
+    {
+      "tour": "blob",
+      "result": {
+        "scores": {
+          "visual": 8,
+          "clarity": 6,
+          "polish": 6,
+          "motion": 6,
+          "ui": 6,
+          "first": 7,
+          "audio": null,
+          "buy": 7
+        },
+        "overall": 67,
+        "summary": "The organism is the star: glossy amber tubes over a dark agar with faint trail marks look genuinely good, and naming your own culture is a charming hook. Around it the HUD crowds the dish, the overlay toggles are unexplained jargon, and the speed readout reads like a performance warning. From stills I cannot judge frame pacing, but growth jumps hard between neighbouring frames once fast forward kicks in.",
+        "issues": [
+          {
+            "id": "hud-covers-dish",
+            "severity": "major",
+            "where": "blob-03-grown.png",
+            "what": "Once grown, the network runs under the journal card, the clock bar, the overlays panel and the tool tray; the camera is so tight the dish rim is cut off top and bottom, so a good part of your own culture is hidden behind UI.",
+            "fix": "Frame the macro camera so the whole dish fits inside the area left free by the HUD, or let the panels collapse."
+          },
+          {
+            "id": "speed-control-confusing",
+            "severity": "major",
+            "where": "blob-02-dish.png",
+            "what": "With 1x selected the readout says 'running at 0.9x, the top speed here', which reads as a lag warning, and later the 100x button silently turns into 'Max 67x' (blob-03-grown.png), so the speed buttons change under the player.",
+            "fix": "Keep the button set fixed and show a plain 'limited by your hardware' note only when the requested speed truly cannot be reached."
+          },
+          {
+            "id": "unexplained-overlay-jargon",
+            "severity": "major",
+            "where": "blob-02-dish.png",
+            "what": "The Overlays panel offers MST, Gabriel, RNG, Delaunay and Light mask with no explanation; Light mask is on by default yet nothing visible changes, so a newcomer has no idea what these do.",
+            "fix": "Use plain names (for example 'shortest network') with a one-line tooltip, and keep advanced graph overlays off and tucked away by default."
+          },
+          {
+            "id": "eaten-oat-debris",
+            "severity": "minor",
+            "where": "blob-03-grown.png",
+            "what": "Eaten oats leave small bleached white flecks scattered over the agar that read as texture noise or rendering artifacts rather than food remains.",
+            "fix": "Make eaten oats shrink into a clearly recognisable pale husk, or fade them out entirely."
+          },
+          {
+            "id": "lightbox-washes-out",
+            "severity": "minor",
+            "where": "blob 01:04",
+            "what": "Turning on the light box flattens the whole dish to pale grey and the thinned network loses most of its contrast and depth, which looks worse than the default view.",
+            "fix": "Keep some backlit glow and translucency in the tubes so the light box view stays readable and attractive."
+          },
+          {
+            "id": "growth-jump",
+            "severity": "minor",
+            "where": "blob 00:28",
+            "what": "Between 00:28 and 00:32 the culture goes from a small star to a dish-wide network as the clock leaps from Hour 0 to Hour 2, with no visible cue that time was accelerated.",
+            "fix": "Show a clear fast forward indicator or brief transition when speed changes so the jump does not read as a pop."
+          },
+          {
+            "id": "long-load-screen",
+            "severity": "minor",
+            "where": "blob 00:04",
+            "what": "Entering The Blob from the notebook drops to a full loading card ('Preparing the shaders') before the dish appears.",
+            "fix": "Pre-warm shaders at boot or keep the bench scene on screen while the dish loads."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "level",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 5,
+          "polish": 6,
+          "motion": 6,
+          "ui": 6,
+          "first": 6,
+          "audio": null,
+          "buy": 7
+        },
+        "overall": 63,
+        "summary": "Recreating a real Nature maze experiment and getting a lab-plate style report at the end is a great idea, and the final results page looks smart. But the placement step is muddy: huge blurry orange exit targets smear across the maze and the player spent about half a minute failing to place two food blocks, even flipping to the bench view in confusion. The brief and results are walls of small text with Greek subscripts, and the medal logic is not explained. Frame pacing cannot be judged from stills.",
+        "issues": [
+          {
+            "id": "food-placement-stall",
+            "severity": "major",
+            "where": "level 00:40",
+            "what": "From 00:40 to about 01:08 the counter stays at '0 of 2 placed'; the player wanders to the Bench view (00:48) and back before managing one block, so the core action of the level is not discoverable.",
+            "fix": "Snap a held food block to the nearest exit with a clear hover highlight, and show a ghost of the block under the cursor."
+          },
+          {
+            "id": "exit-target-glow-muddy",
+            "severity": "major",
+            "where": "level-02-run.png",
+            "what": "The 'glowing exits' are oversized blurry orange rectangles with a faded ghost of mold inside them, spilling past the maze walls and the dish edge; they look like a bloom or render bug rather than drop targets.",
+            "fix": "Draw crisp, exit-sized outlines with a gentle pulse on the actual maze openings instead of large soft glows."
+          },
+          {
+            "id": "silver-medal-unexplained",
+            "severity": "major",
+            "where": "level-03-results.png",
+            "what": "The run hits a 1.01 route, 100 percent dead ends gone and 2.8 hours, yet earns Silver; the only hint is a tiny 'gold 4 to 8' tick label, so being faster than the paper reads as a punishment with no clear explanation.",
+            "fix": "State in one sentence what Gold requires and why this run missed it, right under the medal."
+          },
+          {
+            "id": "results-text-dense",
+            "severity": "minor",
+            "where": "level-03-results.png",
+            "what": "The results plate packs two maze figures, three number lines, three stat boxes, a quote box, a citation and a footnote in small type with Greek subscripts; a newcomer cannot see the headline at a glance.",
+            "fix": "Lead with a big pass or fail line and one comparison, and move the full figure detail behind a 'details' toggle."
+          },
+          {
+            "id": "brief-text-heavy",
+            "severity": "minor",
+            "where": "level-01-brief.png",
+            "what": "The brief spreads over three cards with corridor measurements, tolerances like 'within 1.05 times the optimum' and a 'your call' timing rule; the task is buried.",
+            "fix": "Put a single plain instruction at the top ('Drop food at both exits, then watch it find the short way') and keep the numbers secondary."
+          },
+          {
+            "id": "food-block-flat-texture",
+            "severity": "minor",
+            "where": "level 01:12",
+            "what": "Placed food blocks render as flat beige parchment-like rectangles that look like a placeholder texture next to the detailed mold.",
+            "fix": "Give the agar blocks a moist, slightly translucent material with oat flecks and a soft shadow."
+          },
+          {
+            "id": "speed-control-confusing",
+            "severity": "minor",
+            "where": "level-03-results.png",
+            "what": "The speed row changes from '1x 10x 100x Max' to '1x 10x Max 84x', dropping the 100x button between screens.",
+            "fix": "Keep the same speed buttons throughout and annotate the cap separately."
+          },
+          {
+            "id": "long-load-screen",
+            "severity": "minor",
+            "where": "level 00:08",
+            "what": "Choosing the experiment cuts to a full loading card before the brief appears.",
+            "fix": "Pre-warm shaders at boot or load behind the notebook transition."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "maplab",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 5,
+          "polish": 6,
+          "motion": 6,
+          "ui": 5,
+          "first": 7,
+          "audio": null,
+          "buy": 7
+        },
+        "overall": 64,
+        "summary": "Growing the mold over a real map and comparing it to actual roads is the most store-page friendly feature, and the exportable poster is a lovely touch. The play screen however is crowded with five panels, a dense table of unexplained metrics and graph-theory jargon, and several layering mistakes show: tooltips covering the clock text, stray border lines in the lake area, and city labels that stay bright above the poster modal. Motion could not be judged beyond a long load before the map appears.",
+        "issues": [
+          {
+            "id": "map-panel-crowded",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "The right panel stacks a score, a table of Cost, Travel and Fault tol. with unitless numbers, two paragraphs of caveats and six buttons (Real roads, Poster, STL relief, Beat the mold here, Other region, Time-lapse); with the overlays panel and goal card the map is boxed in by UI.",
+            "fix": "Show only the headline score and two actions by default and move the metric table and extra exports into an expandable section."
+          },
+          {
+            "id": "unexplained-overlay-jargon",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "MST, Gabriel, RNG, Delaunay, 'STL relief' and 'Fault tol.' are shown to a first-time player with no explanation.",
+            "fix": "Rename to plain language with tooltips and hide graph-theory overlays behind an advanced toggle."
+          },
+          {
+            "id": "modal-labels-not-dimmed",
+            "severity": "major",
+            "where": "maplab-04-poster.png",
+            "what": "With the poster modal open, the scene's 'Youngstown' label (and a clipped 'Ha' label on the left) stays at full brightness above the dimmed backdrop, so world labels leak through the modal layer.",
+            "fix": "Render city labels below the modal scrim or hide them while a modal is open."
+          },
+          {
+            "id": "tooltip-overlaps-hud",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "The speed tooltip 'About 93x...' sits on top of the 'running at 62x' line and cuts it off; in maplab-03-overlays.png 'Pause the clock.' covers the minutes of the clock.",
+            "fix": "Position tooltips below or beside the clock bar so they never cover live HUD text."
+          },
+          {
+            "id": "map-stray-border-lines",
+            "severity": "minor",
+            "where": "maplab-03-overlays.png",
+            "what": "Thin grey outline segments float in the pale lake area above Toledo and Cleveland and run off toward the top of the dish, reading as stray geometry rather than a coastline.",
+            "fix": "Clip neighbouring borders to the playable window or draw the lake shore as a clear, styled coastline."
+          },
+          {
+            "id": "poster-label-overlap",
+            "severity": "minor",
+            "where": "maplab-04-poster.png",
+            "what": "On the exported poster, city labels collide (Strongsville over Cleveland, Springfield into Columbus) and the network is cramped into one corner of a large empty circle.",
+            "fix": "Run label collision avoidance and zoom the poster framing to the region's bounds."
+          },
+          {
+            "id": "long-load-screen",
+            "severity": "minor",
+            "where": "maplab 00:24",
+            "what": "After choosing Ohio there are roughly 8 seconds of loading card ('Waking the graphics card', 'Preparing the shaders') before the dish appears.",
+            "fix": "Pre-warm shaders at boot and keep the bench scene visible while the map is prepared."
+          },
+          {
+            "id": "score-number-mismatch",
+            "severity": "minor",
+            "where": "maplab-03-overlays.png",
+            "what": "The panel's big number says 47 percent while the line below says 45 percent now and the poster prints 45 percent, which looks like a bug at first glance.",
+            "fix": "Label the big number explicitly as 'best day-one score' or show the current value large."
+          },
+          {
+            "id": "mst-button-wrap",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "'SHOW THE SHORTEST NETWORK (MST)' wraps with '(MST)' alone on a second line inside the button.",
+            "fix": "Shorten the label or widen the button so it fits on one line."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "menu",
+      "result": {
+        "scores": {
+          "visual": 8,
+          "clarity": 7,
+          "polish": 7,
+          "motion": 6,
+          "ui": 7,
+          "first": 6,
+          "audio": null,
+          "buy": 7
+        },
+        "overall": 70,
+        "summary": "The lab-notebook menu over a dim bench with a live dish and rainy bokeh is classy and readable, and the contents, settings and experiments pages are clear with real citations. The first impression is hurt by about 12 seconds of loading card before anything interactive, and another 12 seconds of loading when starting an experiment. Transitions between notebook pages look clean in the frames, but smoothness cannot be confirmed from stills.",
+        "issues": [
+          {
+            "id": "long-load-screen",
+            "severity": "major",
+            "where": "menu 00:00",
+            "what": "A cold start shows only a loading card ('Letting the culture grow', 'Preparing the shaders') over a mold image from 00:00 to about 00:12, and entering The Maze shows it again from 01:08 to 01:20.",
+            "fix": "Compile shaders in the background while the notebook is already usable, and keep mode entries under a few seconds."
+          },
+          {
+            "id": "brief-covers-dish",
+            "severity": "minor",
+            "where": "menu 01:24",
+            "what": "On entering The Maze the brief cards cover most of the dish and the empty maze behind them looks unfinished and dim.",
+            "fix": "Dim and blur the dish deliberately behind the brief, or slide the brief to one side so the maze reads as a set piece."
+          },
+          {
+            "id": "experiments-no-progress-state",
+            "severity": "minor",
+            "where": "menu-03-experiments.png",
+            "what": "All nine experiments show the same 'SET UP' button with no difficulty, order, lock or medal state, so there is no sense of progression or where to start.",
+            "fix": "Show medals earned, a suggested first experiment and a short difficulty hint per row."
+          },
+          {
+            "id": "bench-scene-underused",
+            "severity": "minor",
+            "where": "menu-01-title.png",
+            "what": "The left half of the title screen is a very dark, soft bench where the live dish is small and partly cut off by the notebook's shadow side, so the game's best asset barely registers.",
+            "fix": "Light and frame the dish more prominently on the title screen, or slowly push the camera toward it."
+          },
+          {
+            "id": "settings-page-number",
+            "severity": "minor",
+            "where": "menu-02-settings.png",
+            "what": "Settings is labeled 'p. 41' while Experiments is 'p. 3'; a small touch, but it reads like an inconsistency.",
+            "fix": "Number pages consistently or drop page numbers from utility screens."
+          }
+        ]
+      }
+    },
+    {
+      "tour": "sandbox",
+      "result": {
+        "scores": {
+          "visual": 8,
+          "clarity": 5,
+          "polish": 6,
+          "motion": 6,
+          "ui": 6,
+          "first": 7,
+          "audio": null,
+          "buy": 7
+        },
+        "overall": 66,
+        "summary": "The sandbox shows off a dense, beautiful network with fun toys such as glass beads, a sugar cube that spreads a gradient and food dye that streams along the tubes. It is also overwhelming: fourteen tools with cryptic names, a toy box, overlays and stress test buttons all at once, while tooltips clip HUD buttons and the max speed collapses to about 11x. Smoothness cannot be judged from stills.",
+        "issues": [
+          {
+            "id": "tool-tray-overload",
+            "severity": "major",
+            "where": "sandbox-01-start.png",
+            "what": "The tray holds fourteen tools (Tweezers to Food dye) plus a separate Toy box, with unclear names like Bitter bridge, Fuse, Tablets and Strains, and no guidance on what to try first.",
+            "fix": "Start with three or four core tools and unlock or reveal the rest gradually, each with a one-line description on hover."
+          },
+          {
+            "id": "tooltip-overlaps-hud",
+            "severity": "major",
+            "where": "sandbox-03-lightbox.png",
+            "what": "The Light box tooltip covers the STRESS TEST button, clipping it to 'RESS TEST'; in sandbox-02-grown.png the speed tooltip hides the 'running at' line.",
+            "fix": "Anchor tooltips so they never overlap other HUD controls."
+          },
+          {
+            "id": "speed-control-confusing",
+            "severity": "major",
+            "where": "sandbox-02-grown.png",
+            "what": "The top speed drops to 'Max 11x' with a note that this is as fast as the dish runs on your graphics card, so the 100x button disappears and the sim crawls in the mode meant for experimenting.",
+            "fix": "Keep the speed buttons fixed and improve sim throughput, or offer a lower-resolution fast mode instead of silently capping."
+          },
+          {
+            "id": "hud-covers-dish",
+            "severity": "major",
+            "where": "sandbox-02-grown.png",
+            "what": "The network fills the dish edge to edge but the camera crops the dish, and the goal card, clock, view bar, stress test, time-lapse, overlays, toy box and tray all sit on top of it.",
+            "fix": "Pull the camera back to show the full dish and let side panels collapse."
+          },
+          {
+            "id": "lightbox-lamp-contradiction",
+            "severity": "minor",
+            "where": "sandbox-03-lightbox.png",
+            "what": "The tooltip says the light box switches the lamp off, yet the desk lamp bulb is still brightly lit and the white box under the dish barely glows, so the mold looks washed out rather than backlit.",
+            "fix": "Actually dim the lamp and give the light box a visible glow through the agar."
+          },
+          {
+            "id": "projector-light-smudge",
+            "severity": "minor",
+            "where": "sandbox-02-grown.png",
+            "what": "The projected light patch is a soft pale blue capsule that looks like a smudge or a stuck overlay rather than a beam of light.",
+            "fix": "Render it as a crisp lit pool with a soft edge and a faint beam or source indicator."
+          },
+          {
+            "id": "eaten-oat-debris",
+            "severity": "minor",
+            "where": "sandbox-02-grown.png",
+            "what": "Eaten oats leave scattered white flecks across the dish that read as rendering noise.",
+            "fix": "Turn eaten oats into a clear pale husk or fade them out."
+          },
+          {
+            "id": "unexplained-overlay-jargon",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "MST, Gabriel, RNG and Delaunay overlays are offered with no explanation.",
+            "fix": "Use plain-language names with tooltips."
+          },
+          {
+            "id": "toybox-panel-overlap",
+            "severity": "minor",
+            "where": "sandbox 00:48",
+            "what": "Opening the Toy box stacks a tall panel of small icons and text over the right side of the dish, directly under the overlays panel, making that column cluttered.",
+            "fix": "Open the toy box as a drawer from the tray instead of a floating column over the dish."
+          }
+        ]
+      }
+    }
+  ],
+  "mean": {
+    "scores": {
+      "visual": 7.6,
+      "clarity": 5.6,
+      "polish": 6.2,
+      "motion": 6,
+      "ui": 6,
+      "first": 6.6,
+      "audio": null,
+      "buy": 7
+    },
+    "overall": 66,
+    "n": 5
+  },
+  "totalUsd": 0,
+  "skipped": []
+}

@@ -3,7 +3,7 @@
  "pitch": "It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.",
  "credit": "Designed and directed by Stewart Gregerson. Built with Claude Opus 5.5, with Fable 5.2 consults and Sonnet 5.5 helpers.",
  "updated": "2026-12-04",
- "status": "M0 to M7 done: nine levels with medals, every detector passing, Map Lab, and The Blob, a pet mold that lives on between visits. M8 Polish is under way, judged by two blind critics.",
+ "status": "Version 1.0.0 is finished: nine experiments, Map Lab, Beat the Mold, The Blob and the Sandbox, every science detector passing, judged round after round by two blind critics. The release build is ready; putting it online waits for a yes.",
  "milestones": [
   {
    "id": "M0",
@@ -48,12 +48,12 @@
   {
    "id": "M8",
    "name": "Polish",
-   "state": "active"
+   "state": "done"
   },
   {
    "id": "M9",
    "name": "Ship",
-   "state": "todo"
+   "state": "done"
   }
  ],
  "detectors": [
@@ -143,16 +143,73 @@
   },
   {
    "label": "Unit tests",
-   "value": "493",
-   "note": "all passing at the end of M7"
+   "value": "505",
+   "note": "all passing at 1.0"
   },
   {
    "label": "Cash spent",
-   "value": "about $4.20",
+   "value": "about $7",
    "note": "Gemini images and critics; ElevenLabs credits for voice, music and sound"
+  },
+  {
+   "label": "Blind critic",
+   "value": "49.5 to 66",
+   "note": "Claude reviewer, out of 100, first round to release"
   }
  ],
  "chapters": [
+  {
+   "id": "m9",
+   "date": "2026-12-04",
+   "title": "M9: Version 1.0.0",
+   "summary": "The release: a README anyone can follow, a changelog, a 30-second trailer cut from real play, a production build that runs from a local preview, and a deploy configuration that waits for the go-ahead.",
+   "bullets": [
+    "Release checks on the tagged commit: type checks, lint, 505 unit tests and the text rule pass; every science detector passes at least 4 of 5 seeds, D1 to D12, plus the variants behind the player choices.",
+    "The trailer was cut from the release footage with FFmpeg and the game's own menu theme; browsers without WebGPU now see a styled page that plays it.",
+    "Nothing is deployed and the repository stays private: the static build and its Cloudflare configuration are ready for whenever the answer is yes."
+   ],
+   "images": [
+    [
+     "docs/evidence/m8/trailer-still.jpg",
+     "A frame from the trailer"
+    ],
+    [
+     "docs/evidence/m8/T4-nogpu-page.jpg",
+     "The page for browsers without WebGPU"
+    ]
+   ]
+  },
+  {
+   "id": "m8",
+   "date": "2026-12-04",
+   "title": "M8: Polish, judged blind",
+   "summary": "Two critics who never see the code watched footage of every mode and listed what a player would notice. Six parallel tracks then reworked the organism, the experiments, Map Lab, the shell, the toys and the sound until the scores rose.",
+   "bullets": [
+    "The organism got its life back in free play: the inoculum is an irregular lobed blob instead of a stamped star, an unattended Sandbox lives for days instead of dying at hour 12, eaten oats shrink and bleach, painted light falls on the agar as a glowing pool the mold slowly leaves, and the light box turns the network into stained glass.",
+    "Every results plate now draws exactly what was scored and quotes one set of numbers; levels 5 to 9 got real figures in the paper's style; four levels gained a choice for the player, each checked against its science detector before it was offered (one that could not be backed was dropped).",
+    "Map Lab roads are smooth vector lines over a crisp region outline, the score says what it means (random networks and the shortest tree on the same towns), and Beat the Mold works on any region.",
+    "Switching modes used to rebuild the GPU device and recompile every shader; one device now lives across dishes, so later mode entries take 2 to 3 seconds instead of 8 to 12.",
+    "The Claude critic went from 49.5 to 66 out of 100, with its scores rising on every item. Gemini liked the look more each round but kept hearing a harsh buzz: a listening check traced it to a rain recording that sounds like static, metal clangs in a distant-building loop and a pencil sound firing on every status update. All three are gone."
+   ],
+   "images": [
+    [
+     "docs/evidence/m8/organism/S2-before-after.jpg",
+     "The advancing front, before and after the organism pass"
+    ],
+    [
+     "docs/evidence/m8/organism/S3-lightbox-after.jpg",
+     "The light box as stained glass"
+    ],
+    [
+     "docs/evidence/m8/maplab-ohio-after.jpg",
+     "Map Lab: smooth roads, a clear outline and the score in context"
+    ],
+    [
+     "docs/evidence/m8/results-plate5-fig1-before-after.jpg",
+     "Level 5's results plate, before and after"
+    ]
+   ]
+  },
   {
    "id": "m7",
    "date": "2026-12-04",

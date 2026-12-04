@@ -1,4 +1,10 @@
 {
+  "img/m9-trailer-still.jpg": "docs/evidence/m8/trailer-still.jpg",
+  "img/m9-T4-nogpu-page.jpg": "docs/evidence/m8/T4-nogpu-page.jpg",
+  "img/m8-S2-before-after.jpg": "docs/evidence/m8/organism/S2-before-after.jpg",
+  "img/m8-S3-lightbox-after.jpg": "docs/evidence/m8/organism/S3-lightbox-after.jpg",
+  "img/m8-maplab-ohio-after.jpg": "docs/evidence/m8/maplab-ohio-after.jpg",
+  "img/m8-results-plate5-fig1-before-after.jpg": "docs/evidence/m8/results-plate5-fig1-before-after.jpg",
   "img/m7-S6-microscope.jpg": "docs/evidence/m7/S6-microscope.jpg",
   "img/m7-S12-while-you-were-away.jpg": "docs/evidence/m7/S12-while-you-were-away.jpg",
   "img/m7-blob-after-kill-and-reload.jpg": "docs/evidence/m7/blob-after-kill-and-reload.jpg",

@@ -638,6 +638,8 @@ function installInput(): void {
       else if (tool === 'projector') { attack('light'); tagDish('light', p.x, p.y, 'Light: it pulls away', 6); }
       if ((tool === 'tweezers' || tool === 'tablets') && Object.entries(hud.overlays.value).some(([k, v]) => v && k !== 'light' && k !== 'rail' && k !== 'labels')) look.refreshProximity();
       if (tool === 'salt') shot('salt-sprinkle', 'paint');
+      // Light gets the light box's switch click, not the pipette's wet drip (critic r02 spot check).
+      else if (tool === 'projector') shot('lightbox-click', 'tap');
       else sfx(tool === 'tweezers' || tool === 'tablets' ? 'drop' : 'paint');
       hud.toolUses.value++;
     }

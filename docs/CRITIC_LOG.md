@@ -45,6 +45,7 @@ From the repo root, on the build being judged (commit first, so the round names 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | r00 | 2026-12-04 | 444d0cc | 57.75 | 7.25 / 6 / 4.5 / 6.5 / 6.25 / 7 / 3 / 5.25 | 49.5 | 5.75 / 4.5 / 4 / 5 / 5.5 / 5.25 / n/a / 4.5 | Music and ambience everywhere (only UI clicks are audible); remove the "QA harness" footnote and fix the clipped tape time and the contradictory numbers on the results plate; make 100x and 1000x reach their speed (or relabel); keep the toy box off the tool tray; make the food dye visible |
 | r01 | 2026-12-04 | b3f650b | 60.25 (4 tours) | 7.25 / 6.5 / 5 / 6.75 / 6.75 / 6.5 / 3.75 / 5.5 | 50.4 (57.5 without the broken blob take) | 6.6 / 4.8 / 4.4 / 5.8 / 6 / 5.2 / n/a / 5.2 | Shader loading on every mode entry; Blob name card not modal; light box in Bench hides the slime; projector light reads as a grey smear; eaten oats look whole; Sandbox tops out near 6x; Map Lab card and poster disagree; maze exits hard to see |
+| r02 (release) | 2026-12-04 | 632f7a9 | 58.8 | 7.4 / 6.2 / 5 / 7.2 / 6.8 / 6.4 / 3.2 / 5.4 | 66 | 7.6 / 5.6 / 6.2 / 6 / 6 / 6.6 / n/a / 7 | Harsh sound under the music (rain stem, building clangs, organism buzz, a pencil scribble on every status update); long first loads; maze drop zones too heavy; HUD covers parts of the dish |
 
 ## r00: baseline (2026-12-04)
 
@@ -91,3 +92,17 @@ Gemini per tour (visual, clarity, polish, motion, ui, first, audio, buy; overall
 Claude per tour (no sound): menu 64, maplab 57, sandbox 57, level 52, blob 22 (mean 50.4). Three of its blob blockers and its "quarter-size frame" came from the film tool, not the game: the blob tour checked for the name card before it had loaded and so never typed a name, and a still captured mid-tour briefly resized the screencast so a few frames showed the page shrunk into one corner. Both are fixed in qa:film (it now waits for the card and drops resized frames). The broken Maze illustration was a localhost connection timeout during filming (the asset is in the build); page loads in QA now retry.
 
 Real issues it found, being fixed for the release round: about 18 s of cold start and 8 to 12 s of shader loading on every mode entry; the Blob's tools stay live behind its name card; the light box in Bench view hides the slime; painted light reads as a flat grey smear the tubes ignore; eaten oats look whole while the status says they are eaten; the Sandbox tops out near 6x; the Map Lab card and poster quote different numbers; the maze exits are hard to see; gold in The Maze needs a schedule the brief never mentions.
+
+## r02: the release round (2026-12-04)
+
+Build: commit 632f7a9 (every M8 track plus the release fixes: one GPU device across dishes, the modal Blob name card, Bench light box contrast, projector light, eaten oats, Sandbox up to 49x, Map Lab card and poster agree, maze drop zones and medal rules, level 5's wall start dropped). Five tours from the production bundle, GPU otherwise idle; the level and Map Lab tours were filmed twice because the preview server shared the film tool's process and dropped page requests (now its own process).
+
+Gemini (video and sound), $0.59: menu 54, level 62, sandbox 64, maplab 58, blob 56; mean 58.8. Visual 7.4 and motion 7.2 are its best scores yet; audio 3.2 is its worst, and every major audio issue named a harsh buzz, rattle or static under the music.
+
+Claude (contact sheets, no sound): menu 70, blob 67, sandbox 66, maplab 64, level 63; mean 66 (r00 49.5, r01 50.4). Its top issues: long loading cards, the maze food step (drop zones oversized and spilling over the walls), the HUD covering parts of a grown dish, tooltips over live HUD text, and speed labels that read like lag warnings.
+
+Fixes after r02, each checked:
+- **Audio.** The audio tracks were measured first (real signal, mean about -29 dB), so the critic was judging the sound itself. A listening pass with Gemini audio on every stem found the rain stem was rattling static from start to end and the distant-building stem had loud metallic clangs; both are out of the mix. The organism sonification is off by default (Settings can raise it) and silent while paused, and the pencil scribble now marks a new guidance phase only (it had played on every live status update, every few seconds).
+- **Maze drop zones** are a slim amber frame just outside each block.
+
+Audio spot checks on the Sandbox tour (Gemini only, same rubric): after the organism and ambience-level change 68 (audio 5, buy 7); after removing the rain and building stems 66 (audio 4; it still heard a chatter every 10 to 15 s, which was the pencil scribble); after the pencil fix 71 (visual 8, first 8, audio 7, buy 7), with no harsh sound left in its notes; its one remaining sound note (light tools played the pipette's wet drip) was fixed by giving painted light the light box's switch click. The r02 row above is the release round; these spot checks are Gemini only and Sandbox only.

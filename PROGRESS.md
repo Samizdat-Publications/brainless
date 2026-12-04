@@ -3,15 +3,15 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Milestone:** M7 done (tag `m7`); M8 Polish in progress (Map Lab, results, shell and settings, toys and speed merged; organism look, results plates 5 to 9 and a reload hang in progress). Hard limits from Stewart for this run: v1.0 ready to upload by 8:00 am 2026-12-04, weekly quota at or under 40%.
-- **Play it:** `npm run dev` in the repo, open http://127.0.0.1:5199/ : main menu, nine Experiments, Sandbox with the tool tray and toy box, Map Lab, Beat the Mold on Tokyo or any Map Lab region, The Blob.
-- **Blind critics:** round r00 Gemini 57.75, Claude 49.5 (`docs/CRITIC_LOG.md`).
-- **ElevenLabs:** about 81,000 characters left this cycle after the M7 audio pass (16,998 used).
+- **Version 1.0.0** (tag `v1.0.0`): M0 to M9 done. Build, deploy config and a local production preview are ready; nothing is deployed and the repository stays private until Stewart says so.
+- **Play it:** `npm run dev`, open http://127.0.0.1:5199/ ; or the release build: `npm run build` then `npm run preview`, open http://127.0.0.1:5198/ (README has the PowerShell lines).
+- **Blind critics:** Gemini 57.75 (r00) to 58.8 (r02), Claude 49.5 (r00) to 66 (r02); audio fixes after r02 spot-checked on the Sandbox tour (`docs/CRITIC_LOG.md`).
+- **ElevenLabs:** about 81,000 characters left this cycle.
 - **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK
-- **Cash spend to date:** about $4.20 (Gemini; M7 and M8 so far about $1: critic r00 $0.46, audio checks $0.13, per-shot critics)
+- **Cash spend to date:** about $7 (Gemini; this run about $3.50: critics r00 to r02 and spot checks, audio checks)
 - **Prepaid credits used:** Meshy 0, ElevenLabs 16,998 (M7)
-- **Fable calls:** M2 1 of 3; M3 0 of 3; M4 0 of 3; M5 1 of 3; M6 0; M7 0
-- **Weekly Claude quota:** 20% at the M7 checkpoint (cap 40% for this run, reset 2026-12-10).
+- **Fable calls:** M2 1 of 3; M3 0; M4 0; M5 1 of 3; M6 0; M7 0; M8 0; M9 0
+- **Weekly Claude quota:** about 27% at the release (cap 40% for this run, reset 2026-12-10).
 
 ## Standing approvals from Stewart (2026-11-19)
 - The build thread may read `C:\Users\stewa\ClaudeProjects\Noclip\.env` once and copy only the Gemini, Meshy, ElevenLabs and Sketchfab keys into this repo's `.env` (gitignored, never printed).
@@ -28,6 +28,50 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | 2026-11-20 | M5 | D6 habituation and transfer by fusion passes 2 to 3 of 5 after two Opus attempts (crossing time set by the first agent across is noisy; harder slowing strands the front) | Fix within the papers' protocol, prototyped in a scratch copy | Agents on repellent act one step in dil (stochastic clock) instead of moving 1/dil as fast, which curled paths and stranded the front; scenario repelSlow 4 and fuseBias 1 (Vogel and Dussutour 2016). D6 15 of 15 in its copy. Patch in docs/evidence/m5 |
 
 ## Log
+
+### 2026-12-04: CHECKPOINT M9: Ship (v1.0.0)
+```
+CHECKPOINT M9: Ship
+Done:
+- README for non-programmers (what the game is, what it needs, PowerShell lines to play the dev and release builds, where things are), CHANGELOG for 1.0.0, package version 1.0.0, showcase.json 1.0.0.
+- Release build: `npm run build` in about 2 s; a production preview smoke test reached the menu with no console errors (28 s from a fresh browser profile, mostly first-time shader compiles); the no-WebGPU page plays the trailer.
+- Deploy config: deploy/wrangler.jsonc serves dist/ as Cloudflare Workers static assets, workers.dev and preview URLs off. Not deployed.
+- Trailer: 30 s, 1080p H.264 with the menu theme, cut from the release footage (assets/art/trailer.mp4; still in docs/evidence/m8/trailer-still.jpg).
+- Release gates on the tagged commit: tsc, eslint, vitest 505/505, lint:text. qa:sim on the release candidates (logs qa/sim-release*.log): D1 5/5, D2 5/5 (and both early-food variants 5/5), D3 4/5, D4 5/5 (start-mouth 4/5), D5 5/5, D6 4/5, D7 5/5, D8 5/5 (lamp variants 5/5 and 4/5), D9 5/5, D10 5/5, D11 5/5, D12 UK 5/5 and USA 5/5. Seeds lost to a localhost page-load timeout were rerun or counted as not run (D-026).
+Shots: docs/evidence/m8/trailer-still.jpg, docs/evidence/m8/organism/sandbox-hours-2-12-24.jpg
+Next: none planned; post-1.0 ideas below.
+Questions for Stewart:
+- Deploy publicly? deploy/wrangler.jsonc is ready (Cloudflare Workers static assets); a Cloudflare Access preview first, as with Contained, is an option.
+- Make the repository public? (Third-party licences are on the Credits page and in ASSET_LEDGER.md.)
+- The rain ambience was cut for 1.0 because its take sounds like rattling static; want a new rain take generated (ElevenLabs has about 81,000 characters left)?
+- The organism sonification is off by default (a critic heard it as a buzz); keep it off, or try a softer version?
+- Level 5's "against the wall" start choice was dropped because its science check passed 3 of 5 after the M8 organism changes; fine to leave it out?
+- The Blob defaults from M7 (dormancy under 1000 agents, no sporulation on the Blob dish, its agar never dries): OK?
+- The Credits list the ElevenLabs voice, music and sound as "Generated for this game"; please confirm your ElevenLabs plan's licence covers a public release.
+Spend: about $3.50 Gemini cash this run (critic rounds r00 to r02 and spot checks, audio checks); Meshy 0; ElevenLabs 0 since M7.
+Fable calls: 0.
+Known gaps: a cold start takes about 28 to 37 s on a fresh profile and the first mode entry still compiles the floor shader once (about 6.5 s; later entries 2 to 3 s); Gemini's audio score is its lowest (3.2 in r02, spot checks 4 to 5 after the fixes); the Sandbox runs on a 1024 field for speed, so its tubes are a little chunkier than the levels'; localhost page loads in QA sometimes time out on this PC (QA retries them).
+```
+
+### 2026-12-04: CHECKPOINT M8: Polish
+```
+CHECKPOINT M8: Polish
+Done:
+- Organism look and health (D-025): irregular, lobed inoculum (no stamped stars or hollow octagon), rounded maze wells, dead ends retract gradually near the paper's timing, light box as stained glass in Macro and readable in Bench, the menu culture still growing after 20 minutes, a free-play calibration so the Sandbox and the Blob live for days, upright fruiting bodies, a softened lamp hotspot, a cracked sclerotium crust, eaten oats that shrink and bleach, painted light as a lit pool the mold leaves. Catch-up fidelity: a standard Blob eats 218 against 221 units and goes dormant at 57.5 against 57.3 h (coarse against full); an awake 7-day catch-up takes 48 s.
+- Experiments: results plates with one source of truth (no QA text, no contradicting numbers, the route drawn as scored), real Fig. 1 panels on levels 5 to 9, per-mode tool trays and overlays, maze drop zones and stated medal rules, and a player choice on four levels where the paper allows one (each swept with qa:sim).
+- Map Lab: smooth vector roads, a crisp region outline with faint geography, the judged score as the headline with the live one beside it, card and poster agree, score context (random networks and the shortest tree), poster preview, tooltips, Beat the Mold on any region.
+- Shell: a dressed loading screen with smooth real progress, eased camera into modes, settings (quality tier with a 3 s benchmark, resolution scale, audio buses, reduce motion, colorblind overlays, key rebinding, frame cap), a styled no-WebGPU page, credits, tab-away resume, 1080p and 4K checked; one GPU device and renderer kept across dishes (mode entries 7 to 11 s down to 2 to 3 s); a reload hang in the shader compile stage fixed.
+- Toys and speed: visible dye, salt, light and sugar, docked toy box, one info surface at a time, an honest speed control (only speeds the dish reaches; Sandbox up to 49x).
+- Audio: every recorded sound wired; after the release critic round the rain and building stems were cut, the organism sound is off by default, and the pencil scribble no longer chatters.
+- Blind critics (same rubric v1 every round): Gemini 57.75 (r00), 60.25 on four tours (r01), 58.8 (r02); Claude 49.5, 50.4, 66. Claude's per-key scores rose on every item (visual 5.75 to 7.6, polish 4 to 6.2, buy 4.5 to 7).
+- Checks: tsc, eslint, vitest 505/505, lint:text; qa:sim as in the M9 checkpoint; flicker pan ratio 1.05 (unchanged); qa:blob, qa:recorder (MP4 13/13 with Windows playback, GIF 10/10), qa:maplab, qa:play (9 of 9 levels with medals) and qa:polish passed on their branches.
+Shots: docs/evidence/m8/organism/S2-before-after.jpg, docs/evidence/m8/maplab-ohio-after.jpg
+Next: M9 Ship.
+Questions for Stewart: see the M9 checkpoint.
+Spend: about $3 Gemini cash (critics and checks); Meshy 0; ElevenLabs 0 in M8 (the audio pass was made in M7).
+Fable calls: 0.
+Known gaps: the per-shot Flash critic still gives 3 on some items of S1 (bench props, store-page appeal), S3 (flat lighting) and S5 (maze outline lines), short of the "every shot 4 or more" exit item; the Intel iGPU perf run (M8 task 6) was not done; qa:perf was not rerun after the M8 changes (T5's speed table, docs/evidence/m8/speed.md, measured frame budgets per mode).
+```
 
 ### 2026-12-04: CHECKPOINT M7: The Blob
 ```
