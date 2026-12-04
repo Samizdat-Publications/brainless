@@ -59,11 +59,48 @@ export function formatX(x: number): string {
 }
 
 /**
- * Adapts the per-frame step cap to keep the frame rate up: shrink when frames are slow,
- * grow back when there is headroom. Returns the new cap.
+ * Adapts the per-frame step cap to keep the frame rate up. `bound` is the fraction of frames in the
+ * window whose steps were clipped by the cap. The cap only moves while it is what limits the clock:
+ * a slow frame with few steps (a busy GPU, a big render) says nothing about the step budget, and
+ * shrinking then collapsed the cap to its floor and the top speeds ran slower than 10x (critic r00).
+ * Shrinks below 40 fps, grows above 50 (fast forward trades a little smoothness for speed).
  */
-export function adaptStepCap(cap: number, fps: number, min = 4, max = 256): number {
-  if (fps < 40) return Math.max(min, Math.floor(cap * 0.8));
-  if (fps > 55) return Math.min(max, Math.max(cap + 1, Math.round(cap * 1.1)));
+export function adaptStepCap(cap: number, fps: number, bound = 1, min = 4, max = 512): number {
+  if (bound < 0.5) return cap;
+  if (fps < 40) return Math.max(min, Math.floor(cap * 0.85));
+  if (fps > 50) return Math.min(max, Math.max(cap + 1, Math.round(cap * 1.12)));
   return cap;
+}
+
+/**
+ * The most a dish has been measured to reach (its ceiling, in x) after running capped: the achieved
+ * speed when it fell short of the ask, else null (the ask was met, so the ceiling is at least that).
+ */
+export function ceilingFrom(askedX: number, achievedX: number): number | null {
+  if (askedX <= 0 || achievedX <= 0) return null;
+  return achievedX < askedX * 0.9 ? achievedX : null;
+}
+
+export interface SpeedChip { id: SpeedId; label: string; tip: string }
+
+/**
+ * The chips the clock offers, honest to the dish (T8): every speed it reaches, then one top chip.
+ * With no measured ceiling yet the top chip is "Max" (it asks for 1000x). A speed the dish cannot
+ * reach (its ceiling under 90% of it) is not offered, except 1x and 10x; the top chip then reads what it achieves.
+ */
+export function offeredSpeeds(ceiling: number | null, ids: readonly SpeedId[] = SPEEDS.map((s) => s.id)): SpeedChip[] {
+  const out: SpeedChip[] = [];
+  const top = ids[ids.length - 1]!;
+  for (const id of ids) {
+    const q = SPEEDS.find((s) => s.id === id)!;
+    if (id === 'pause') { out.push({ id, label: q.label, tip: 'Pause the clock.' }); continue; }
+    // 1x and 10x always stay (a slow or busy machine still gets the everyday speeds); 100x and up go when out of reach.
+    const reach = ceiling === null || ceiling >= q.x * 0.9 || q.x <= 10;
+    if (id !== top && reach) { out.push({ id, label: q.label, tip: `${q.x} simulated minutes per second.` }); continue; }
+    if (id === top) {
+      const label = ceiling !== null && !reach ? `Max ${formatX(ceiling)}` : q.x >= 1000 ? 'Max' : q.label;
+      out.push({ id, label, tip: ceiling !== null && !reach ? `About ${formatX(ceiling)}: as fast as this dish runs on your graphics card.` : 'As fast as this dish runs on your graphics card.' });
+    }
+  }
+  return out;
 }

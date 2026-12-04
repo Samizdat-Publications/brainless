@@ -29,7 +29,6 @@
 .bl-pause-ico { width: 0.62rem; height: 0.62rem; fill: currentColor; }
 .bl-achieved { font: 400 0.7rem/1 var(--mono); color: var(--ink-60); letter-spacing: 0.04em; cursor: help; padding-left: 0.2rem; }
 .bl-achieved.is-short { color: var(--ink); }
-.bl-achieved.is-short::after { content: ' (capped)'; color: var(--ink-60); }
 
 /* ---------- top right ---------- */
 .bl-topright { position: absolute; right: 1.6rem; top: 1.4rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.75rem; pointer-events: none; }
@@ -145,3 +144,17 @@
 .bl-hud.is-micro .bl-tray, .bl-hud.is-micro .bl-pills, .bl-hud.is-micro .bl-guide, .bl-hud.is-micro .bl-toybox, .bl-hud.is-micro .bl-stress-open, .bl-hud.is-micro .bl-labels { opacity: 0; pointer-events: none; }
 .bl-micro-card { position: absolute; left: 1.6rem; bottom: 1.6rem; width: 21rem; padding: 0.72rem 1.1rem 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; transform: rotate(-0.6deg); }
 .bl-micro-line { margin: 0; font: 400 0.86rem/1.4 var(--serif); }
+
+/* ---------- M8 polish T5, T6 ---------- */
+/* One info surface at a time: a tool card hides the tray's tooltips, and a clicked tile does not keep
+   its tooltip up by focus alone (only hover, or keyboard focus). */
+.bl-tray.has-card .bl-tray-felt .bl-tip { display: none; }
+.bl-tray .bl-tipwrap:focus-within:not(:hover):not(:has(:focus-visible)) > .bl-tip,
+.bl-clock .bl-tipwrap:focus-within:not(:hover):not(:has(:focus-visible)) > .bl-tip,
+.bl-views .bl-tipwrap:focus-within:not(:hover):not(:has(:focus-visible)) > .bl-tip { opacity: 0; }
+/* The light box is a switch, not a fourth view: a dot toggle set apart from the view chips. */
+.bl-views .bl-lb-toggle.is-on { background: #fff4c8; color: var(--ink); border-color: var(--ink); box-shadow: 0 0 0.6rem rgba(255, 226, 140, 0.55); }
+/* Effect labels on the dish (T3): a small paper tag beside the effect while it is active. */
+.bl-tags { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
+.bl-tags span { position: absolute; left: 0; top: 0; opacity: 0; margin: -2.4rem 0 0 1.1rem; padding: 0.22rem 0.5rem; font: italic 400 0.82rem/1.2 var(--serif); color: var(--ink); background: rgba(243, 238, 223, 0.94); border: var(--u) solid var(--ink-35); border-radius: calc(2 * var(--u)); box-shadow: 0 0.2rem 0.6rem rgba(8, 10, 14, 0.35); white-space: nowrap; transition: opacity 200ms var(--ease); }
+.bl-tags span::before { content: ''; position: absolute; left: -0.9rem; bottom: -0.55rem; width: 1rem; height: var(--u); background: rgba(243, 238, 223, 0.8); transform: rotate(-35deg); transform-origin: right center; }

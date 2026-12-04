@@ -10,7 +10,7 @@
 // The repel and chemo channels decay on their own, so the coin and the sugar re-emit over time
 // and simply stop when picked up (copper and sugar residue then fade with the channel).
 import { effect } from '@preact/signals';
-import { getCanvas, getLook, isRunMode, onDishFrame } from '../app/shell.ts';
+import { getCanvas, getLook, isRunMode, onDishFrame, tagDish } from '../app/shell.ts';
 import { hud, mode } from '../app/state.ts';
 import { screenToDish, type DishPoint, type Look } from '../app/tools.ts';
 import type { FieldPainter } from '../core/fields/ops.ts';
@@ -40,6 +40,8 @@ interface Toy {
   live?: Contribution[];
   /** Coin: sim seconds of the last repellent top-up. */
   lastTop?: number;
+  /** Sugar: real time (ms) its dish label was last renewed (it stays up while the cube dissolves). */
+  lastTag?: number;
   done?: boolean;
 }
 
@@ -223,7 +225,11 @@ function stepToy(d: DishState, toy: Toy, t: number, dtSim: number): void {
     if (s.rate > 0 && steps > 0) {
       l.sim.paintLane(0, { channel: 'chemo', shape: { circle: [toy.x, toy.y, SUGAR_HALF * (1 + s.dissolved)] }, value: SUGAR_EMIT * s.rate * steps, mode: 'add', feather: SUGAR_HALF });
     }
-    toy.mesh.set?.(s.scale, s.haloR);
+    toy.mesh.set?.(s.scale, s.haloR, s.glow);
+    if (s.rate > 0 && performance.now() - (toy.lastTag ?? 0) > 2500) {
+      toy.lastTag = performance.now();
+      tagDish(`sugar-${toy.id}`, toy.x, toy.y, 'Sugar: a sweet gradient spreads', 3.5);
+    }
   } else if (toy.kind === 'ice' && !toy.done) {
     const s = iceState(age);
     const prev = toy.live ?? [];

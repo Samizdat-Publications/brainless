@@ -6,7 +6,7 @@ import './hud.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { hud, guidance, mode, resultsSlot, ALL_TOOLS, PANEL_TOOLS, LINE_TOOLS, type PillId, type PulseSchedule, type ToolId } from '../../app/state.ts';
 import { keyHint } from '../../app/keys.ts';
-import { SPEEDS, clockParts, formatX } from '../../app/speed.ts';
+import { SPEEDS, clockParts, formatX, offeredSpeeds } from '../../app/speed.ts';
 import { TOOL_KEY_OF, applyPulseSchedule, applyStrain, currentExperimentId, exitMicroscope, getCanvas, getLook, goToMenu, listExperiments, microHover, onDishFrame, onDishFx, selectTool, setOverlay, setSpeed, setView, toggleLightBox, toggleMicroscope, type CutLine } from '../../app/shell.ts';
 import { dishToScreen, hasPulseHook } from '../../app/tools.ts';
 import { STRAINS } from '../../data/strains.ts';
@@ -61,6 +61,10 @@ function LabClock() {
   const x = hud.achievedX.value;
   const asked = SPEEDS.find((q) => q.id === speed)?.x ?? 0;
   const short = asked > 0 && x > 0 && x < asked * 0.9;
+  // Honest chips (T8): only speeds this dish reaches, then a top chip labelled by what it achieves.
+  const chips = offeredSpeeds(hud.speedCeiling.value, mode.value === 'blob' ? BLOB_SPEEDS : SPEEDS.map((q) => q.id));
+  const top = chips[chips.length - 1]!.id;
+  const offered = chips.some((c) => c.id === speed);
   return (
     <div class="bl-clock bl-card bl-paper">
       <ClockFace hours={s / 3600} />
@@ -70,14 +74,16 @@ function LabClock() {
       </div>
       <div class="bl-clock-speeds">
         <div class="bl-chips">
-          {SPEEDS.filter((q) => mode.value !== 'blob' || BLOB_SPEEDS.includes(q.id)).map((q) => (
-            <Chip on={speed === q.id} onClick={() => setSpeed(q.id)} class={q.id === 'pause' ? 'bl-pause' : undefined}>
-              {q.id === 'pause' ? <svg viewBox="0 0 10 10" class="bl-pause-ico"><rect x="2" y="1.5" width="2" height="7" /><rect x="6" y="1.5" width="2" height="7" /></svg> : q.label}
-            </Chip>
+          {chips.map((q) => (
+            <Tip text={q.tip} up={false}>
+              <Chip on={speed === q.id || (!offered && speed !== 'pause' && q.id === top)} onClick={() => setSpeed(q.id)} class={q.id === 'pause' ? 'bl-pause' : undefined}>
+                {q.id === 'pause' ? <svg viewBox="0 0 10 10" class="bl-pause-ico"><rect x="2" y="1.5" width="2" height="7" /><rect x="6" y="1.5" width="2" height="7" /></svg> : q.label}
+              </Chip>
+            </Tip>
           ))}
         </div>
-        <Tip text="Measured from the sim clock over the last second. The graphics card caps how many steps fit in a frame, so the top speeds may run short." up={false}>
-          <span class={cx('bl-achieved', short && 'is-short')}>{speed === 'pause' ? 'paused' : `running at ${formatX(x)}`}</span>
+        <Tip text="Measured from the sim clock over the last second. Every step moves each agent on the dish, and the graphics card fits only so many steps in a frame, so Max is as fast as this dish can go on this machine." up={false}>
+          <span class={cx('bl-achieved', short && 'is-short')}>{speed === 'pause' ? 'paused' : short ? `running at ${formatX(x)}, the top speed here` : `running at ${formatX(x)}`}</span>
         </Tip>
       </div>
     </div>
@@ -107,19 +113,23 @@ function TopRight() {
     <div class="bl-topright">
       <div class="bl-views bl-card bl-paper">
         <Label>View</Label>
-        <div class="bl-chips">
+        {/* One view at a time (Bench, Macro, Microscope); the light box is a separate switch under either (T6). */}
+        <div class="bl-chips" role="group" aria-label="View">
           <Chip on={!micro && v === 'bench'} hotkey={keyHint('viewBench')} onClick={() => setView('bench')}>Bench</Chip>
           <Chip on={!micro && v === 'macro'} hotkey={keyHint('viewMacro')} onClick={() => setView('macro')}>Macro</Chip>
-          <Chip on={!micro && lb} hotkey={keyHint('lightBox')} disabled={micro} onClick={() => toggleLightBox()}>Light box</Chip>
           <Tip text="Click a tube on the dish to watch the cytoplasm stream inside it, under a phase-contrast objective.">
             <Chip on={micro} hotkey={keyHint('microscope')} onClick={() => { sfx('tap'); toggleMicroscope(); }}>Microscope</Chip>
           </Tip>
         </div>
         <span class="bl-views-sep" />
+        <Tip text="Switch the lamp off and light the dish from below. Works in Bench and Macro.">
+          <Chip dot class="bl-lb-toggle" on={!micro && lb} hotkey={keyHint('lightBox')} disabled={micro} onClick={() => toggleLightBox()}>Light box</Chip>
+        </Tip>
+        <span class="bl-views-sep" />
         <Button quiet hotkey="Esc" onClick={() => goToMenu()}>Notebook</Button>
       </div>
       {mode.value === 'sandbox' && !hud.stressOpen.value && (
-        <Tip text="Measure the network live while you cut it, salt it or light it.">
+        <Tip text="Opens a live meter of the network (how well it joins the oats and how much tube it spends). Then cut it, salt it or light it and watch how fast it recovers.">
           <div class="bl-stress-open bl-card bl-paper"><Button quiet onClick={() => { hud.stressOpen.value = true; }}>Stress test</Button></div>
         </Tip>
       )}
@@ -246,8 +256,10 @@ function ToolTray() {
   // Only the tools this dish uses (E8), in the order of their keys (Q W E R T Y U I O P A) so the hotkeys read left to right.
   const tray = ALL_TOOLS.filter((t) => allowed.includes(t)).sort((a, b) => KEY_ORDER.indexOf(TOOL_KEY_OF[a]) - KEY_ORDER.indexOf(TOOL_KEY_OF[b]));
   const verb = (t: ToolId): string => cfg.verbs[t] ?? TOOL_INFO[t].verb;
+  // One info surface at a time (T5): while a tool card is open the tray's tooltips stay hidden.
+  const card = tool === 'tablets' || tool === 'env' || tool === 'strain' || tool === 'dye';
   return (
-    <div class="bl-tray">
+    <div class={cx('bl-tray', card && 'has-card')}>
       {tool === 'tablets' && <TabletCard />}
       {tool === 'env' && <EnvCard />}
       {tool === 'strain' && <StrainCard />}
@@ -367,6 +379,29 @@ function CityLabels() {
   return <div class="bl-labels" ref={box}>{places.map((n) => <span>{n.name}</span>)}</div>;
 }
 
+/** Effect labels pinned to the dish (T3), projected every frame, faded out when their time is up. */
+function DishTags() {
+  const box = useRef<HTMLDivElement>(null);
+  const tags = hud.tags.value;
+  useEffect(() => {
+    if (!tags.length) return;
+    return onDishFrame((look) => {
+      const el = box.current; const c = getCanvas(); if (!el || !c) return;
+      const now = performance.now();
+      tags.forEach((t, i) => {
+        const k = el.children[i] as HTMLElement | undefined; if (!k) return;
+        const s = dishToScreen(look, c, { x: t.x, y: t.y });
+        const left = (t.until - now) / 1000;
+        k.style.opacity = !s || left <= 0 ? '0' : String(Math.min(1, left / 0.8));
+        if (s) k.style.transform = `translate(${s.x}px, ${s.y}px)`;
+      });
+      if (tags.every((t) => t.until <= now)) hud.tags.value = [];
+    });
+  }, [tags]);
+  if (!tags.length) return null;
+  return <div class="bl-tags" ref={box}>{tags.map((t) => <span key={t.key}>{t.text}</span>)}</div>;
+}
+
 /** Under the microscope: what you are looking at, and the way back. */
 function MicroCard() {
   const m = hud.micro.value;
@@ -388,6 +423,7 @@ export function Hud() {
       <MicroCard />
       <DishFx />
       <CityLabels />
+      <DishTags />
       {mode.value !== 'blob' && <GuidanceCard />}
       <LabClock />
       <TopRight />

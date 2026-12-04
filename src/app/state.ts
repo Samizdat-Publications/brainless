@@ -50,6 +50,8 @@ export const hud = {
   simSeconds: signal(0),
   speed: signal<SpeedId>('10x'),
   achievedX: signal(0),
+  /** The most this dish has been measured to reach (x), or null while it has met every ask (T8 honest chips). */
+  speedCeiling: signal<number | null>(null),
   view: signal<ViewId>('macro'),
   lightBox: signal(false),
   overlays: signal<Record<PillId, boolean>>({ rail: false, mst: false, gabriel: false, rng: false, delaunay: false, light: true, labels: false }),
@@ -71,6 +73,8 @@ export const hud = {
   strain: signal('default'),
   /** A short note over the tray (null = none); cleared by the HUD after a few seconds. */
   toast: signal<string | null>(null),
+  /** Short labels pinned to the dish while an effect is active (T3): projector light, salt, dye, sugar. */
+  tags: signal<readonly { key: string; x: number; y: number; text: string; until: number }[]>([]),
   /** Sandbox stress test panel open (M5 task 9). */
   stressOpen: signal(false),
   /** M7 microscope: off, armed (pick a tube), diving in, on, or easing back out. */

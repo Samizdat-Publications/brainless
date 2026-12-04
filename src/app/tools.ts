@@ -13,7 +13,7 @@ const STENCIL_CRUMB_R = 0.0035;
 import * as THREE from 'three/webgpu';
 import { AGAR_TOP, DISH_R } from '../render/floor.ts';
 import type { LookApi, LookShellApi } from '../render/look.ts';
-import { TABLET_RATIOS } from '../render/food.ts';
+import { OAT_SCALE, SaltMarks, TABLET_RATIOS } from '../render/food.ts';
 import { BridgeStrips } from '../render/level.ts';
 import { strainById } from '../data/strains.ts';
 import { withOverrides, type Params } from '../sim/physarum/params.ts';
@@ -36,8 +36,8 @@ export const TOOL_SPEC: Record<ToolId, { radius: number; drag: boolean }> = {
   fuse: { radius: 0.01, drag: true },
   env: { radius: 0, drag: false },
   strain: { radius: 0, drag: false },
-  // One drop of food colouring, about 1 mm across on a 9 cm dish.
-  dye: { radius: 0.008, drag: false },
+  // One drop of food colouring from a pipette, about 3 mm across on a 9 cm dish (a 1 mm drop was too small to see).
+  dye: { radius: 0.016, drag: false },
 };
 
 /** Nutrient in one tablet (P + C), the same total as an oat flake from the tweezers (60 + 30). */
@@ -86,6 +86,26 @@ export function screenToDish(look: Look, canvas: HTMLCanvasElement, clientX: num
   return Math.hypot(p.x - 0.5, p.y - 0.5) <= DISH_R - 0.01 ? p : null;
 }
 
+/**
+ * Placement rules for oats and tablets (T4): not on top of other food, not hanging over the rim, and not
+ * where the HUD hides it (the caller passes the screen rects of the tray and the drawers). Returns the
+ * reason in plain English, or null when the spot is fine.
+ */
+export function placementProblem(look: Look, canvas: HTMLCanvasElement, p: DishPoint, r: number, blockers: readonly DOMRect[]): string | null {
+  const size = look.sim.size;
+  const half = r * OAT_SCALE * 0.75; // a flake's footprint radius, about
+  if (Math.hypot(p.x - 0.5, p.y - 0.5) > DISH_R - half) return 'Too close to the rim. Drop it a little further in.';
+  for (const f of look.sim.food) {
+    const fr = (f.r / size) * OAT_SCALE * 0.75;
+    if (Math.hypot(p.x - f.x / size, p.y - f.y / size) < (half + fr) * 0.8) return 'There is food there already. Drop it on clear agar.';
+  }
+  for (const [dx, dy] of [[0, 0], [half, 0], [-half, 0], [0, half], [0, -half]] as const) {
+    const s = dishToScreen(look, canvas, { x: p.x + dx, y: p.y + dy });
+    if (s && blockers.some((b) => s.x >= b.left && s.x <= b.right && s.y >= b.top && s.y <= b.bottom)) return 'That spot is under the tray. Drop it where you can see it.';
+  }
+  return null;
+}
+
 /** Dish units to CSS px in the canvas (for labels and flashes); null when behind the camera. */
 export function dishToScreen(look: Look, canvas: HTMLCanvasElement, p: DishPoint, out = new THREE.Vector3()): { x: number; y: number } | null {
   out.set(p.x - 0.5, AGAR_TOP, p.y - 0.5).project(look.world.camera);
@@ -122,11 +142,11 @@ class LightMask {
     return true;
   }
 
-  /** Soft-edged capsule into R (max blend). */
+  /** Capsule into R (max blend), with a narrow feather so the floor shader can draw a crisp pool edge. */
   paint(a: DishPoint, b: DishPoint, r: number): void {
     if (!this.ensure() || !this.data || !this.tex) return;
     const n = this.size; const d = this.data;
-    const feather = r * 0.6;
+    const feather = Math.max(1.5 / n, r * 0.25);
     const x0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - r - feather) * n)); const x1 = Math.min(n - 1, Math.ceil((Math.max(a.x, b.x) + r + feather) * n));
     const y0 = Math.max(0, Math.floor((Math.min(a.y, b.y) - r - feather) * n)); const y1 = Math.min(n - 1, Math.ceil((Math.max(a.y, b.y) + r + feather) * n));
     const bx = b.x - a.x; const by = b.y - a.y; const bb = Math.max(1e-12, bx * bx + by * by);
@@ -165,6 +185,9 @@ class LightMask {
 export class ToolApplier {
   readonly light: LightMask;
   private bridges: BridgeStrips | null = null;
+  /** Salt pinches on the agar and the sim step each was dropped at (the brine fades with repelDecay). */
+  private salt: SaltMarks | null = null;
+  private saltSteps: number[] = [];
   /** Lane params before the first strain change (strains apply on top of these, not on each other). */
   private baseParams: Params[] | null = null;
   constructor(readonly look: Look) { this.light = new LightMask(look); }
@@ -200,11 +223,23 @@ export class ToolApplier {
       this.look.syncFood();
     } else if (tool === 'salt') {
       sim.paint({ channel: 'repel', shape: { circle: [p.x, p.y, r] }, value: 1, mode: 'max' });
+      if (!this.salt) { this.salt = new SaltMarks(); this.look.world.scene.add(this.salt.group); }
+      this.salt.add(p.x, p.y, r, this.saltSteps.length + 1);
+      this.saltSteps.push(sim.stepIndex);
     } else if (tool === 'pipette' || tool === 'projector') {
       this.stroke(tool, p, p);
     } else if (tool === 'dye') {
       this.look.dropDye(p.x, p.y, r);
     }
+  }
+
+  /** Per frame: salt grains dissolve and their brine ring fades with the repellent they painted. */
+  frame(): void {
+    if (!this.salt) return;
+    const sim = this.look.sim;
+    const decay = Math.min(0.5, Math.max(0, sim.params[0]?.repelDecay ?? 0.002));
+    this.salt.setBacklight(this.look.world.floor.uniforms.lightBox.value);
+    this.saltSteps.forEach((s0, i) => this.salt!.update(i, Math.pow(1 - decay, Math.max(0, sim.stepIndex - s0))));
   }
 
   /** Drag segment for the painting tools. */

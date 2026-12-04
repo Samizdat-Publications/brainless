@@ -26,8 +26,11 @@ export interface FoodView {
   ratio?: number;
 }
 
-/** Oat flake half-length as a multiple of the sim food radius (real flakes are 5 to 10 mm). */
-export const OAT_SCALE = 4.2;
+/**
+ * Oat flake half-length as a multiple of the sim food radius (real flakes are 5 to 10 mm). 3.3 draws a
+ * tweezers oat about 8 mm long on the 9 cm dish (4.2 made them look huge beside the network, critic r00).
+ */
+export const OAT_SCALE = 3.3;
 /** Fraction of full size left when a flake is eaten. */
 export const OAT_EATEN_SCALE = 0.6;
 /** Salt cluster spread and tablet half-size as multiples of the sim radius. */
@@ -210,7 +213,11 @@ export class FoodLayer {
     const eatenTint = mix(vec3(1, 1, 1), vec3(0.62, 0.52, 0.4), eaten);
     m.colorNode = base.mul(eatenTint);
     // Cut-out by discard, in the color pass and the shadow pass (alphaTest alone does not reach shadows).
-    m.maskNode = alb.a.greaterThan(0.5);
+    // The rim itself is alpha to coverage over the scene pass's 4x MSAA, so the silhouette is soft, not a
+    // hard paper cut-out edge (critic r00).
+    m.maskNode = alb.a.greaterThan(0.12);
+    m.opacityNode = smoothstep(0.25, 0.75, alb.a);
+    m.alphaToCoverage = true;
     m.maskShadowNode = alb.a.greaterThan(0.5); // only matters if castShadow is turned back on
     // Creases and bran streaks are duller than the pressed flat faces.
     m.roughnessNode = mix(float(0.5), float(0.8), smoothstep(0.75, 0.35, alb.g));
@@ -275,7 +282,8 @@ export class FoodLayer {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = false; mesh.receiveShadow = false;
       const contact = new THREE.Mesh(geo, this.contactMaterial());
-      contact.scale.set(1.08, 0, 1.08); // flattened onto the agar, a hair wider than the flake
+      contact.scale.set(1.14, 0, 1.14); // flattened onto the agar, a little wider than the flake
+      // Offset away from the lamp (up and left, world -x, -z) so the flake reads as lying on the gel (set in sync).
       contact.renderOrder = 1;
       const grp = new THREE.Group();
       grp.add(contact, mesh);
@@ -320,6 +328,9 @@ export class FoodLayer {
         o.scale.set(r, r, r);
         if (s.eaten) s.eaten.value = 1 - rem;
         o.position.set(f.x - 0.5, AGAR_TOP + 0.00015, f.y - 0.5);
+        // Contact shadow offset fixed in world space (away from the lamp) whatever the flake's turn.
+        const th = o.rotation.y; const c = o.children[0];
+        if (c) c.position.set(0.06 * Math.cos(th) - 0.05 * Math.sin(th), 0, 0.06 * Math.sin(th) + 0.05 * Math.cos(th));
       } else if (kind === 'salt') {
         const r = f.radius * SALT_SCALE * (0.7 + 0.3 * rem);
         o.scale.set(r, r, r);
@@ -341,4 +352,122 @@ function nearestRatio(protein: number): number {
   let best = 0;
   TABLET_RATIOS.forEach((t, i) => { if (Math.abs(t.protein - protein) < Math.abs(TABLET_RATIOS[best]!.protein - protein)) best = i; });
   return best;
+}
+
+interface SaltMark { grp: THREE.Group; grains: THREE.Group; ring: THREE.Mesh; shadow: THREE.Mesh; ringMat: THREE.MeshBasicNodeMaterial; ringOp: THREE.UniformNode<'float', number>; r: number }
+
+/**
+ * Salt crystals from the Salt tool (M8 polish T2): a pinch of halite grains that read at Macro zoom
+ * (bigger and brighter than the tablet-scale food salt) and a brine ring in the agar round them that
+ * spreads and fades as the salt dissolves. The repel field it paints decays on its own (repelDecay),
+ * so the caller drives each mark with the fraction of that salt still in the agar (1 fresh, 0 gone).
+ */
+export class SaltMarks {
+  readonly group = new THREE.Group();
+  private readonly grainMat: THREE.MeshPhysicalNodeMaterial;
+  private readonly shadowMat: THREE.MeshBasicNodeMaterial;
+  private readonly quad = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  private readonly geos = new Map<number, THREE.BufferGeometry[]>();
+  private readonly backlight = uniform(0);
+  private readonly marks: SaltMark[] = [];
+
+  constructor() {
+    this.group.name = 'salt-marks';
+    // Bright clear-white grains: a Fresnel-weighted albedo (no refraction, as for the food salt) but
+    // much lighter, glossy, with a little emissive at the edges so facets still sparkle on dim agar.
+    const m = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.05, metalness: 0, ior: 1.544, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.03 });
+    const facing = abs(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()));
+    m.colorNode = mix(vec3(0.98, 0.99, 1.0), vec3(0.62, 0.68, 0.7), pow(facing, float(3)));
+    m.emissiveNode = vec3(0.16, 0.17, 0.18).mul(float(1).sub(pow(facing, float(2))));
+    this.grainMat = m;
+    const sh = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    sh.colorNode = vec3(0.01, 0.012, 0.014);
+    sh.opacityNode = smoothstep(float(1), float(0.2), uv().sub(0.5).length().mul(2)).mul(0.5).mul(float(1).sub(this.backlight.mul(0.95)));
+    sh.polygonOffset = true; sh.polygonOffsetFactor = -2; sh.polygonOffsetUnits = -2;
+    this.shadowMat = sh;
+  }
+
+  setBacklight(v: number): void { this.backlight.value = v; }
+
+  /** A pinch of 4 to 7 grains within a radius of 1 (scaled by the mark's spread). */
+  private grainGeos(seed: number): THREE.BufferGeometry[] {
+    const k = seed % 6;
+    const have = this.geos.get(k);
+    if (have) return have;
+    const rnd = rng(9100 + k);
+    const g: THREE.BufferGeometry[] = [];
+    const n = 4 + Math.floor(rnd() * 4);
+    for (let i = 0; i < n; i++) {
+      const e = 0.26 + rnd() * 0.2; // grain edge in cluster units: 0.5 to 0.8 mm on a 1.7 mm pinch
+      const box = roundedBox(e * (0.9 + rnd() * 0.2), e * (0.8 + rnd() * 0.3), e * (0.9 + rnd() * 0.2), e * 0.07, 2);
+      box.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((rnd() - 0.5) * 0.7, rnd() * Math.PI, (rnd() - 0.5) * 0.7)));
+      box.computeBoundingBox();
+      const ang = rnd() * Math.PI * 2; const dist = i === 0 ? 0 : 0.25 + Math.sqrt(rnd()) * 0.5;
+      box.translate(Math.cos(ang) * dist, -box.boundingBox!.min.y - e * 0.12, Math.sin(ang) * dist);
+      g.push(box);
+    }
+    this.geos.set(k, g);
+    return g;
+  }
+
+  /** Brine ring material with its own opacity: a pale glossy halo with a brighter spreading rim. */
+  private ring(ringOp: THREE.UniformNode<'float', number>): THREE.MeshBasicNodeMaterial {
+    const r = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    const d = uv().sub(0.5).length().mul(2);
+    const rim = smoothstep(float(0.62), float(0.86), d).mul(smoothstep(float(1), float(0.88), d));
+    const fill = smoothstep(float(0.9), float(0.2), d);
+    r.colorNode = vec3(0.86, 0.9, 0.92);
+    r.opacityNode = fill.mul(0.16).add(rim.mul(0.42)).mul(ringOp).mul(float(1).sub(this.backlight.mul(0.6)));
+    r.polygonOffset = true; r.polygonOffsetFactor = -1; r.polygonOffsetUnits = -1;
+    return r;
+  }
+
+  /** Lays a pinch at (x, y) dish units with spread r; returns its index for update(). */
+  add(x: number, y: number, r: number, seed: number): number {
+    const grp = new THREE.Group();
+    const grains = new THREE.Group();
+    for (const g of this.grainGeos(seed)) grains.add(new THREE.Mesh(g, this.grainMat));
+    grains.rotation.y = seed * 2.399;
+    const ringOp = uniform(1);
+    const ringMat = this.ring(ringOp);
+    const ring = new THREE.Mesh(this.quad, ringMat);
+    ring.position.y = 0.0003; ring.renderOrder = 1;
+    const shadow = new THREE.Mesh(this.quad, this.shadowMat);
+    shadow.position.y = 0.0005; shadow.renderOrder = 1;
+    grp.add(ring, shadow, grains);
+    grp.position.set(x - 0.5, AGAR_TOP, y - 0.5);
+    this.group.add(grp);
+    this.marks.push({ grp, grains, ring, shadow, ringMat, ringOp, r });
+    this.update(this.marks.length - 1, 1);
+    return this.marks.length - 1;
+  }
+
+  /** left: fraction of the salt still in the agar (1 fresh .. 0 gone). Grains shrink first, the ring spreads and fades. */
+  update(i: number, left: number): void {
+    const m = this.marks[i];
+    if (!m) return;
+    const k = Math.max(0, Math.min(1, left));
+    const grain = Math.sqrt(Math.max(0, (k - 0.15) / 0.85));
+    m.grains.visible = grain > 0.03;
+    m.grains.scale.setScalar(m.r * Math.max(0.03, grain));
+    m.shadow.visible = m.grains.visible;
+    m.shadow.scale.setScalar(m.r * 0.95 * Math.max(0.3, grain));
+    m.ring.scale.setScalar(m.r * (1.35 + 1.4 * (1 - k)));
+    m.ringOp.value = Math.min(1, k * 1.4);
+    m.grp.visible = k > 0.02;
+  }
+
+  get count(): number { return this.marks.length; }
+
+  clear(): void {
+    for (const m of this.marks) { m.grp.removeFromParent(); m.ringMat.dispose(); }
+    this.marks.length = 0;
+  }
+
+  dispose(): void {
+    this.clear();
+    this.group.removeFromParent();
+    for (const gs of this.geos.values()) for (const g of gs) g.dispose();
+    this.grainMat.dispose(); this.shadowMat.dispose(); this.quad.dispose();
+  }
 }
