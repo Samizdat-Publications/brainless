@@ -300,10 +300,13 @@ export async function startMapLabDish(token: string, title: string): Promise<Loo
 
 /**
  * Beat the Mold (D-018, src/modes/beat): a fresh Tokyo dish (the Tokyo experiment's scenario) in the
- * 'beat' run mode, no tools on the tray. `run` makes each attempt a new dish. Resolves the look or null.
+ * 'beat' run mode, no tools on the tray. `run` makes each attempt a new dish. With a Map Lab region token
+ * (M8) the dish is that region's Map Lab dish instead. Resolves the look or null.
  */
-export async function startBeatDish(run: number): Promise<Look | null> {
-  const l = await loadDish(`preset=tokyo&view=macro&seed=2&beat=${run}`, 'Beat the Mold');
+export async function startBeatDish(run: number, region: string | null = null): Promise<Look | null> {
+  const l = await loadDish(region
+    ? `preset=maplab&view=macro&seed=2&region=${encodeURIComponent(region)}&beat=${run}`
+    : `preset=tokyo&view=macro&seed=2&beat=${run}`, 'Beat the Mold');
   if (!l) return null;
   currentExperiment = null;
   hud.toolsAllowed.value = [];

@@ -17,7 +17,7 @@
   ],
   "success": {
     "detectors": [{ "id": "physarum.d5", "mode": "final", "params": { "targetPC": 2, "tolerance": 0.5 } }],
-    "description": "The protein to carbohydrate ratio of everything the mold has eaten converges to between 1.5 and 2.5 (target 2 to 1) and stays there through the end of the run (D5)."
+    "description": "The protein to carbohydrate ratio of everything the mold has eaten converges to between 1.5 and 2.5 (target 2 to 1) and stays there through the end of the run."
   },
   "medals": {
     "bronze": { "label": "Balanced", "description": "Its intake settled between 1.5 and 2.5 parts protein per part carbohydrate.", "all": [{ "metric": "pass", "op": "==", "value": true }] },

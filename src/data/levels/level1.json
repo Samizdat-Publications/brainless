@@ -32,7 +32,7 @@
   ],
   "success": {
     "detectors": [{ "id": "physarum.d1", "mode": "any", "params": { "oats": 5 } }],
-    "description": "The revived plasmodium reaches all 5 oats and joins them in one connected tube network (D1 with 5 oats) within the budget."
+    "description": "The revived plasmodium reaches all 5 oats and joins them in one connected tube network within the budget."
   },
   "medals": {
     "bronze": { "label": "It lives", "description": "Revived, and all 5 oats joined in one network.", "all": [{ "metric": "pass", "op": "==", "value": true }] },

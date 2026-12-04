@@ -17,6 +17,7 @@ import { ToyDrawer } from '../../toybox/Drawer.tsx';
 import { StressPanel } from './StressPanel.tsx';
 import { BLOB_SPEEDS } from '../../data/blob.ts';
 import { TimelapseControl } from './Timelapse.tsx';
+import { trayConfig } from './tray-config.ts';
 
 function GuidanceCard() {
   const g = guidance.value;
@@ -98,6 +99,10 @@ function TopRight() {
   const micro = hud.micro.value !== 'off';
   const o = hud.overlays.value; const avail = hud.pillsAvailable.value;
   const highways = getLook()?.level === 'highways';
+  // Only the overlays this dish can draw and this mode uses; none at all hides the card (E8).
+  const want = trayConfig.value.pills;
+  // Map Lab has its own Real roads switch on its panel: one road toggle, not two (M8).
+  const pills = PILLS.filter((p) => avail.has(p.id) && (!want || want.includes(p.id)) && !(p.id === 'rail' && mode.value === 'mapgrow'));
   return (
     <div class="bl-topright">
       <div class="bl-views bl-card bl-paper">
@@ -120,16 +125,18 @@ function TopRight() {
       )}
       {mode.value === 'sandbox' && hud.stressOpen.value && <StressPanel />}
       {mode.value === 'sandbox' && <TimelapseControl label="Sandbox" slug="sandbox" />}
-      <div class="bl-pills bl-card bl-paper">
-        <Label>Overlays</Label>
-        <div class="bl-chips is-wrap">
-          {PILLS.map((p) => (
-            <Tip text={avail.has(p.id) ? (p.id === 'rail' && highways ? 'The real motorway and trunk roads between the same cities.' : p.tip) : 'Not on this dish: it needs a map level.'}>
-              <Chip dot on={o[p.id] && avail.has(p.id)} disabled={!avail.has(p.id)} onClick={() => setOverlay(p.id, !o[p.id])}>{p.id === 'rail' && highways ? 'Motorways' : p.label}</Chip>
-            </Tip>
-          ))}
+      {pills.length > 0 && (
+        <div class="bl-pills bl-card bl-paper">
+          <Label>Overlays</Label>
+          <div class="bl-chips is-wrap">
+            {pills.map((p) => (
+              <Tip text={p.id === 'rail' && highways ? 'The real motorway and trunk roads between the same cities.' : p.tip}>
+                <Chip dot on={o[p.id]} onClick={() => setOverlay(p.id, !o[p.id])}>{p.id === 'rail' && highways ? 'Motorways' : p.label}</Chip>
+              </Tip>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -230,9 +237,15 @@ function Toast() {
   return t ? <div key={t} class="bl-toast bl-card bl-paper bl-enter">{t}</div> : null;
 }
 
+const KEY_ORDER = 'QWERTYUIOPA';
+
 function ToolTray() {
   const tool = hud.tool.value; const allowed = hud.toolsAllowed.value;
   const uses = hud.toolUses.value;
+  const cfg = trayConfig.value;
+  // Only the tools this dish uses (E8), in the order of their keys (Q W E R T Y U I O P A) so the hotkeys read left to right.
+  const tray = ALL_TOOLS.filter((t) => allowed.includes(t)).sort((a, b) => KEY_ORDER.indexOf(TOOL_KEY_OF[a]) - KEY_ORDER.indexOf(TOOL_KEY_OF[b]));
+  const verb = (t: ToolId): string => cfg.verbs[t] ?? TOOL_INFO[t].verb;
   return (
     <div class="bl-tray">
       {tool === 'tablets' && <TabletCard />}
@@ -240,29 +253,32 @@ function ToolTray() {
       {tool === 'strain' && <StrainCard />}
       {tool === 'dye' && <DyeCard />}
       <Toast />
-      <div class={cx('bl-tray-felt', ALL_TOOLS.length > 6 && 'is-dense')}>
-        {ALL_TOOLS.map((t) => {
-          const ok = allowed.includes(t);
-          const on = tool === t;
-          return (
-            <Tip up text={ok ? TOOL_INFO[t].tip : 'Unlocked later in the campaign.'}>
-              <button type="button" class={cx('bl-tool', on && 'is-on', !ok && 'is-locked')} aria-pressed={on} disabled={!ok}
-                onPointerEnter={() => ok && sfx('tick')} onPointerDown={(e) => ok && inkFlash(e)}
-                onClick={() => { sfx('tap'); selectTool(t); }}>
-                <span class="bl-tool-glow" />
-                <ToolDrawing tool={t} />
-                <span class="bl-tool-name">{TOOL_INFO[t].name}<span class="bl-key">{TOOL_KEY_OF[t]}</span></span>
-                {on && <span key={uses} class="bl-tool-used" />}
-              </button>
-            </Tip>
-          );
-        })}
-      </div>
-      <div class={cx('bl-tray-hint', (tool || hud.micro.value === 'pick') && 'is-on')}>
-        {hud.micro.value === 'pick' ? <>Microscope: click a <b>tube</b> on the dish to look inside it. <span class="bl-key">Esc</span> cancels.</> : tool ? (PANEL_TOOLS.has(tool)
-          ? <>Open: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} above. <span class="bl-key">Esc</span> closes it.</>
-          : <>In hand: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} on the dish. <span class="bl-key">Esc</span> puts it down.</>) : 'Pick up a tool from the tray.'}
-      </div>
+      {tray.length > 0 && (
+        <div class={cx('bl-tray-felt', tray.length > 6 && 'is-dense')}>
+          {tray.map((t) => {
+            const on = tool === t;
+            return (
+              <Tip up text={cfg.tips[t] ?? TOOL_INFO[t].tip}>
+                <button type="button" class={cx('bl-tool', on && 'is-on')} aria-pressed={on}
+                  onPointerEnter={() => sfx('tick')} onPointerDown={(e) => inkFlash(e)}
+                  onClick={() => { sfx('tap'); selectTool(t); }}>
+                  <span class="bl-tool-glow" />
+                  <ToolDrawing tool={t} />
+                  <span class="bl-tool-name">{TOOL_INFO[t].name}<span class="bl-key">{TOOL_KEY_OF[t]}</span></span>
+                  {on && <span key={uses} class="bl-tool-used" />}
+                </button>
+              </Tip>
+            );
+          })}
+        </div>
+      )}
+      {(tray.length > 0 || hud.micro.value === 'pick') && (
+        <div class={cx('bl-tray-hint', (tool || hud.micro.value === 'pick') && 'is-on')}>
+          {hud.micro.value === 'pick' ? <>Microscope: click a <b>tube</b> on the dish to look inside it. <span class="bl-key">Esc</span> cancels.</> : tool ? (PANEL_TOOLS.has(tool)
+            ? <>Open: <b>{TOOL_INFO[tool].name}</b>, {verb(tool)} above. <span class="bl-key">Esc</span> closes it.</>
+            : <>In hand: <b>{TOOL_INFO[tool].name}</b>, {verb(tool)} on the dish. <span class="bl-key">Esc</span> puts it down.</>) : 'Pick up a tool from the tray.'}
+        </div>
+      )}
     </div>
   );
 }
@@ -317,15 +333,33 @@ function CityLabels() {
   const places = on ? (getLook()?.places ?? []) : [];
   useEffect(() => {
     if (!on) return;
+    // Decluttered (M8 M10): places come biggest first; each label takes the first of four spots around its
+    // town that clears the labels already placed, and a town with no free spot goes unlabelled until
+    // the camera zooms in far enough to make room.
+    let sizes: [number, number][] = [];
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     return onDishFrame((look) => {
       const el = box.current; const c = getCanvas(); if (!el || !c) return;
       const kids = el.children;
+      if (sizes.length !== kids.length) sizes = Array.from(kids, (k) => [(k as HTMLElement).offsetWidth, (k as HTMLElement).offsetHeight]);
+      const placed: [number, number, number, number][] = [];
+      const pad = 3;
       look.places.forEach((n, i) => {
         const k = kids[i] as HTMLElement | undefined; if (!k) return;
         const s = dishToScreen(look, c, { x: n.x, y: n.y });
         if (!s) { k.style.opacity = '0'; return; }
-        k.style.opacity = '1';
-        k.style.transform = `translate(${s.x}px, ${s.y}px)`;
+        const [w, h] = sizes[i] ?? [0, 0];
+        // Offsets from the CSS spot (above right of the town): above left, below right, below left.
+        const spots: [number, number][] = [[0, 0], [-w - 0.7 * rem, 0], [0, 1.55 * rem + 0.35 * rem], [-w - 0.7 * rem, 1.9 * rem]];
+        let pick: [number, number] | null = null;
+        for (const [dx, dy] of spots) {
+          const x0 = s.x + 0.35 * rem + dx; const y0 = s.y - 1.55 * rem + dy;
+          if (placed.some(([a, b, cc, d]) => x0 < cc + pad && x0 + w + pad > a && y0 < d + pad && y0 + h + pad > b)) continue;
+          placed.push([x0, y0, x0 + w, y0 + h]); pick = [dx, dy]; break;
+        }
+        k.style.opacity = pick ? '1' : '0';
+        const [dx, dy] = pick ?? [0, 0];
+        k.style.transform = `translate(${s.x + dx}px, ${s.y + dy}px)`;
       });
     });
   }, [on]);

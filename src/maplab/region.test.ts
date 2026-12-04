@@ -50,7 +50,7 @@ describe('map lab regions', () => {
       console.info(c.id, m.nodes.length, m.nodes.slice(0, 5).map((n) => n.name).join(', '), `edges ${m.roads.graph.edges.length}`, `connected ${m.roads.metrics.connected}`, `mst f1 ${m.baselines.mst.f1.toFixed(2)}`);
       expect(m.nodes.length, c.id).toBeGreaterThanOrEqual(8);
     }
-  });
+  }, 30_000); // about 3.5 s alone; the full suite runs 60 files at once
   it('the daily challenge is the same for a date and different across dates', () => {
     const a = dailySpec(world, '2026-11-21');
     expect(dailySpec(world, '2026-11-21')).toEqual(a);

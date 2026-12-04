@@ -4,6 +4,7 @@
 // figure caption with the scores, the date and the sources. Drawn on an offscreen 2D canvas from the
 // gel thickness grid, so it does not depend on the screen size or the WebGPU canvas.
 import type { HighwayMap } from '../data/maps/index.ts';
+import { smoothGraph } from './smooth.ts';
 
 export interface PosterInput {
   map: HighwayMap;
@@ -13,6 +14,8 @@ export interface PosterInput {
   score: { hours: number; road: number; overlap: number; tl: number; md: number; ft: number; reached: number; towns: number } | null;
   /** Draw the real roads under the network. */
   roads: boolean;
+  /** Progress (0 to 1) and what is being drawn; the renderer yields to the page between stages. */
+  onProgress?: (fraction: number, what: string) => void;
 }
 
 export const POSTER_W = 3600;
@@ -51,7 +54,11 @@ function litRaster(map: HighwayMap, w: number): Uint8Array {
 
 const f2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '-');
 
+const yieldFrame = () => new Promise<void>((r) => { window.setTimeout(r, 0); });
+
 export async function renderPoster(p: PosterInput): Promise<Blob> {
+  const stage = async (f: number, what: string) => { p.onProgress?.(f, what); await yieldFrame(); };
+  await stage(0.05, 'Setting the type');
   await Promise.all(['700 120px Literata', '400 60px Literata', 'italic 400 60px Literata', '500 52px "IBM Plex Mono"'].map((f) => document.fonts.load(f).catch(() => null)));
   const c = document.createElement('canvas');
   c.width = POSTER_W; c.height = POSTER_H;
@@ -74,6 +81,7 @@ export async function renderPoster(p: PosterInput): Promise<Blob> {
   g.fillStyle = 'rgba(31, 42, 68, 0.8)';
   g.fillText(`A transport network grown by a brainless slime mold between ${p.map.nodes.length} towns`, M, M + 330, POSTER_W - 2 * M);
 
+  await stage(0.2, 'Pouring the agar');
   // the plate
   const S = POSTER_W - 2 * M; const top = M + 420;
   const cxp = M + S / 2, cyp = top + S / 2, R = S * 0.5;
@@ -87,17 +95,29 @@ export async function renderPoster(p: PosterInput): Promise<Blob> {
   const lit = litRaster(p.map, p.w);
   const tmp = document.createElement('canvas'); tmp.width = p.w; tmp.height = p.w;
   tmp.getContext('2d')!.putImageData(gelImage(p.grid, p.w, lit), 0, 0);
+  // geography: coasts and lake shores faint, the region's outline crisp (as on the dish)
+  if (p.map.geo) {
+    const lines = (ls: readonly (readonly [number, number])[][], style: string, wpx: number) => {
+      g.strokeStyle = style; g.lineWidth = wpx; g.lineJoin = 'round'; g.lineCap = 'round';
+      for (const l of ls) { g.beginPath(); l.forEach(([x, y], i) => (i ? g.lineTo(ox + x * unit, oy + y * unit) : g.moveTo(ox + x * unit, oy + y * unit))); g.stroke(); }
+    };
+    lines(p.map.geo.shores, 'rgba(243, 238, 223, 0.22)', 4);
+    lines(p.map.geo.outline, 'rgba(243, 238, 223, 0.6)', 7);
+  }
   if (p.roads) {
+    await stage(0.35, 'Inking the real roads');
     g.strokeStyle = 'rgba(150, 196, 255, 0.85)'; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
     g.setLineDash([26, 18]);
-    for (const e of p.map.roads.graph.edges) {
-      const path = e.path ?? [[p.map.roads.graph.nodes[e.a]!.x, p.map.roads.graph.nodes[e.a]!.y], [p.map.roads.graph.nodes[e.b]!.x, p.map.roads.graph.nodes[e.b]!.y]];
+    const roads = smoothGraph(p.map.roads.graph);
+    for (const e of roads.edges) {
+      const path = e.path ?? [[roads.nodes[e.a]!.x, roads.nodes[e.a]!.y], [roads.nodes[e.b]!.x, roads.nodes[e.b]!.y]];
       g.beginPath();
       path.forEach(([x, y], i) => (i ? g.lineTo(ox + x * unit, oy + y * unit) : g.moveTo(ox + x * unit, oy + y * unit)));
       g.stroke();
     }
     g.setLineDash([]);
   }
+  await stage(0.5, 'Printing the network');
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   // soft glow, then the network itself through a blur of about one grid cell so its edges are smooth
   const cell = unit / p.w;
@@ -120,6 +140,7 @@ export async function renderPoster(p: PosterInput): Promise<Blob> {
   g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.arc(cxp, cyp, R, 0, Math.PI * 2); g.stroke();
   g.strokeStyle = 'rgba(31, 42, 68, 0.35)'; g.lineWidth = 3; g.beginPath(); g.arc(cxp, cyp, R + 22, 0, Math.PI * 2); g.stroke();
 
+  await stage(0.7, 'Writing the caption');
   // caption
   let y = top + S + 170;
   g.fillStyle = INK; g.font = '700 70px Literata';
@@ -127,7 +148,7 @@ export async function renderPoster(p: PosterInput): Promise<Blob> {
   g.font = '700 70px Literata';
   const s = p.score;
   const cap = s
-    ? `Network at ${s.hours.toFixed(0)} sim hours, ${s.reached} of ${s.towns} towns linked. Town links shared with the real roads: ${(s.road * 100).toFixed(0)}%.`
+    ? `Network at ${Math.floor(s.hours)} sim hours, ${s.reached} of ${s.towns} towns linked. Town links shared with the real roads: ${(s.road * 100).toFixed(0)}%.`
     : 'Network as grown on the dish.';
   const lead = g.measureText('Figure 1.').width + 30;
   g.font = '400 58px Literata';
@@ -147,5 +168,6 @@ export async function renderPoster(p: PosterInput): Promise<Blob> {
   const date = new Date().toISOString().slice(0, 10);
   g.fillText(`Grown in BRAINLESS, ${date}. Cost and travel are relative to the minimum spanning tree (Tero et al. 2010, Science).`, M, POSTER_H - M - 60, POSTER_W - 2 * M);
   g.fillText('Towns: GeoNames (CC BY 4.0). Land, lakes and roads: Natural Earth. Elevation: AWS Terrain Tiles.', M, POSTER_H - M, POSTER_W - 2 * M);
+  await stage(0.8, 'Saving the plate');
   return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('poster: PNG encode failed'))), 'image/png'));
 }

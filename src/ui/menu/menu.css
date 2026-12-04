@@ -75,12 +75,20 @@
 .bl-lede { margin: 0 0 1rem; max-width: 26rem; }
 
 /* ---------- experiments ---------- */
-.bl-exp { list-style: none; margin: 0; padding: 0 0.6rem 0 0; flex: 1; min-height: 0; }
-.bl-exp li { display: flex; align-items: center; gap: 1rem; padding: 0.55rem 0; border-bottom: var(--u) solid var(--ink-15); min-height: 3.15rem; }
-.bl-exp-n { font: 500 0.78rem/1 var(--mono); color: var(--ink-60); width: 1.6rem; }
-.bl-exp-body { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
-.bl-exp-title { font: 600 1.12rem/1.15 var(--serif); }
-.bl-exp-src { font: 400 0.7rem/1.2 var(--mono); color: var(--ink-60); }
+/* Nine rows that fit the page without a scrollbar (E10): one line of title, one of source, the medal. */
+.bl-exp { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bl-exp li { display: flex; align-items: center; gap: 0.7rem; padding: 0.32rem 0; border-bottom: var(--u) solid var(--ink-15); min-height: 0; flex: 1 1 0; max-height: 3.4rem; }
+.bl-exp-n { font: 500 0.78rem/1 var(--mono); color: var(--ink-60); width: 1.3rem; flex: none; }
+.bl-exp-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.12rem; }
+.bl-exp-title { font: 600 1.02rem/1.15 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-exp-src { font: italic 400 0.8rem/1.2 var(--serif); color: var(--ink-60); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-exp-medal { flex: none; width: 4.1rem; display: inline-flex; align-items: center; gap: 0.3rem; font: 500 0.64rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-60); }
+.bl-exp-medal:empty { width: 0; margin-left: -0.7rem; }
+.bl-exp-medal svg { width: 0.85rem; height: 0.85rem; flex: none; }
+.bl-exp-medal svg circle { stroke: rgba(0, 0, 0, 0.35); stroke-width: 1.2; }
+.bl-exp-medal.is-gold { color: #8a5f0e; } .bl-exp-medal.is-gold circle { fill: #d4a63a; }
+.bl-exp-medal.is-silver { color: #4f6470; } .bl-exp-medal.is-silver circle { fill: #b8c2c8; }
+.bl-exp-medal.is-bronze { color: #8a4b2a; } .bl-exp-medal.is-bronze circle { fill: #c07a4a; }
 .bl-exp li.is-closed .bl-exp-title { color: var(--ink-60); }
 .bl-exp-wip { font-size: 0.86rem; }
 

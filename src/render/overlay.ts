@@ -25,6 +25,9 @@ export interface LayerStyle {
   casingAlpha?: number;
   /** Casing color (default paper). */
   casingColor?: number;
+  /** Height above the agar top (world units). Default just above the tallest gel; a small value lays the
+   * line on the agar itself, under the gel (Map Lab geography). */
+  lift?: number;
 }
 
 type UF = THREE.UniformNode<'float', number>;
@@ -88,7 +91,7 @@ export class NetworkOverlay {
     l.geo = null;
     l.graph = graph;
     if (!graph || graph.edges.length === 0) return;
-    const geo = this.buildGeometry(graph);
+    const geo = this.buildGeometry(graph, style.lift ?? LIFT);
     l.geo = geo;
     const order = 10 + this.layers.size * 2;
     if (style.casing) {
@@ -103,9 +106,9 @@ export class NetworkOverlay {
   }
 
   /** Segments from each edge's path (or its straight chord), in world space just above the agar. */
-  private buildGeometry(graph: Graph): THREE.InstancedBufferGeometry {
+  private buildGeometry(graph: Graph, lift: number): THREE.InstancedBufferGeometry {
     const segs: number[] = [];
-    const y = AGAR_TOP + LIFT;
+    const y = AGAR_TOP + lift;
     for (const e of graph.edges) {
       const a = graph.nodes[e.a]; const b = graph.nodes[e.b];
       if (!a || !b) continue;

@@ -2,7 +2,7 @@
 // microcassette cards: the tape plays through the audio core's VO player when the line's file
 // exists, and the card shows the transcript only while it does not (ANTIGRAVITY_COMPARISON item 7).
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { effect } from '@preact/signals';
 import { Button, Label, Pencil, Tape, cx } from '../../ui/kit/kit.tsx';
 import type { LevelDef } from '../../data/levels/index.ts';
@@ -81,6 +81,7 @@ export function Memo(p: { voId: string; title: string; tilt?: number; compact?: 
   const vo = useVoMemo(p.voId);
   const hasTape = vo.state.value !== 'missing';
   const dur = vo.duration.value;
+  const [open, setOpen] = useState(false);
   return (
     <div class={cx('bl-memo bl-card bl-paper bl-index', p.compact && 'is-compact')} style={{ transform: `rotate(${p.tilt ?? 0.6}deg)` }}>
       <Tape x="40%" y="-0.7rem" angle={2} />
@@ -95,7 +96,9 @@ export function Memo(p: { voId: string; title: string; tilt?: number; compact?: 
             : <div class="bl-memo-len">{clock(spokenSeconds(text))} <span>transcript</span></div>}
         </div>
       </div>
-      <div class="bl-memo-text bl-scroll">{text.split('\n\n').map((para) => <p>{para}</p>)}</div>
+      {/* With a recording the tape is the memo: the transcript (which retells the brief) folds away until asked for. */}
+      {hasTape && <button type="button" class="bl-memo-toggle" aria-expanded={open} onClick={() => { sfx('tap'); setOpen(!open); }}>{open ? 'Hide the transcript' : 'Read the transcript'}</button>}
+      {(!hasTape || open) && <div class="bl-memo-text bl-scroll">{text.split('\n\n').map((para) => <p>{para}</p>)}</div>}
     </div>
   );
 }
@@ -126,9 +129,9 @@ export function BriefView(p: { level: LevelDef; kind: Kind; country: HighwayCoun
           </figure>
           <div class="bl-brief-text">
             <p>{l.card.setup}</p>
-            <Numbers level={l} />
           </div>
         </div>
+        <Numbers level={l} />
         <div class="bl-brief-cite">{l.card.citations.slice(0, 2).map((c) => <p>{c.text}</p>)}</div>
       </div>
       <div class="bl-brief-side">
@@ -181,10 +184,12 @@ export function ResultsView(p: { data: PlateData; level: LevelDef; medal: MedalT
         <div class="bl-res-medal bl-card bl-paper bl-index">
           <Label>Result</Label>
           <div class="bl-res-tier">{p.medal ? `${TIER_NAME[p.medal]} medal` : 'No medal yet'}</div>
-          <p class="bl-res-desc">{p.medal ? p.level.medals[p.medal].description : p.level.success.description}</p>
+          {p.data.verdict && <p class="bl-res-verdict">{p.data.verdict}</p>}
+          <p class="bl-res-desc"><span class="bl-res-k">{p.medal ? `${TIER_NAME[p.medal]} asks for` : 'To pass'}</span>{p.medal ? p.level.medals[p.medal].description : p.level.success.description}</p>
           <Unlocks level={p.level} medal={p.medal} />
           <div class="bl-res-memo">
-            <div class="bl-res-memo-head"><Cassette id={vo} /><Label>The PI, on tape</Label><TapeControls vo={tape} /></div>
+            <div class="bl-res-memo-head"><Cassette id={vo} /><Label>The PI, on tape</Label></div>
+            <TapeControls vo={tape} />
             <p>{VO.get(vo)?.text ?? ''}</p>
           </div>
           <div class="bl-res-actions">

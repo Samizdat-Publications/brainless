@@ -402,6 +402,21 @@ export function buildRegionMap(spec: RegionSpec, world: WorldData): HighwayMap {
     if (cur.length > 1) polys.push(cur);
   }
   const graph = routesOnly(roadGraph(polys, foodNodes, Math.max(0.02, 20 / kmPerUnit)), foodNodes);
+
+  // ---- geography to draw (M8): the outline crisp, coasts and lake shores faint, inside the dish
+  const inDish = (p: Vec2) => Math.hypot(p[0] - 0.5, p[1] - 0.5) <= DISH_R * 0.995;
+  const cutToDish = (ring: Vec2[], closed: boolean): Vec2[][] => {
+    const pts = closed && ring.length > 2 ? [...ring, ring[0]!] : ring;
+    const out: Vec2[][] = []; let cur: Vec2[] = [];
+    for (const p of pts) { if (inDish(p)) cur.push(p); else { if (cur.length > 1) out.push(cur); cur = []; } }
+    if (cur.length > 1) out.push(cur);
+    return out;
+  };
+  const outline: Vec2[][] = spec.clip
+    ? cutToDish(unflat(world.clips[spec.clip] ?? []).map(([lo, la]) => toDish(la, lo)), true)
+    : [Array.from({ length: 129 }, (_, k): Vec2 => [0.5 + regR * Math.cos((k / 128) * Math.PI * 2), 0.5 + regR * Math.sin((k / 128) * Math.PI * 2)])];
+  const shores: Vec2[][] = [];
+  for (const r of [...ringsNear(world.land), ...ringsNear(world.lakes)]) shores.push(...cutToDish(r, true));
   const metrics = metricsOf(graph);
   const bufferDish = 0.015;
   const pts = foodNodes.map(([x, y]) => ({ x, y }));
@@ -434,5 +449,6 @@ export function buildRegionMap(spec: RegionSpec, world: WorldData): HighwayMap {
       gridKm: kmPerUnit / 1024, graph, metrics, metricsChord: metrics, motorwayOnly: { graph, metrics, metricsChord: metrics },
     },
     baselines: { bufferDish, mst: base(mstGraph(pts)), gabriel: base(gabrielGraph(pts)), rng: base(rngGraph(pts)) },
+    geo: { outline, shores },
   };
 }
