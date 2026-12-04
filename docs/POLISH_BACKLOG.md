@@ -13,7 +13,7 @@ Sources: blind critic round r00 (`qa/critic/r00/summary.md`, Gemini 57.75, Claud
 - O8 Fruiting-body stalks lean far over in Macro (M5 gap). Status: fixed (1764eb2). Fruiting bodies lean toward the macro lens, so each head sits over its foot on a short stalk.
 - O9 Harsh specular hotspot over the upper left of the dish in Macro (both critics). Status: fixed (e534d29, 58d9d6b). Around the lamp's mirror point the gel highlight is broad and dim and the lid is rougher; no starburst.
 
-- O10 Eaten oats should visibly shrink or pale as their nutrient falls (M7 verifier: the journal says fed and eaten while every oat looks whole).
+- O10 Eaten oats should visibly shrink or pale as their nutrient falls (M7 verifier: the journal says fed and eaten while every oat looks whole). Status: fixed (M8 release fix). A flake shrinks to 0.42 of its size, bleaches to a pale husk and crumbles (holes and an eroding rim) as its nutrient falls, reaching its eaten look at the 5% the status card calls eaten out (src/render/food.ts); its contact shadow thins with it. Evidence: docs/evidence/m8/fix-eaten-oat-before-after.jpg.
 
 ## T2 Experiments and results
 - E1 Results plate: remove "scored by the same detector the QA harness runs"; plain in-world wording. **Fixed (845197d):** plain footnotes on every plate.

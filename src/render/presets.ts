@@ -18,6 +18,8 @@ import { HIGHWAY_COUNTRIES, highwayMaskPainters, loadHighwayMap, type HighwayCou
 export type LevelId = 'maze' | 'tokyo' | 'highways';
 
 export interface Preset {
+  /** Field size in cells when there is no scenario (default 2048; the URL's size= overrides it). */
+  fieldSize?: number;
   capacity?: number;
   humidity?: number;
   spf?: number;
@@ -61,6 +63,10 @@ export const PRESETS = {
   /** Mid-growth: inoculum at the left, oats spread to the right, so a broad front advances. */
   growth: {
     warm: 0,
+    // 1024, the detector scenarios' field (D1): at 2048 one step cost about 1.8 ms on the RTX laptop and
+    // the Sandbox topped out near 6x to 14x (M8 release fix). A quarter of the cells and agents per step
+    // lets it run 30x and more while the network keeps the D1 organism's own scale.
+    fieldSize: 1024,
     // The culture behind the menus and the Sandbox: the free-play calibration (src/data/freeplay.ts).
     params: { ...FREE_PLAY_OVERRIDES },
     inoculum: [{ x: 0.3, y: 0.52, radius: 0.035, agents: 6000 }],

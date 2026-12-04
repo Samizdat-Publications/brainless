@@ -397,6 +397,9 @@ Numbers on the card (shuttle streaming about 2 minutes, peak flow about 1 mm/s, 
 - The dishes nobody scores, which run for many sim hours (the culture behind the menus, the Sandbox, The Blob), burn at 0.06 per sim hour (`src/data/freeplay.ts`): a starving colony loses about half its mass in 12 sim hours instead of 1.4. After its last bite it keeps migrating for about 4 sim hours (`exploreHours`) before it settles and retracts.
 - Measured: an unattended Sandbox dish (six oats) is still a connected network of about 50,000 agents at sim hour 24 (it died at hour 14 before); a Blob given four more oats eats every oat it can reach within about 12 sim hours and keeps a living network for about 3.5 sim days on wet agar (no keeper); in the app the drying agar puts it to sleep after about 2.4 sim days unless watered (57 sim hours, full and downscaled dish alike).
 
+- Light (M8 release fix): free play uses the Tokyo scenario's light aversion (`wLight` 15, `lightDeath` 0.3, from qa/scenarios/d3-tokyo.json) instead of D1's 8 and 0.05. Physarum avoids light and a lit patch thins its tubes (Tero et al. 2010 used light this way to mark terrain); with D1's values an established tube ran through a projector pool for hours. Approximate, game choice.
+- Field size: the Sandbox and the menu culture run on the 1024 field the detector scenarios use (it was 2048), so the Sandbox can run 30x and faster. The network keeps the D1 organism's scale on the dish.
+
 ## Data sources
 
 | Data | Source | Licence | Used in |

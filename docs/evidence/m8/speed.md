@@ -58,3 +58,28 @@ What changed:
   science; that is a T1 or orchestrator call, not a polish fix.
 - A per-chunk colony update every 100 steps in the free-running Sandbox (to keep budgets fresher at
   speed) was tried and reverted: it thinned the free-play network enough to fail `qa:dye`'s stress test.
+
+## Release fix: the Sandbox on a 1024 field (M8 release blockers)
+
+A blind critic saw "10x selected, running at 6.3x, the top speed here" in the Sandbox: after two and a
+half minutes the culture was only at hour 14. The cost was the field: the Sandbox (and the menu culture)
+ran on a 2048 field with agents scaled to it, one step costing about 1.8 ms on this GPU idle and 4 to 5 ms
+while other agents' jobs shared it, and every agent and every cell is touched each step. The growth preset
+now runs on the 1024 field the detector scenarios use (`fieldSize` in `src/render/presets.ts`): a quarter
+of the cells and of the agents, the same organism at the D1 scale. The step budget, the chips and the
+readout are unchanged, so the clock still reports what it achieves.
+
+Measured with `node tools/qa/m8-sandbox-fix.mjs` (headless Chrome, 1600 x 900, RTX 5070 Ti Laptop GPU),
+while a full qa:sim batch kept the GPU at 98% (so these are the pessimistic numbers):
+
+| Sandbox | step cost | 10x chip | 100x chip | Max chip |
+| --- | --- | --- | --- | --- |
+| Before (2048 field), GPU shared | 4.3 to 4.9 ms | 3.3x | 3.4x | 3.4x |
+| After (1024 field), GPU shared | 0.43 to 0.5 ms | 10x | 49x | 39 to 49x |
+
+Before and after HUD crops: `docs/evidence/m8/fix-speed-before-after.jpg`.
+
+Sim hours per real minute on the top chip: 4.6 before, 22.3 after (both with the GPU shared). The
+critic's two and a half minutes now reach about hour 55 instead of hour 14. Other release-fix evidence:
+`fix-lightbox-bench-before-after.jpg`, `fix-projector-light-before-after.jpg`,
+`fix-eaten-oat-before-after.jpg` (the after shots ran the speed test first, so their sim hours are later).

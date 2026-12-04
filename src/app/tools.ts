@@ -142,11 +142,14 @@ class LightMask {
     return true;
   }
 
-  /** Capsule into R (max blend), with a narrow feather so the floor shader can draw a crisp pool edge. */
+  /**
+   * Capsule into R (max blend). The feather is wide and centred on the sim's light edge (r), so the floor
+   * draws a soft pool of light whose half-bright line is where the organism starts to feel it.
+   */
   paint(a: DishPoint, b: DishPoint, r: number): void {
     if (!this.ensure() || !this.data || !this.tex) return;
     const n = this.size; const d = this.data;
-    const feather = Math.max(1.5 / n, r * 0.25);
+    const feather = Math.max(1.5 / n, r * 0.8);
     const x0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - r - feather) * n)); const x1 = Math.min(n - 1, Math.ceil((Math.max(a.x, b.x) + r + feather) * n));
     const y0 = Math.max(0, Math.floor((Math.min(a.y, b.y) - r - feather) * n)); const y1 = Math.min(n - 1, Math.ceil((Math.max(a.y, b.y) + r + feather) * n));
     const bx = b.x - a.x; const by = b.y - a.y; const bb = Math.max(1e-12, bx * bx + by * by);
@@ -155,7 +158,7 @@ class LightMask {
         const u = (x + 0.5) / n; const v = (y + 0.5) / n;
         const t = Math.max(0, Math.min(1, ((u - a.x) * bx + (v - a.y) * by) / bb));
         const dist = Math.hypot(u - a.x - bx * t, v - a.y - by * t);
-        const k = 1 - Math.min(1, Math.max(0, (dist - r) / feather));
+        const k = 1 - Math.min(1, Math.max(0, (dist - r + feather * 0.5) / feather));
         if (k <= 0) continue;
         const i = (y * n + x) * 4;
         d[i] = Math.max(d[i]!, Math.round(255 * k * k * (3 - 2 * k)));

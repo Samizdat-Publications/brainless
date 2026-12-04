@@ -8,7 +8,7 @@
 // variant curl lifts the edges. The lowest point of the flake touches AGAR_TOP: it sits on the agar.
 // As the mold eats (remaining 1 -> 0) the flake darkens and shrinks to OAT_EATEN_SCALE.
 import * as THREE from 'three/webgpu';
-import { texture, uv, uniform, vec3, float, mix, positionLocal, smoothstep, pow, dot, abs, normalWorld, cameraPosition, positionWorld } from 'three/tsl';
+import { texture, uv, uniform, vec3, float, mix, positionLocal, smoothstep, pow, dot, abs, normalWorld, cameraPosition, positionWorld, mx_noise_float } from 'three/tsl';
 import { AGAR_TOP } from './floor.ts';
 import oatAtlas from '../../assets/food/oat-atlas.json';
 
@@ -32,7 +32,12 @@ export interface FoodView {
  */
 export const OAT_SCALE = 3.3;
 /** Fraction of full size left when a flake is eaten. */
-export const OAT_EATEN_SCALE = 0.6;
+export const OAT_EATEN_SCALE = 0.42;
+/**
+ * Remaining share at which a flake draws as eaten bare: the phase reader (app/shell.ts readPhase) calls an
+ * oat eaten out under 5% left, so the picture reaches its eaten look at the same point (backlog O10).
+ */
+export const OAT_EATEN_AT = 0.05;
 /** Salt cluster spread and tablet half-size as multiples of the sim radius. */
 export const SALT_SCALE = 2.4;
 export const TABLET_SCALE = 1.7;
@@ -210,13 +215,20 @@ export class FoodLayer {
     const graded = pow(alb.rgb, vec3(1.15, 1.15, 1.15));
     const desat = mix(graded, vec3(dot(graded, vec3(0.3, 0.59, 0.11))), 0.45);
     const base = desat.mul(vec3(0.78, 0.75, 0.7)).mul(mix(vec3(1, 1, 1), vec3(1.08, 1.04, 0.96), thin));
-    const eatenTint = mix(vec3(1, 1, 1), vec3(0.62, 0.52, 0.4), eaten);
-    m.colorNode = base.mul(eatenTint);
+    // Eaten (O10): the plasmodium strips the starch and leaves a pale, papery husk that crumbles. The flake
+    // bleaches toward a washed-out grey cream, and holes open through it (static noise in the flake's own
+    // uv, so it never boils) while the thin rim erodes away first.
+    const eatenTint = mix(vec3(1, 1, 1), vec3(1.22, 1.2, 1.12), smoothstep(0.2, 1.0, eaten));
+    const bleached = mix(base, vec3(dot(base, vec3(0.3, 0.59, 0.11))).mul(vec3(1.0, 0.98, 0.92)), smoothstep(0.15, 0.9, eaten).mul(0.8));
+    m.colorNode = bleached.mul(eatenTint);
     // Cut-out by discard, in the color pass and the shadow pass (alphaTest alone does not reach shadows).
     // The rim itself is alpha to coverage over the scene pass's 4x MSAA, so the silhouette is soft, not a
     // hard paper cut-out edge (critic r00).
-    m.maskNode = alb.a.greaterThan(0.12);
-    m.opacityNode = smoothstep(0.25, 0.75, alb.a);
+    const crumbleN = mx_noise_float(vec3(uv().mul(9.0), 2.3)).mul(0.5).add(mx_noise_float(vec3(uv().mul(23.0), 5.1)).mul(0.25)).add(0.5);
+    const crumble = crumbleN.sub(eaten.mul(0.42));
+    const rimCut = float(0.12).add(eaten.mul(0.3));
+    m.maskNode = alb.a.greaterThan(rimCut).and(crumble.greaterThan(0.18));
+    m.opacityNode = smoothstep(0.25, 0.75, alb.a).mul(float(1).sub(eaten.mul(0.25)));
     m.alphaToCoverage = true;
     m.maskShadowNode = alb.a.greaterThan(0.5); // only matters if castShadow is turned back on
     // Creases and bran streaks are duller than the pressed flat faces.
@@ -321,7 +333,7 @@ export class FoodLayer {
       }
       const o = s.obj;
       o.visible = true;
-      const rem = Math.min(1, Math.max(0, f.remaining));
+      const rem = Math.min(1, Math.max(0, (f.remaining - OAT_EATEN_AT) / (1 - OAT_EATEN_AT)));
       o.rotation.set(0, hash(seed, 3) * Math.PI * 2, 0);
       if (kind === 'oat') {
         const r = f.radius * OAT_SCALE * (0.85 + 0.3 * hash(seed, 4)) * (OAT_EATEN_SCALE + (1 - OAT_EATEN_SCALE) * rem);
@@ -331,6 +343,8 @@ export class FoodLayer {
         // Contact shadow offset fixed in world space (away from the lamp) whatever the flake's turn.
         const th = o.rotation.y; const c = o.children[0];
         if (c) c.position.set(0.06 * Math.cos(th) - 0.05 * Math.sin(th), 0, 0.06 * Math.sin(th) + 0.05 * Math.cos(th));
+        // The contact shadow thins with the flake: a crumbled husk barely shades the agar.
+        if (c) { const k = 1.14 * (1 - 0.75 * (1 - rem)); c.scale.set(k, 0, k); }
       } else if (kind === 'salt') {
         const r = f.radius * SALT_SCALE * (0.7 + 0.3 * rem);
         o.scale.set(r, r, r);

@@ -8,7 +8,13 @@
 //   see docs/SCIENCE_NOTES.md (free play).
 // - exploreHours 4: after its last bite the margin keeps migrating (searching) for hours before it
 //   settles and retracts, so a colony that has finished one oat still finds the next.
+// - wLight 15, lightDeath 0.3 (M8 release fix): the D1 organism's light aversion (8, 0.05) let established
+//   tubes run straight through a projector pool for hours, so painted light read as paint the mold
+//   ignores. These are the Tokyo scenario's values (qa/scenarios/d3-tokyo.json), where light marks out
+//   terrain the plasmodium avoids (Tero et al. 2010): fronts turn away from it and lit tubes thin out.
 export const FREE_PLAY_OVERRIDES: Readonly<Record<string, number>> = {
   metabolicPerHour: 0.06,
   exploreHours: 4,
+  wLight: 15,
+  lightDeath: 0.3,
 };
