@@ -4,6 +4,7 @@
 //                                         diet, ignore, anticipate, haste)
 //   npm run qa:play -- --country italy    the Highways country to pick (default uk)
 //   npm run qa:play -- --shots DIR        save the brief and results screens as PNGs
+//   npm run qa:play -- --port 5241        the Vite server's port (default 5209)
 // For each level it does what a player does: opens the notebook, picks the experiment, reads the
 // brief (picks a country for Highways), begins, performs the setup (waters the sclerotium with the
 // pipette, places the maze's two food blocks with the tweezers; levels 5 to 9: at each setup stop
@@ -100,9 +101,16 @@ async function playLevel(page, id) {
     await waitFor(page, () => window.__LEVEL__.flow().waitingFood, null, 600000, 'maze full (food stage)');
     await shot(page, 'maze-food-stage');
     const exits = await page.evaluate(() => window.__LEVEL__.exits().map((e) => window.__LEVEL__.screenOf(e.x, e.y)));
+    // Tweezers over the first exit: its drop zone brightens before the click snaps the block in.
+    await page.mouse.move(exits[0].x + 20, exits[0].y + 10, { steps: 4 });
+    await sleep(400);
+    await shot(page, 'maze-food-hover');
     for (const e of exits) { await page.mouse.click(e.x, e.y); await sleep(300); }
     await waitFor(page, () => !window.__LEVEL__.flow().waitingFood, null, 10000, 'food blocks placed');
     log('placed the food blocks at', JSON.stringify(exits));
+    // The blocks once they have settled on the agar (the drop animation runs about half a second).
+    await sleep(800);
+    await shot(page, 'maze-food-placed');
     const speed = await page.evaluate(() => window.__APP__.hud.speed.value);
     if (speed !== '1000x') await top.click();
   } else if (LABS.has(id)) {
@@ -146,7 +154,8 @@ async function playLevel(page, id) {
   return { id, medal: res.medal, pass: res.pass, metrics: res.metrics, seconds: secs, plate: plate > 0, tape, country: id === 'highways' ? res.country : undefined };
 }
 
-const server = await createServer({ server: { port: 5209, strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+// --port: parallel builders each run their own QA server, so pick a free one (default 5209).
+const server = await createServer({ server: { port: Number(arg('--port', 5209)), strictPort: false, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 const browser = await launchChrome();

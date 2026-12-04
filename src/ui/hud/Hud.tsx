@@ -16,6 +16,7 @@ import { ToyDrawer } from '../../toybox/Drawer.tsx';
 import { StressPanel } from './StressPanel.tsx';
 import { BLOB_SPEEDS } from '../../data/blob.ts';
 import { TimelapseControl } from './Timelapse.tsx';
+import { trayConfig } from './tray-config.ts';
 
 function GuidanceCard() {
   const g = guidance.value;
@@ -97,6 +98,10 @@ function TopRight() {
   const micro = hud.micro.value !== 'off';
   const o = hud.overlays.value; const avail = hud.pillsAvailable.value;
   const highways = getLook()?.level === 'highways';
+  // Only the overlays this dish can draw and this mode uses; none at all hides the card (E8).
+  const want = trayConfig.value.pills;
+  // Map Lab has its own Real roads switch on its panel: one road toggle, not two (M8).
+  const pills = PILLS.filter((p) => avail.has(p.id) && (!want || want.includes(p.id)) && !(p.id === 'rail' && mode.value === 'mapgrow'));
   return (
     <div class="bl-topright">
       <div class="bl-views bl-card bl-paper">
@@ -119,17 +124,18 @@ function TopRight() {
       )}
       {mode.value === 'sandbox' && hud.stressOpen.value && <StressPanel />}
       {mode.value === 'sandbox' && <TimelapseControl label="Sandbox" slug="sandbox" />}
-      <div class="bl-pills bl-card bl-paper">
-        <Label>Overlays</Label>
-        <div class="bl-chips is-wrap">
-          {/* Map Lab has its own Real roads switch on its panel: one road toggle, not two (M8). */}
-          {PILLS.filter((p) => !(p.id === 'rail' && mode.value === 'mapgrow')).map((p) => (
-            <Tip text={avail.has(p.id) ? (p.id === 'rail' && highways ? 'The real motorway and trunk roads between the same cities.' : p.tip) : 'Not on this dish: it needs a map level.'}>
-              <Chip dot on={o[p.id] && avail.has(p.id)} disabled={!avail.has(p.id)} onClick={() => setOverlay(p.id, !o[p.id])}>{p.id === 'rail' && highways ? 'Motorways' : p.label}</Chip>
-            </Tip>
-          ))}
+      {pills.length > 0 && (
+        <div class="bl-pills bl-card bl-paper">
+          <Label>Overlays</Label>
+          <div class="bl-chips is-wrap">
+            {pills.map((p) => (
+              <Tip text={p.id === 'rail' && highways ? 'The real motorway and trunk roads between the same cities.' : p.tip}>
+                <Chip dot on={o[p.id]} onClick={() => setOverlay(p.id, !o[p.id])}>{p.id === 'rail' && highways ? 'Motorways' : p.label}</Chip>
+              </Tip>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -230,9 +236,15 @@ function Toast() {
   return t ? <div key={t} class="bl-toast bl-card bl-paper bl-enter">{t}</div> : null;
 }
 
+const KEY_ORDER = 'QWERTYUIOPA';
+
 function ToolTray() {
   const tool = hud.tool.value; const allowed = hud.toolsAllowed.value;
   const uses = hud.toolUses.value;
+  const cfg = trayConfig.value;
+  // Only the tools this dish uses (E8), in the order of their keys (Q W E R T Y U I O P A) so the hotkeys read left to right.
+  const tray = ALL_TOOLS.filter((t) => allowed.includes(t)).sort((a, b) => KEY_ORDER.indexOf(TOOL_KEY_OF[a]) - KEY_ORDER.indexOf(TOOL_KEY_OF[b]));
+  const verb = (t: ToolId): string => cfg.verbs[t] ?? TOOL_INFO[t].verb;
   return (
     <div class="bl-tray">
       {tool === 'tablets' && <TabletCard />}
@@ -240,29 +252,32 @@ function ToolTray() {
       {tool === 'strain' && <StrainCard />}
       {tool === 'dye' && <DyeCard />}
       <Toast />
-      <div class={cx('bl-tray-felt', ALL_TOOLS.length > 6 && 'is-dense')}>
-        {ALL_TOOLS.map((t) => {
-          const ok = allowed.includes(t);
-          const on = tool === t;
-          return (
-            <Tip up text={ok ? TOOL_INFO[t].tip : 'Unlocked later in the campaign.'}>
-              <button type="button" class={cx('bl-tool', on && 'is-on', !ok && 'is-locked')} aria-pressed={on} disabled={!ok}
-                onPointerEnter={() => ok && sfx('tick')} onPointerDown={(e) => ok && inkFlash(e)}
-                onClick={() => { sfx('tap'); selectTool(t); }}>
-                <span class="bl-tool-glow" />
-                <ToolDrawing tool={t} />
-                <span class="bl-tool-name">{TOOL_INFO[t].name}<span class="bl-key">{TOOL_KEY_OF[t]}</span></span>
-                {on && <span key={uses} class="bl-tool-used" />}
-              </button>
-            </Tip>
-          );
-        })}
-      </div>
-      <div class={cx('bl-tray-hint', (tool || hud.micro.value === 'pick') && 'is-on')}>
-        {hud.micro.value === 'pick' ? <>Microscope: click a <b>tube</b> on the dish to look inside it. <span class="bl-key">Esc</span> cancels.</> : tool ? (PANEL_TOOLS.has(tool)
-          ? <>Open: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} above. <span class="bl-key">Esc</span> closes it.</>
-          : <>In hand: <b>{TOOL_INFO[tool].name}</b>, {TOOL_INFO[tool].verb} on the dish. <span class="bl-key">Esc</span> puts it down.</>) : 'Pick up a tool from the tray.'}
-      </div>
+      {tray.length > 0 && (
+        <div class={cx('bl-tray-felt', tray.length > 6 && 'is-dense')}>
+          {tray.map((t) => {
+            const on = tool === t;
+            return (
+              <Tip up text={cfg.tips[t] ?? TOOL_INFO[t].tip}>
+                <button type="button" class={cx('bl-tool', on && 'is-on')} aria-pressed={on}
+                  onPointerEnter={() => sfx('tick')} onPointerDown={(e) => inkFlash(e)}
+                  onClick={() => { sfx('tap'); selectTool(t); }}>
+                  <span class="bl-tool-glow" />
+                  <ToolDrawing tool={t} />
+                  <span class="bl-tool-name">{TOOL_INFO[t].name}<span class="bl-key">{TOOL_KEY_OF[t]}</span></span>
+                  {on && <span key={uses} class="bl-tool-used" />}
+                </button>
+              </Tip>
+            );
+          })}
+        </div>
+      )}
+      {(tray.length > 0 || hud.micro.value === 'pick') && (
+        <div class={cx('bl-tray-hint', (tool || hud.micro.value === 'pick') && 'is-on')}>
+          {hud.micro.value === 'pick' ? <>Microscope: click a <b>tube</b> on the dish to look inside it. <span class="bl-key">Esc</span> cancels.</> : tool ? (PANEL_TOOLS.has(tool)
+            ? <>Open: <b>{TOOL_INFO[tool].name}</b>, {verb(tool)} above. <span class="bl-key">Esc</span> closes it.</>
+            : <>In hand: <b>{TOOL_INFO[tool].name}</b>, {verb(tool)} on the dish. <span class="bl-key">Esc</span> puts it down.</>) : 'Pick up a tool from the tray.'}
+        </div>
+      )}
     </div>
   );
 }

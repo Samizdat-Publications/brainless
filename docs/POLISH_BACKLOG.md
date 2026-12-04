@@ -14,17 +14,17 @@ Sources: blind critic round r00 (`qa/critic/r00/summary.md`, Gemini 57.75, Claud
 - O9 Harsh specular hotspot over the upper left of the dish in Macro (both critics).
 
 ## T2 Experiments and results
-- E1 Results plate: remove "scored by the same detector the QA harness runs"; plain in-world wording.
-- E2 Tape timer clipped ("0:09 / 0:0"); fit the player row.
-- E3 Contradicting numbers: path ratio below 1.00 (102 mm vs 107 mm shortest), hours "you 1.0" vs "paper 8.0" while the PI says "right on schedule", 95% vs 97% dead ends. One source of truth; VO reaction chosen from the same values.
-- E4 Fig 1a draws a route and stubs that do not match the score; draw what was scored.
-- E5 "1 ROUTES LEFT" plural; alpha and beta as Greek letters with subscripts.
-- E6 Maze food step: highlight the two exit drop zones with ghost blocks and snap; prompt says "food block", not "oat".
-- E7 Food blocks are flat beige rectangles that pop in; textured translucent agar blocks with soft shadow and a placement animation.
-- E8 Per-mode tool tray and overlay pills: show only what the experiment uses; exactly one selected tile; hotkeys in tray order; no wrapped labels.
-- E9 Brief transcript repeats the brief paragraph; brief cards cover the whole dish.
-- E10 Experiments list: one subtitle style, fits without a scrollbar, completion and medal per row.
-- E11 Player agency (Gemini): levels feel like "click twice and fast-forward". Add at least one meaningful decision or constraint per level where the paper allows it (design note first).
+- E1 Results plate: remove "scored by the same detector the QA harness runs"; plain in-world wording. **Fixed (845197d):** plain footnotes on every plate.
+- E2 Tape timer clipped ("0:09 / 0:0"); fit the player row. **Fixed (845197d):** the tape deck has its own row under the cassette.
+- E3 Contradicting numbers: path ratio below 1.00 (102 mm vs 107 mm shortest), hours "you 1.0" vs "paper 8.0" while the PI says "right on schedule", 95% vs 97% dead ends. One source of truth; VO reaction chosen from the same values. **Fixed (845197d):** the maze reports the route the scored tube follows by its length in the paper (`src/modes/experiments/maze-score.ts`), so it is never below the shortest; a run sentence beside the plate uses the plate's own formatter; the medal text is labelled as the tier's requirement; the PI says BEAT only when the run backs every claim of that line (`medals.ts` BEAT_HOLDS); maze gold needs the single tube 4 to 8 h after the food. The one-hour collapse itself is O7 (T1): until it lands, maze runs earn silver and the matched line.
+- E4 Fig 1a draws a route and stubs that do not match the score; draw what was scored. **Fixed (845197d):** Fig. 1a draws the network from the final readback the score used, the scored tube bold and leftover strands thin.
+- E5 "1 ROUTES LEFT" plural; alpha and beta as Greek letters with subscripts. **Fixed (845197d):** "1 route"; α₁, α₂, β₁, β₂ in the brief, plate and guidance.
+- E6 Maze food step: highlight the two exit drop zones with ghost blocks and snap; prompt says "food block", not "oat". **Fixed (845197d):** glowing ghost drop zones that brighten under the tweezers, snap within about 8 mm, "food block" prompt, tray hint and tooltip.
+- E7 Food blocks are flat beige rectangles that pop in; textured translucent agar blocks with soft shadow and a placement animation. **Fixed (845197d):** translucent oat-agar slab with rounded rims, cloudy oat texture, wet sheen, contact shadow and a drop-and-settle animation (`src/render/level.ts` MazeFoodFx).
+- E8 Per-mode tool tray and overlay pills: show only what the experiment uses; exactly one selected tile; hotkeys in tray order; no wrapped labels. **Fixed (845197d):** the tray shows only allowed tools, in key order, in every mode; hover no longer looks selected; labels never wrap; overlay pills per level (`src/ui/hud/tray-config.ts`), no pills hides the card, disabled pills are gone.
+- E9 Brief transcript repeats the brief paragraph; brief cards cover the whole dish. **Fixed (845197d):** the transcript folds behind "Read the transcript" when the tape exists; the brief is smaller and docked left so the dish stays in view.
+- E10 Experiments list: one subtitle style, fits without a scrollbar, completion and medal per row. **Fixed (845197d):** one "authors year, journal" subtitle, nine rows that fit without a scrollbar, best medal or "tried" per row.
+- E11 Player agency (Gemini): levels feel like "click twice and fast-forward". Add at least one meaningful decision or constraint per level where the paper allows it (design note first). **Partly fixed (845197d):** design note `docs/AGENCY.md`; Tokyo has a budget of three light strokes. Maze food timing, level 9 lamp brightness and level 5 start positions are proposed there and need `qa:sim` sweeps first.
 
 ## T3 Map Lab and Beat the Mold
 - M1 Real roads overlay is stair-stepped; draw smooth anti-aliased vector polylines (both critics, M6 gap). Fixed (df6dca0): the scoring graph stays snapped; the drawing is Douglas-Peucker plus Chaikin smoothed (`src/maplab/smooth.ts`) in the overlay and on the poster.

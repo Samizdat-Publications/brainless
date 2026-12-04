@@ -18,7 +18,7 @@
   ],
   "success": {
     "detectors": [{ "id": "physarum.d7", "mode": "final", "params": { "pulses": 3, "window": 0.2 } }],
-    "description": "After three pulses at the chosen interval stop, the front slows on its own within 20% of an interval of the time the next pulse would have come (D7)."
+    "description": "After three pulses at the chosen interval stop, the front slows on its own within 20% of an interval of the time the next pulse would have come."
   },
   "medals": {
     "bronze": { "label": "Saw it coming", "description": "At least one spontaneous slowdown on schedule after the pulses stopped.", "all": [{ "metric": "pass", "op": "==", "value": true }] },

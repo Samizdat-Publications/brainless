@@ -19,7 +19,7 @@
   ],
   "success": {
     "detectors": [{ "id": "physarum.d6", "mode": "final", "params": { "minDays": 3, "fusedTolerance": 0.25 } }],
-    "description": "The trained mold's crossing delay falls across at least 3 training days, and after fusion the naive partner crosses with a delay within 25% of the trained mold's (D6)."
+    "description": "The trained mold's crossing delay falls across at least 3 training days, and after fusion the naive partner crosses with a delay within 25% of the trained mold's."
   },
   "medals": {
     "bronze": { "label": "Habituated", "description": "The delay fell across three or more days, and the fused mold crossed like a trained one.", "all": [{ "metric": "pass", "op": "==", "value": true }] },

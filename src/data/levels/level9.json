@@ -16,7 +16,7 @@
   ],
   "success": {
     "detectors": [{ "id": "physarum.d8", "mode": "final", "params": { "difficulty": "hard", "maxTimeRatio": 0.9, "requireAccuracy": false } }],
-    "description": "On the hard choice, molds under light reach a decision (the first disc they commit to) in at most 90% of the time calm molds take, across the trial set (D8)."
+    "description": "On the hard choice, molds under light reach a decision (the first disc they commit to) in at most 90% of the time calm molds take, across the trial set."
   },
   "medals": {
     "bronze": { "label": "In a hurry", "description": "Stressed molds decided faster than calm ones on the hard choice.", "all": [{ "metric": "pass", "op": "==", "value": true }] },

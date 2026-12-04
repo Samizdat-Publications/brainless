@@ -13,6 +13,9 @@ import { Button, Label, Pencil, Segmented, Slider, Stamp, Tape, Toggle, cx, inkF
 import { CREDITS } from './credits.ts';
 import { volumes, setVolume, type BusId } from '../../audio/index.ts';
 import { startBeat } from '../../modes/beat/state.ts';
+import { progress } from '../../modes/experiments/index.tsx';
+
+const MEDAL_NAME = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' } as const;
 
 function go(p: MenuPage) { sfx('page'); menuPage.value = p; }
 
@@ -62,16 +65,24 @@ function Experiments() {
       <div class="bl-page-head"><Back /><span class="bl-folio">p. 3</span></div>
       <h2 class="bl-h2">Experiments</h2>
       <p class="bl-pencil bl-lede">Each one recreates a published study. Match what the scientists saw, then try to beat it.</p>
-      <ol class="bl-exp bl-scroll">
-        {listExperiments().map((x) => (
-          <li class={cx(!x.preset && 'is-closed')}>
-            <span class="bl-exp-n">{String(x.number).padStart(2, '0')}</span>
-            <span class="bl-exp-body"><span class="bl-exp-title">{x.title}</span><span class="bl-exp-src">{x.source}</span></span>
-            {x.preset
-              ? <Button quiet onClick={() => void startExperiment(x.id)}>Set up</Button>
-              : <Pencil class="bl-exp-wip">still being written up</Pencil>}
-          </li>
-        ))}
+      <ol class="bl-exp">
+        {listExperiments().map((x) => {
+          // Completion and the best medal per row, from the saved campaign progress (E10).
+          const lp = progress.value.levels[`level${x.number}`];
+          const medal = lp?.medal ?? null;
+          return (
+            <li class={cx(!x.preset && 'is-closed', medal && `has-${medal}`)}>
+              <span class="bl-exp-n">{String(x.number).padStart(2, '0')}</span>
+              <span class="bl-exp-body"><span class="bl-exp-title">{x.title}</span><span class="bl-exp-src">{x.source}</span></span>
+              <span class={cx('bl-exp-medal', medal && `is-${medal}`)} title={medal ? `${MEDAL_NAME[medal]} medal` : lp?.runs ? 'Run, no medal yet' : 'Not run yet'}>
+                {medal ? <><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" /></svg>{MEDAL_NAME[medal]}</> : lp?.runs ? 'tried' : null}
+              </span>
+              {x.preset
+                ? <Button quiet onClick={() => void startExperiment(x.id)}>Set up</Button>
+                : <Pencil class="bl-exp-wip">still being written up</Pencil>}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
