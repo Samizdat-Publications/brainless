@@ -54,6 +54,8 @@ Sources: blind critic round r00 (`qa/critic/r00/summary.md`, Gemini 57.75, Claud
 - S8 Tab-away and refocus resume; 1080p and 4K UI scaling (no-jank checklist). Status: fixed (b997c32). On refocus the speed meter restarts, the canvas re-fits and the camera and speed re-apply; the UI scales by rem from the viewport (qa:polish resume, scale).
 - S9 Quit is not applicable in a browser; Gemini asked for it. Instead a clear "back to the menu" everywhere. Status: fixed (b997c32, 156a0ae Esc also leaves text fields such as the Blob name). Every run mode carries the Notebook button with Esc, the Map Lab picker and menu pages a Contents or notebook button; qa:polish back checks each mode.
 
+- S10 A page reload after a long session (a 60 s MP4 recording in the Sandbox) stayed on the loading screen in the shader compile stage (96%) for over 10 minutes (qa:recorder, 2026-12-04); a plain reload takes about 20 s. Find the hang in the async pipeline compile and add a timeout and fallback (open).
+
 ## T5 Toys, tools and speed
 - T1 Food dye shows no visible ink; a clear blue pulse travelling along tubes (both critics). **Fixed (5b31f5a):** the gel shows dye by its concentration (readable as it dilutes), a deeper blue with a faint lift under the lamp, a 3 mm drop with more dye, and a dish label.
 - T2 Salt crystals nearly invisible; larger, brighter, with a dissolution ring. **Fixed (5b31f5a):** the Salt tool now lays a pinch of bright halite grains with a contact shadow and a brine ring that spreads and fades with the repellent (render/food.ts SaltMarks).
