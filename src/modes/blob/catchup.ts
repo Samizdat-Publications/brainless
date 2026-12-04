@@ -78,6 +78,8 @@ export interface CatchUpResult {
   runMs: number;
   /** True when the time budget cut the run short. */
   truncated: boolean;
+  /** Sim seconds the clock was moved on without stepping, the Blob asleep (nothing moves in a sclerotium). */
+  slept: number;
   /** True when the absence was longer than the cap. */
   overCap: boolean;
   /** Food eaten while away (nutrient units, P + C). */
@@ -119,6 +121,7 @@ class Keeper {
     this.lastRelax = sim.simSeconds;
     this.lastStatus = statusOf(sim);
     this.asleep = this.lastStatus === 'dormant';
+    this.asleepSince = sim.simSeconds;
     this.wokeAt = sim.simSeconds - sinceWake;
     this.floor = BLOB_FLOOR_AGENTS;
     for (const f of sim.food) {
@@ -129,9 +132,11 @@ class Keeper {
 
   /** True from a dormant note until the Blob wakes (one note per sleep, however the pieces flicker). */
   asleep = false;
+  /** Sim time it last fell asleep. */
+  asleepSince = 0;
 
   private note(kind: CatchUpEventKind, t: number, note?: string): void {
-    if (kind === 'dormant') { if (this.asleep) return; this.asleep = true; }
+    if (kind === 'dormant') { if (this.asleep) return; this.asleep = true; this.asleepSince = t; }
     if (kind === 'revived') this.asleep = false;
     this.notes.push({ simSeconds: t, kind, ...(note ? { note } : {}) });
     this.log(kind, note, t);
@@ -199,7 +204,7 @@ async function run(state: CatchUpState, msAway: number): Promise<CatchUpResult> 
   const simStart = full.simSeconds;
   const res: CatchUpResult = {
     msAway, simAway, simulated: 0, simStart, simEnd: simStart, wentDormant: false, mode: 'none', k: 1, wallMs: 0, runMs: 0,
-    truncated: false, overCap: raw > BLOB_AWAY_CAP_SIM_SECONDS + 3600, eaten: 0, before: statusOf(full), after: statusOf(full), notes: [], keyframes: null,
+    truncated: false, slept: 0, overCap: raw > BLOB_AWAY_CAP_SIM_SECONDS + 3600, eaten: 0, before: statusOf(full), after: statusOf(full), notes: [], keyframes: null,
   };
   if (simAway < 60) return res;
   const food0 = foodLeft(full);
@@ -245,6 +250,22 @@ async function run(state: CatchUpState, msAway: number): Promise<CatchUpResult> 
     let lastProgress = 0;
     while (coarse.simSeconds < simEnd - 1) {
       const sps = coarse.params[0]!.secondsPerStep;
+      // Asleep for a settled sim hour: nobody waters it while you are away, so it sleeps to the end. A
+      // sclerotium does not move, eat or die, so the clock moves on without stepping; the agar keeps drying
+      // (the keeper relaxes humidity over the skipped time) and the time-lapse repeats the sleeping picture.
+      if (keeper.asleep && coarse.simSeconds - keeper.asleepSince >= 3600) {
+        const t0s = coarse.simSeconds;
+        if (store) {
+          while (nextKf < simEnd - 1 && store.frames.length < nFrames - 1) {
+            store.repeat({ simSeconds: nextKf, food: foodState(coarse), dormant: true });
+            nextKf += kfEvery;
+          }
+        }
+        coarse.advanceClock((simEnd - coarse.simSeconds) / sps);
+        keeper.after(coarse);
+        res.slept = coarse.simSeconds - t0s;
+        break;
+      }
       const toEnd = Math.ceil((simEnd - coarse.simSeconds) / sps);
       const toKf = store && !store.full ? Math.max(1, Math.ceil((nextKf - coarse.simSeconds) / sps)) : Infinity;
       const n = Math.max(1, Math.min(100, toEnd, toKf));
@@ -273,10 +294,7 @@ async function run(state: CatchUpState, msAway: number): Promise<CatchUpResult> 
       }
       if (prepMs + elapsed > budget * 1.5) { res.truncated = true; break; }
     }
-    if (store && store.frames[store.frames.length - 1]!.simSeconds < coarse.simSeconds - 1) {
-      if (store.full) store.frames.pop();
-      captureKf();
-    }
+    if (store && !store.full && store.frames[store.frames.length - 1]!.simSeconds < coarse.simSeconds - 1) captureKf();
     res.runMs = performance.now() - tRun;
     progress({ phase: 'return', simDone: coarse.simSeconds - simStart, k });
     // Back into the full dish (its own rim and parameters), then a minute of full-resolution steps so the

@@ -163,9 +163,11 @@ async function main(base) {
       const t0 = await away(page, 28 * 3600_000);
       await page.waitForFunction(() => !!window.__BLOB__.bl.away.value && (window.__BLOB__.bl.timelapse.value || window.__BLOB__.bl.phase.value === 'live'), null, { timeout: 600000, polling: 100 });
       const outer = (Date.now() - t0) / 1000;
-      const res = await page.evaluate(() => { const r = window.__BLOB__.bl.away.value; return { simAway: r.simAway, simulated: r.simulated, wallMs: r.wallMs, runMs: r.runMs, k: r.k, mode: r.mode, truncated: r.truncated, eaten: r.eaten, before: r.before, after: r.after, notes: r.notes, frames: r.keyframes?.frames.length ?? 0, kfFood: r.keyframes ? Array.from(r.keyframes.frames.at(-1).food) : null }; });
+      const res = await page.evaluate(() => { const r = window.__BLOB__.bl.away.value; return { simAway: r.simAway, simulated: r.simulated, wallMs: r.wallMs, runMs: r.runMs, k: r.k, mode: r.mode, truncated: r.truncated, slept: r.slept, eaten: r.eaten, before: r.before, after: r.after, notes: r.notes, frames: r.keyframes?.frames.length ?? 0, kfFood: r.keyframes ? Array.from(r.keyframes.frames.at(-1).food) : null }; });
       walls.push(res.wallMs / 1000);
-      log(`run ${run + 1}: ${(res.simulated / 86400).toFixed(2)} sim days in ${(res.wallMs / 1000).toFixed(1)} s (coarse stepping ${(res.runMs / 1000).toFixed(1)} s, click to time-lapse ${outer.toFixed(1)} s), k ${res.k}, ${res.frames} keyframes, ${res.truncated ? 'TRUNCATED' : 'complete'}`);
+      const stepped = res.simulated - res.slept;
+      const awakeWeek = (7 * 86400) / Math.max(1, stepped / Math.max(1, res.runMs)) / 1000;
+      log(`run ${run + 1}: ${(res.simulated / 86400).toFixed(2)} sim days in ${(res.wallMs / 1000).toFixed(1)} s (stepped ${(stepped / 86400).toFixed(2)} d in ${(res.runMs / 1000).toFixed(1)} s, asleep ${(res.slept / 86400).toFixed(2)} d moved on unstepped; a week stepped at this pace ${awakeWeek.toFixed(0)} s; click to time-lapse ${outer.toFixed(1)} s), k ${res.k}, ${res.frames} keyframes, ${res.truncated ? 'TRUNCATED' : 'complete'}`);
       last = res;
       if (run < RUNS - 1) {
         await page.evaluate(() => window.__BLOB__.skipTimelapse());

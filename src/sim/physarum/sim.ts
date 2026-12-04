@@ -1615,6 +1615,28 @@ export class PhysarumSim {
   syncTable(): void { this.uploadTable(this.tracker.colonies); }
 
   /**
+   * Moves the clock on by `steps` (rounded to even, so the per-slot alive banks keep their parity) without
+   * stepping: for a dish where nothing moves (every colony a sclerotium; The Blob's catch-up). Colony
+   * starvation clocks, oscillators and budgets advance as an update would; first-colonized stamps simply age.
+   */
+  advanceClock(steps: number): void {
+    const n = Math.max(0, Math.round(steps / 2) * 2);
+    if (n === 0) return;
+    const p = this.params[0]!;
+    const dtSec = n * p.secondsPerStep;
+    this.stepIndex += n; this.lastUpdateStep += n;
+    if (this.lastLabelStep >= 0) this.lastLabelStep += n;
+    if (this.lastLabelingStep >= 0) this.lastLabelingStep += n;
+    for (const c of this.tracker.colonies) {
+      c.starveSeconds += dtSec;
+      c.oscPhase = (c.oscPhase + (2 * Math.PI * dtSec) / Math.max(1, c.oscPeriod)) % (2 * Math.PI);
+      c.massBudget = Math.max(1, c.massBudget * Math.exp(-p.metabolicPerHour * dtSec / 3600));
+    }
+    this.device.queue.writeBuffer(this.simState, 0, new Uint32Array([this.stepIndex]));
+    this.uploadTable(this.tracker.colonies);
+  }
+
+  /**
    * Agar drying (The Blob): moves the humidity mirror toward `target` by `frac` (0..1) everywhere, then
    * re-uploads it. Water the player drips fades back to the dish's base humidity this way.
    */

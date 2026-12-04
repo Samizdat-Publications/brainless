@@ -51,6 +51,8 @@ export interface Keyframe {
   food: Float32Array;
   /** The Blob was a sclerotium at this moment (dormant stretches play faster). */
   dormant?: boolean;
+  /** Texture layer holding the picture (set by the store; repeats share the last layer). */
+  layer?: number;
 }
 
 /** Playback weight of a stretch between two keyframes: dormant stretches get a fifth of the screen time. */
@@ -79,7 +81,14 @@ export class KeyframeStore {
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
   }
 
-  get full(): boolean { return this.frames.length >= this.capacity; }
+  private layers = 0;
+  get full(): boolean { return this.layers >= this.capacity; }
+
+  /** Adds a moment whose picture is the last captured one (a sleeping Blob does not change). */
+  repeat(frame: Keyframe): void {
+    if (this.layers === 0) return;
+    this.frames.push({ ...frame, layer: this.layers - 1 });
+  }
 
   /** Packs `src` (a thickness export, rgba16float) into the next layer. Encode in its own submit. */
   capture(enc: GPUCommandEncoder, src: GPUTexture, frame: Keyframe): void {
@@ -92,12 +101,12 @@ export class KeyframeStore {
         }),
       };
     }
-    this.device.queue.writeBuffer(this.ubuf, 0, new Uint32Array([this.frames.length, this.size, 0, 0]));
+    this.device.queue.writeBuffer(this.ubuf, 0, new Uint32Array([this.layers, this.size, 0, 0]));
     const p = enc.beginComputePass({ label: 'blob.kf-pack' });
     p.setPipeline(this.pipe); p.setBindGroup(0, this.bg.bg);
     p.dispatchWorkgroups(Math.ceil(this.size / 16), Math.ceil(this.size / 16));
     p.end();
-    this.frames.push(frame);
+    this.frames.push({ ...frame, layer: this.layers++ });
   }
 
   destroy(): void { this.texture.destroy(); this.ubuf.destroy(); }
@@ -217,7 +226,8 @@ export class TimelapsePlayer {
     }
     const { a, b, t } = this.frameAt();
     const u32 = new Uint32Array(this.words); const f32 = new Float32Array(this.words);
-    u32[0] = a; u32[1] = b; f32[2] = t; f32[3] = this.live; u32[4] = sim.size;
+    const fr = this.store.frames;
+    u32[0] = fr[a]?.layer ?? 0; u32[1] = fr[b]?.layer ?? 0; f32[2] = t; f32[3] = this.live; u32[4] = sim.size;
     this.device.queue.writeBuffer(this.ubuf, 0, this.words);
     const p = enc.beginComputePass({ label: 'blob.kf-play' });
     p.setPipeline(this.pipe); p.setBindGroup(0, this.bg);
