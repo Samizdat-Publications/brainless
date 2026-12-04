@@ -7,7 +7,7 @@
     "kind": "scenario",
     "scenario": "qa/scenarios/d3-tokyo.json"
   },
-  "tools": ["tweezers", "pipette", "lightBox", "camera"],
+  "tools": ["pipette", "lightProjector", "lightBox", "camera"],
   "overlays": ["lightMask", "paperFigure"],
   "events": [
     { "at": { "moment": "start" }, "action": "prompt", "text": "Thirty-six oats where the towns are, Tokyo in the middle, the sea and lakes lit so nothing grows there. The plasmodium starts on Tokyo." },
@@ -29,7 +29,7 @@
     "title": "Rules for biologically inspired adaptive network design",
     "setup": "Tero and colleagues placed 36 oat flakes on agar at the positions of towns around Tokyo, in an arena about 17 cm wide, and started a small plasmodium on Tokyo. Light repels the mold, so they lit the sea and the lakes to keep it on land.",
     "finding": "The mold first covered much of the land, then thinned out into a network of thick tubes between the oats. After about 26 hours its networks looked strikingly like the real rail network. Measured against the shortest possible network that joins every town (the minimum spanning tree), the rail is about 1.8 times as long and the molds averaged 1.75. Trips through both were about as short: 0.85 of the tree's. The rail stays connected after 96% of single-link failures, the lit molds after about 86%. The team turned the mold's rule into a simple model: tubes that carry more flow get thicker, the rest wither.",
-    "inGame": "Run it and compare. Bronze when your network lands where the paper's molds did; silver and gold when it beats the real rail on two or all three of cost, trip length and fault tolerance.",
+    "inGame": "Run it and compare. You have three strokes of light with the projector: lay them as mountains and the mold has to route round them. Bronze when your network lands where the paper's molds did; silver and gold when it beats the real rail on two or all three of cost, trip length and fault tolerance.",
     "numbers": [
       { "label": "Food sources", "value": "36 (Tokyo counts as 7 in the model)", "approximate": false },
       { "label": "Rail network: cost, trip length, fault tolerance", "value": "about 1.8, 0.85, 0.96", "approximate": true },

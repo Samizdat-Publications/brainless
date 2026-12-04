@@ -19,12 +19,12 @@
   ],
   "success": {
     "detectors": [{ "id": "physarum.d2", "mode": "final" }],
-    "description": "D2: the visible food-to-food tube runs through the short alpha2 corridor and is within 1.05 times the optimal route (D-016), and at least 90% of the dead-end tube has retracted."
+    "description": "The tube between the two food blocks runs through the short α₂ corridor, on one of the two shortest routes (within 1.05 times the shortest), and at least 90% of the dead-end tube has retracted."
   },
   "medals": {
     "bronze": { "label": "Solved", "description": "The tube takes a shortest route and the dead ends retract (D2).", "all": [{ "metric": "pass", "op": "==", "value": true }] },
     "silver": { "label": "Clean maze", "description": "Solved, with at least 95% of the dead-end tube gone.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "maze.deadEndRetracted", "op": ">=", "value": 0.95 }] },
-    "gold": { "label": "As in Nakagaki 2000", "description": "Solved with one single tube and 95% of the dead ends gone within 8 sim hours of the food going in, the paper's timeline.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "maze.deadEndRetracted", "op": ">=", "value": 0.95 }, { "metric": "maze.routes", "op": "==", "value": 1 }, { "metric": "maze.hoursAfterFood", "op": "<=", "value": 8 }] }
+    "gold": { "label": "As in Nakagaki 2000", "description": "Solved with one single tube and 95% of the dead ends gone, the single tube settling 4 to 8 sim hours after the food went in, on the paper's timeline.", "all": [{ "metric": "pass", "op": "==", "value": true }, { "metric": "maze.deadEndRetracted", "op": ">=", "value": 0.95 }, { "metric": "maze.routes", "op": "==", "value": 1 }, { "metric": "maze.hoursAfterFood", "op": ">=", "value": 4 }, { "metric": "maze.hoursAfterFood", "op": "<=", "value": 8 }] }
   },
   "card": {
     "title": "Maze-solving by an amoeboid organism",
@@ -32,8 +32,8 @@
     "finding": "Within about four hours the branches in the dead ends shrank away, leaving tubes only along routes between the two foods. About four hours later a single thick tube remained along the shortest route. There were four possible routes, of about 77, 78, 85 and 86 mm. Whenever a connecting tube formed (17 of 19 trials), it used the shorter of the first two corridors; the two second corridors differ by only about a millimetre and were chosen about equally. No brain, no map: just tubes that grow where flow is strong and fade where it is weak.",
     "inGame": "Place the two food blocks, then wait. You pass when one tube follows a shortest route (through the short corridor, within 1.05 times the optimum) and at least 90% of the dead ends have emptied.",
     "numbers": [
-      { "label": "Corridors alpha1 and alpha2", "value": "41 and 33 mm (each plus or minus 1 mm)", "approximate": false },
-      { "label": "Corridors beta1 and beta2", "value": "44 and 45 mm (each plus or minus 1 mm)", "approximate": false },
+      { "label": "Corridors α₁ and α₂", "value": "41 and 33 mm (each plus or minus 1 mm)", "approximate": false },
+      { "label": "Corridors β₁ and β₂", "value": "44 and 45 mm (each plus or minus 1 mm)", "approximate": false },
       { "label": "Trials that formed a connecting tube", "value": "17 of 19", "approximate": false },
       { "label": "Time to a single shortest tube", "value": "about 8 hours after the food", "approximate": true },
       { "label": "Food blocks", "value": "0.5 by 1 by 2 cm of agar with ground oat flakes", "approximate": false }

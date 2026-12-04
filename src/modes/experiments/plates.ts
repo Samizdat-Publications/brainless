@@ -6,9 +6,10 @@ import type { LevelDef } from '../../data/levels/index.ts';
 import type { HighwayMap } from '../../data/maps/index.ts';
 import { MAZE } from '../../data/maze.ts';
 import { TOKYO } from '../../data/tokyo.ts';
-import type { PlateAxis, PlateData, PlateMap, Vec2 } from '../../ui/results/plate.tsx';
+import { fmtV, type PlateAxis, type PlateData, type PlateMap, type Vec2 } from '../../ui/results/plate.tsx';
 import type { MedalTier, RunMetrics } from './medals.ts';
 import type { LabRecord } from './labs.ts';
+import { CORRIDOR, SHORTEST_PAPER_MM, routeLabel, type MazeRouteInfo } from './maze-score.ts';
 
 export interface RunRecord {
   levelId: string;
@@ -22,11 +23,19 @@ export interface RunRecord {
   oatsReached?: number;
   joinedHour?: number;
   /** Level 2. */
-  maze?: { pathMm: number; optimalMm: number; ratio: number; retracted: number; hoursAfterFood: number; routes: number; peakMm: number };
+  maze?: {
+    pathMm: number; optimalMm: number; ratio: number; retracted: number; hoursAfterFood: number; routes: number; peakMm: number;
+    /** The corridors the scored tube follows and that route's length in the paper (maze-score.ts). */
+    route?: MazeRouteInfo | null;
+    /** The scored food-to-food tube (dish units), drawn thick in Fig. 1a. */
+    tube?: Vec2[] | null;
+  };
   /** Levels 3 and 4: towns on the network, fraction of its length over water or lit ground. */
   reached?: number;
   water?: number;
   similarity?: number;
+  /** Level 3: strokes of light the player added (docs/AGENCY.md). */
+  lightStrokes?: number;
   /** Levels 5 to 9: the detector's numbers and the two lanes Fig. 1 shows. */
   lab?: LabRecord;
 }
@@ -65,7 +74,7 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
   const lanes = run.lab?.lanes ?? [0, 1];
   const map = (i: 0 | 1, title: string): PlateMap => ({ title, graph: pan[i]?.graph ?? null, nodes: pan[i]?.nodes ?? [], yours: true });
   const n = (i: 0 | 1): number => (lanes[i] ?? i) + 1;
-  const common = { citation, finding, stamp, footnote: 'Every trial runs side by side on one dish, scored by the same detector the QA harness runs.' };
+  const common = { citation, finding, stamp, verdict: labVerdict(level.id, v, run.metrics), footnote: 'Every trial ran side by side on the one dish, and every trial was scored the same way, from what grew on the agar.' };
   switch (level.id) {
     case 'level5': return {
       plate: 5, title: 'Memory Without a Brain: the slime trail', subtitle: `Your run, ${hour}. U-shaped traps, half of them on agar coated in old slime.`,
@@ -167,7 +176,35 @@ function labPlate(level: LevelDef, run: RunRecord, stamp: PlateData['stamp'], fi
   }
 }
 
-const footnote = 'Your network is the tube network extracted from the gel you see, scored by the same detector the QA harness runs.';
+const footnote = 'Your network is traced from the tubes on your agar at the end of the run, and measured the same way for every run.';
+
+const pctS = (v: number): string => fmtV(v, 'pct');
+const x2 = (v: number): string => fmtV(v, 'x2');
+
+/** One plain sentence of the run's own numbers for the result card (levels 5 to 9), formatted as Fig. 2 shows them. */
+function labVerdict(id: string, v: Readonly<Record<string, number>>, m: RunMetrics): string {
+  const val = (k: string): number => v[k] ?? Number.NaN;
+  switch (id) {
+    case 'level5': return `On fresh agar ${pctS(val('fresh'))} of the molds reached the food, on coated agar ${pctS(val('coated'))} (the paper: 96% and 33%).`;
+    case 'level6': return `The balancing mold ate protein to carbohydrate at ${x2(val('ratio'))} to 1; the control at ${x2(val('control'))} (target 2 to 1).`;
+    case 'level7': return `The crossing delay fell ${pctS(val('drop'))} over ${Number.isFinite(val('days')) ? val('days') : 'the'} days, and the fused mold took ${x2(val('fusedRatio'))} times the trained mold's delay.`;
+    case 'level8': return `It slowed on its own at ${pctS(val('hitRate'))} of the times a pulse was due${m['anticipate.recall'] === true ? ', and one new pulse brought the rhythm back' : ''}.`;
+    default: return `Stressed molds took ${x2(val('timeRatio'))} times as long as calm ones to decide; ${pctS(val('calmAcc'))} of calm and ${pctS(val('stressedAcc'))} of stressed molds chose the richest disc.`;
+  }
+}
+
+/** The maze's run, in the paper's terms. */
+function mazeVerdict(mz: RunRecord['maze']): string {
+  if (!mz) return 'The two food blocks never went in.';
+  const r = mz.route;
+  const tube = !r ? 'No tube joined the two food blocks'
+    : r.paperMm === r.shortestMm ? `The tube takes the shortest route, ${routeLabel(r)}, ${r.paperMm} mm in the paper`
+      : `The tube runs through ${routeLabel(r)}, ${r.paperMm} mm in the paper against the shortest ${r.shortestMm} mm`;
+  const hrs = Number.isFinite(mz.hoursAfterFood) ? `, and it was down to one tube ${fmtV(mz.hoursAfterFood, 'x1')} hours after the food (the paper: about 8)` : '';
+  return `${tube}; ${pctS(mz.retracted)} of the dead-end tube is gone${hrs}.`;
+}
+
+const routeText = (r: MazeRouteInfo | null | undefined): string => (r ? routeLabel(r) : 'not joined');
 
 export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | null): PlateData {
   const stamp = stampOf(level, run.medal);
@@ -196,6 +233,7 @@ export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | n
         { label: 'Tubes', value: String(run.graph?.edges.length ?? 0) },
       ],
       citation, finding, stamp, footnote,
+      verdict: `${run.oatsReached ?? 0} of 5 oats joined${run.joinedHour !== undefined ? ` by hour ${run.joinedHour.toFixed(1)}, ${pctS(n2(m.budgetFraction))} of the run` : ''}${Number.isFinite(n2(m['net.tl'])) ? `; the network is ${x2(n2(m['net.tl']))} times the length of the cheapest tree` : ''}.`,
     };
   }
 
@@ -205,22 +243,26 @@ export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | n
     const blocks = MAZE.foodBlocks.map((b) => b.rect);
     const nodes = MAZE.foodNodes.map(([x, y]) => ({ x, y }));
     const route = lines([MAZE.leads.in.path, ...MAZE.optimal.route.map((r) => MAZE.routes[r].path), MAZE.leads.out.path]);
+    const r = mz?.route ?? null;
+    const shortest = MAZE.optimal.route.map((id) => CORRIDOR[id]).join(' + ');
     const axes: PlateAxis[] = [
-      { id: 'path', label: 'Path', note: 'tube length / shortest route', min: 0.9, max: 1.5, ticks: [0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5], limit: { value: 1.05, label: 'limit 1.05x' }, ref: { value: 1, label: 'paper' }, you: mz?.ratio ?? Number.NaN },
+      // The route the tube follows, by its length in the paper (maze-score.ts): the same record as the stats and the medal text.
+      { id: 'path', label: 'Route', note: 'its length in the paper / shortest', min: 0.95, max: 1.2, ticks: [0.95, 1, 1.05, 1.1, 1.15, 1.2], limit: { value: 1.05, label: 'limit 1.05x' }, ref: { value: 1, label: 'shortest' }, you: r ? r.ratio : Number.NaN },
       { id: 'dead', label: 'Dead ends', note: 'tube retracted since the food went in', min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], limit: { value: 0.9, label: 'pass 90%' }, ref: { value: 1, label: 'paper' }, you: mz?.retracted ?? Number.NaN, fmt: 'pct' },
-      { id: 'hours', label: 'Hours', note: 'from food to one tube', min: 0, max: 12, ticks: [0, 2, 4, 6, 8, 10, 12], ref: { value: 8, label: 'paper about' }, you: mz?.hoursAfterFood ?? Number.NaN, fmt: 'x1' },
+      { id: 'hours', label: 'Hours', note: 'from the food to one tube', min: 0, max: 10, ticks: [0, 2, 4, 6, 8, 10], band: { lo: 4, hi: 8, label: 'gold 4 to 8' }, ref: { value: 8, label: 'paper about' }, you: mz?.hoursAfterFood ?? Number.NaN, fmt: 'x1' },
     ];
     return {
       plate: 2, title: 'The Maze: the shortest way through', subtitle: `Your run, ${hour}. Food blocks at the two exits after the maze filled.`,
-      maps: [youMap('Your tube', nodes, { walls, blocks }), { title: 'Shortest route (Nakagaki et al. 2000)', graph: route, nodes, walls, blocks, yours: false }],
-      caption: 'The tube left in the maze (a) against the shortest of the four routes (b). The paper saw the dead ends empty by about 4 hours and one thick tube by about 8.',
+      maps: [youMap('Your tube', nodes, { walls, blocks, route: mz?.tube ?? null }), { title: 'Shortest route (Nakagaki et al. 2000)', graph: route, nodes, walls, blocks, yours: false }],
+      caption: `Your scored tube between the blocks, drawn bold, with any strands still left in the maze drawn thin (a), against the shortest of the four routes, ${shortest}, ${SHORTEST_PAPER_MM} mm in the paper (b).`,
       axes,
       stats: [
-        { label: 'Tube length', value: mz && Number.isFinite(mz.pathMm) ? `${mz.pathMm.toFixed(0)} mm` : 'no tube' },
-        { label: 'Shortest route', value: `${MAZE.optimal.blockToBlockMm.toFixed(0)} mm` },
-        { label: 'Routes left', value: mz ? String(mz.routes) : 'n/a' },
+        { label: 'Route taken', value: routeText(r) },
+        { label: 'Its length', value: r ? `${r.paperMm} mm` : 'n/a' },
+        { label: 'Still open', value: mz ? `${mz.routes} ${mz.routes === 1 ? 'route' : 'routes'}` : 'n/a' },
       ],
-      citation, finding, stamp, footnote,
+      citation, finding, stamp, verdict: mazeVerdict(mz),
+      footnote: 'Route lengths are the paper\'s corridor lengths. Your tube is traced from the agar at the end of the run.',
     };
   }
 
@@ -244,6 +286,7 @@ export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | n
         { label: 'Towns linked', value: `${run.reached ?? 0} of 36` },
       ],
       citation, finding, stamp, footnote: `${footnote} The rail graph keeps private lines, so its own length runs above the paper's 1.8.`,
+      verdict: `${run.reached ?? 0} of 36 towns linked${run.lightStrokes ? ` with ${run.lightStrokes} ${run.lightStrokes === 1 ? 'stroke' : 'strokes'} of your own light` : ''}; TL ${x2(tl)}, MD ${x2(n2(m['net.md']))}, FT ${x2(ft)}, against the rail's ${x2(r['paper.tl'] ?? 1.8)}, ${x2(r['paper.md'] ?? 0.85)} and ${x2(r['paper.ft'] ?? 0.96)}.`,
     };
   }
 
@@ -272,5 +315,6 @@ export function buildPlate(level: LevelDef, run: RunRecord, map?: HighwayMap | n
       { label: 'On lit ground', value: pct(run.water) },
     ],
     citation: mp.countryPaper.citation, finding, stamp, footnote,
+    verdict: `${run.reached ?? 0} of ${mp.nodes.length} cities linked, motorway match ${x2(run.similarity ?? Number.NaN)}; TL ${x2(n2(m['net.tl']))}, MD ${x2(md)}, FT ${x2(n2(m['net.ft']))}, against the roads' ${x2(real.tl)}, ${x2(real.md)} and ${x2(real.ft)}.`,
   };
 }

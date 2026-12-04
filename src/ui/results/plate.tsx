@@ -24,6 +24,8 @@ export interface PlateMap {
   walls?: [number, number, number, number, number][];
   /** Food blocks (rects x0, y0, x1, y1). */
   blocks?: [number, number, number, number][];
+  /** The scored route (dish units): drawn bold, with the rest of the network thin (what the score was computed from). */
+  route?: Vec2[] | null;
   /** True for the player's run (warm ink), false for the reference (ink). */
   yours: boolean;
 }
@@ -63,6 +65,8 @@ export interface PlateData {
   stamp: { text: string; sub: string; tier: 'gold' | 'silver' | 'bronze' | null };
   /** Small print under the plate. */
   footnote?: string;
+  /** The run's own numbers in one plain sentence, for the result card beside the plate (same values as the axes). */
+  verdict?: string;
 }
 
 // ---------- geometry ----------
@@ -95,7 +99,8 @@ export interface PlatePlan {
   overlaps: [string, string][];
 }
 
-const fmtV = (v: number, f: PlateAxis['fmt'] = 'x2'): string => {
+/** How the plate prints a value (axes, labels); the result card's sentence uses the same formatter. */
+export const fmtV = (v: number, f: PlateAxis['fmt'] = 'x2'): string => {
   if (!Number.isFinite(v)) return 'n/a';
   if (f === 'pct') return `${Math.round(v * 100)}%`;
   if (f === 'int') return String(Math.round(v));
@@ -243,9 +248,11 @@ function Panel(p: PlatePlan['panels'][number] & { id: string }) {
         {(map.blocks ?? []).map((r) => { const a = tf([r[0], r[1]]); const b = tf([r[2], r[3]]); return <rect x={a[0]} y={a[1]} width={b[0] - a[0]} height={b[1] - a[1]} fill="#E3D6B4" stroke={INK} stroke-width="1" />; })}
         {map.graph && map.graph.edges.map((e) => {
           const pts: Vec2[] = e.path && e.path.length >= 2 ? e.path : [[map.graph!.nodes[e.a]!.x, map.graph!.nodes[e.a]!.y], [map.graph!.nodes[e.b]!.x, map.graph!.nodes[e.b]!.y]];
-          const w = map.yours ? 1.3 + 2.4 * Math.min(1, Math.max(0, e.thickness ?? 0.4)) : 1.8;
-          return <path d={pts.map((q, i) => { const [a, b] = tf(q); return `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`; }).join('')} fill="none" stroke={stroke} stroke-width={w} stroke-linecap="round" stroke-linejoin="round" />;
+          // With a scored route, the rest of the network is the leftover strands: thin and light.
+          const w = map.route ? 1.1 : map.yours ? 1.3 + 2.4 * Math.min(1, Math.max(0, e.thickness ?? 0.4)) : 1.8;
+          return <path d={pts.map((q, i) => { const [a, b] = tf(q); return `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`; }).join('')} fill="none" stroke={stroke} stroke-width={w} opacity={map.route ? 0.55 : 1} stroke-linecap="round" stroke-linejoin="round" />;
         })}
+        {map.route && map.route.length >= 2 && <path d={map.route.map((q, i) => { const [a, b] = tf(q); return `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`; }).join('')} fill="none" stroke={stroke} stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />}
         {map.nodes.map((n) => { const [a, b] = tf([n.x, n.y]); return <circle cx={a} cy={b} r={n.big ? 7 : 4.2} fill="#F3EEDF" stroke={INK} stroke-width="1.4" />; })}
       </g>
     </g>

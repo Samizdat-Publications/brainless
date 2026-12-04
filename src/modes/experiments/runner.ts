@@ -9,7 +9,10 @@
 // step in harness order through look.runSteps (look.externalStepping), so the result does not depend
 // on the clock speed the player picks.
 import { hud, type Guidance, type ToolId } from '../../app/state.ts';
-import { selectTool, setOverlay, setPulseHook, setSpeed, setToolHook } from '../../app/shell.ts';
+import { getCanvas, selectTool, setOverlay, setPulseHook, setSpeed, setToolHook, showToast } from '../../app/shell.ts';
+import { screenToDish } from '../../app/tools.ts';
+import { sfx } from '../../app/sfx.ts';
+import { MazeFoodFx } from '../../render/level.ts';
 import type { PulseSchedule } from '../../app/state.ts';
 import type { Look } from '../../app/tools.ts';
 import { simRateFor, type SpeedId } from '../../app/speed.ts';
@@ -26,6 +29,8 @@ import { PROBE_D2_DEAD_ENDS, d2Options, detectD2, measureD2 } from '../../sim/ph
 import { d3Options, detectD3, measureD3 } from '../../sim/physarum/detectors/d3.ts';
 import { detectHighways, highwaysOptions, measureHighways } from '../../sim/physarum/detectors/highways.ts';
 import type { Graph } from '../../analysis/graph.ts';
+import { extractNetwork } from '../../analysis/extract.ts';
+import { mazeTube, routeLabel, type MazeRouteInfo } from './maze-score.ts';
 import { awardMedal, type Refs, type RunMetrics } from './medals.ts';
 import type { RunRecord } from './plates.ts';
 
@@ -51,6 +56,10 @@ const SETTLE_STEPS = 2700;
 /** Most steps one harness-order chunk takes (a slow consolidation drops the backlog rather than queueing it). */
 const PUMP_MAX = 400;
 const fmt2 = (v: number): string => (Number.isFinite(v) ? v.toFixed(2) : '...');
+/** Level 2: a food block snaps to an exit when the tweezers are this close to its centre (dish units, about 8 mm). */
+const SNAP = 0.09;
+/** Level 3: strokes of player light per run (docs/AGENCY.md). */
+export const LIGHT_STROKES = 3;
 
 export class LevelRun {
   readonly kind: Kind;
@@ -79,8 +88,10 @@ export class LevelRun {
   private speedBeforeFood: SpeedId = '10x';
   private deadEnds: { t: number; v: number }[] = [];
   private mazePassStep: number | null = null;
-  mazeLive: { ratio: number; retracted: number; connected: boolean } | null = null;
+  mazeLive: { ratio: number; retracted: number; connected: boolean; route: MazeRouteInfo | null } | null = null;
   // Levels 3 and 4.
+  /** Level 3: strokes of light the player has painted. */
+  lightUsed = 0;
   live: { tl: number; md: number; ft: number; reached: number; water: number; f1?: number } | null = null;
   // Levels 5 to 9 (lab levels).
   private readonly recorder: MetaRecorder | null = null;
@@ -111,8 +122,31 @@ export class LevelRun {
       this.disposers.push(() => env.look.consolidationListeners.delete(cb));
     }
     if (this.kind === 'maze') {
-      this.showBlocks(false);
+      this.foodFx = new MazeFoodFx(env.look.world.scene);
+      for (const b of MAZE.foodBlocks) this.foodFx.hide(b.id);
+      this.foodFx.ghosts(false, this.blocksPlaced);
       setToolHook((tool, p) => this.mazeTool(tool, p));
+      this.disposers.push(() => setToolHook(null));
+      // The drop zone under the tweezers brightens (the block snaps to it within SNAP of its centre).
+      const move = (e: PointerEvent) => {
+        const c = getCanvas();
+        const p = c && e.target === c ? screenToDish(env.look, c, e.clientX, e.clientY) : null;
+        this.hoverBlock = p && hud.tool.value === 'tweezers' ? this.nearestOpenBlock(p)?.id ?? null : null;
+      };
+      window.addEventListener('pointermove', move);
+      this.disposers.push(() => window.removeEventListener('pointermove', move));
+    }
+    if (this.kind === 'tokyo') {
+      // Player agency (docs/AGENCY.md): a budget of light. Tero et al. lit the sea and lakes, and used light for
+      // mountains in other runs; here the player may add LIGHT_STROKES strokes of their own to steer the network.
+      setToolHook((tool) => {
+        if (tool !== 'projector') return false;
+        if (this.lightUsed >= LIGHT_STROKES) { showToast(`The light budget is spent: ${LIGHT_STROKES} strokes a run.`); selectTool(null); return true; }
+        this.lightUsed++;
+        // The stroke that spends the budget still paints (the drag holds the tool); the projector goes back on the tray.
+        if (this.lightUsed >= LIGHT_STROKES) window.setTimeout(() => { if (hud.tool.value === 'projector') selectTool(null); }, 0);
+        return false;
+      });
       this.disposers.push(() => setToolHook(null));
     }
     if (isLab(this.kind) && run) {
@@ -175,6 +209,7 @@ export class LevelRun {
 
   // ---------- per frame ----------
   frame(dt: number): void {
+    this.foodFx?.update(dt, this.waitingFood ? this.hoverBlock : null);
     if (this.phase !== 'run') return;
     this.clock += dt;
     const look = this.look; const sim = look.sim;
@@ -196,6 +231,7 @@ export class LevelRun {
       look.paused = true;
       setSpeed('pause');
       selectTool('tweezers');
+      this.foodFx?.ghosts(true, this.blocksPlaced);
     }
     if (isLab(this.kind) && !this.waitingHold) {
       const h = this.holds.find((x) => !x.released && x.step <= sim.stepIndex);
@@ -264,35 +300,40 @@ export class LevelRun {
   }
 
   // ---------- level 2: food blocks ----------
-  private showBlocks(on: boolean, id?: string): void {
+  private foodFx: MazeFoodFx | null = null;
+  private hoverBlock: string | null = null;
+
+  /** The unplaced block whose exit is within the snap distance of a dish point, if any. */
+  private nearestOpenBlock(p: { x: number; y: number }): (typeof MAZE.foodBlocks)[number] | null {
+    let best: (typeof MAZE.foodBlocks)[number] | null = null; let bd = SNAP;
     for (const b of MAZE.foodBlocks) {
-      if (id && b.id !== id) continue;
-      const m = this.look.world.scene.getObjectByName(`food-block-${b.id}`);
-      if (m) m.visible = on;
+      if (this.blocksPlaced.has(b.id)) continue;
+      const d = Math.hypot(b.center[0] - p.x, b.center[1] - p.y);
+      if (d < bd) { bd = d; best = b; }
     }
+    return best;
   }
 
   /** Tweezers in the maze place the food blocks at the exits (nothing else goes on this agar). */
   private mazeTool(tool: ToolId, p: { x: number; y: number }): boolean {
     if (tool !== 'tweezers') return false;
     if (!this.waitingFood) return true;
-    let best: (typeof MAZE.foodBlocks)[number] | null = null; let bd = 0.09;
-    for (const b of MAZE.foodBlocks) {
-      if (this.blocksPlaced.has(b.id)) continue;
-      const d = Math.hypot(b.center[0] - p.x, b.center[1] - p.y);
-      if (d < bd) { bd = d; best = b; }
-    }
+    const best = this.nearestOpenBlock(p);
     if (best) this.placeBlock(best.id);
+    else showToast('Set the food block on one of the two glowing exits.');
     return true;
   }
 
   placeBlock(id: string): void {
     if (this.blocksPlaced.has(id)) return;
     this.blocksPlaced.add(id);
-    this.showBlocks(true, id);
+    this.foodFx?.drop(id);
+    this.foodFx?.ghosts(this.waitingFood, this.blocksPlaced);
+    sfx('tap');
     if (this.blocksPlaced.size >= MAZE.foodBlocks.length) {
       // Both blocks are in: the scenario's layoutFood event puts the food on the agar on the next step.
       this.waitingFood = false;
+      this.foodFx?.ghosts(false, this.blocksPlaced);
       selectTool(null);
       setSpeed(this.speedBeforeFood);
     }
@@ -366,7 +407,7 @@ export class LevelRun {
       const pathOk = m.connected && m.ratio <= o.ratio && m.alpha2 >= o.alpha2Min && m.alpha1 <= o.alpha1Max;
       const retOk = retracted >= o.retract && peak >= o.minPeakMm;
       if (pathOk && retOk && this.mazePassStep === null) this.mazePassStep = r.readStep;
-      this.mazeLive = { ratio: m.ratio, retracted, connected: m.connected };
+      this.mazeLive = { ratio: m.ratio, retracted, connected: m.connected, route: m.connected ? mazeTube(m.graph, o.routeTolMm).route : null };
       this.lastGraph = m.graph;
     } else {
       this.live = { tl: m.score.tl, md: m.score.md, ft: m.score.ft, reached: m.reached, water: m.waterFraction, ...(m.similarity ? { f1: m.similarity.f1 } : {}) };
@@ -398,20 +439,22 @@ export class LevelRun {
         return { phase: 'LINKING FOOD', line: `${this.oatsReached} of 5 oats joined. Behind the front the sheet is breaking up into tubes.`, action: end };
       }
       case 'maze': {
-        if (this.waitingFood) return { phase: 'FOOD AT THE EXITS', line: `The maze is full. Put a food block at each exit with the tweezers (${this.blocksPlaced.size} of 2 placed).`, action: { label: 'Place them as in the paper', run: () => this.placeAllBlocks() } };
+        if (this.waitingFood) return { phase: 'FOOD AT THE EXITS', line: `The maze is full. Pick up a food block with the tweezers and drop it on each glowing exit (${this.blocksPlaced.size} of 2 placed).`, action: { label: 'Place them as in the paper', run: () => this.placeAllBlocks() } };
         if (sim.stepIndex < this.foodStep) return { phase: 'FILLING THE MAZE', line: `Hour ${h.toFixed(1)}. The pieces spread down every corridor and fuse into one organism.`, action: end };
         const ml = this.mazeLive;
         const hf = hours(look, sim.stepIndex - this.foodStep);
         if (!ml) return { phase: 'FOOD IN', line: 'Both blocks are in. Tubes that carry the flow between them start to thicken.', action: end };
-        if (this.mazePassStep !== null) return { phase: 'ONE TUBE', line: `Hour ${hf.toFixed(1)} after the food: one tube, ${fmt2(ml.ratio)}x the shortest route. The dead ends are gone.`, action: end };
-        return { phase: 'PRUNING', line: `Hour ${hf.toFixed(1)} after the food. Dead ends ${Math.round(ml.retracted * 100)}% emptied; the tube between the blocks is ${ml.connected ? `${fmt2(ml.ratio)}x the shortest route` : 'not yet joined'}.`, action: end };
+        const via = ml.route ? `through ${routeLabel(ml.route)}, ${ml.route.paperMm} mm in the paper (shortest ${ml.route.shortestMm})` : '';
+        if (this.mazePassStep !== null) return { phase: 'ONE TUBE', line: `Hour ${hf.toFixed(1)} after the food: one tube ${via}. The dead ends are gone.`, action: end };
+        return { phase: 'PRUNING', line: `Hour ${hf.toFixed(1)} after the food. Dead ends ${Math.round(ml.retracted * 100)}% emptied; the tube between the blocks ${ml.connected && ml.route ? `runs ${via}` : 'has not joined them yet'}.`, action: end };
       }
       case 'tokyo':
       case 'highways': {
         const lv = this.live;
         const n = this.kind === 'tokyo' ? 36 : this.map?.nodes.length ?? 0;
-        if (!lv) return { phase: 'SPREADING', line: `Hour ${h.toFixed(1)}. The plasmodium spreads over the land from ${this.kind === 'tokyo' ? 'Tokyo' : 'the capital'} and keeps off the light.`, action: end };
-        const tail = this.kind === 'highways' && lv.f1 !== undefined ? `, motorway match ${fmt2(lv.f1)}` : '';
+        if (!lv) return { phase: 'SPREADING', line: `Hour ${h.toFixed(1)}. The plasmodium spreads over the land from ${this.kind === 'tokyo' ? 'Tokyo' : 'the capital'} and keeps off the light.${this.kind === 'tokyo' ? ` You may lay ${LIGHT_STROKES - this.lightUsed} more strokes of light with the projector, as mountains it must go round.` : ''}`, action: end };
+        const left = LIGHT_STROKES - this.lightUsed;
+        const tail = this.kind === 'highways' && lv.f1 !== undefined ? `, motorway match ${fmt2(lv.f1)}` : this.kind === 'tokyo' ? `. Light strokes left: ${left} of ${LIGHT_STROKES}` : '';
         if (steps >= this.budget * 0.85) return { phase: 'CONVERGED', line: `Hour ${h.toFixed(1)}. ${lv.reached} of ${n} linked. TL ${fmt2(lv.tl)}, MD ${fmt2(lv.md)}, FT ${fmt2(lv.ft)}${tail}.`, action: end };
         return { phase: 'CONSOLIDATION', line: `Hour ${h.toFixed(1)}. Tubes with flow thicken, the rest are pruned. ${lv.reached} of ${n} linked, TL ${fmt2(lv.tl)}${tail}.`, action: end };
       }
@@ -466,15 +509,20 @@ export class LevelRun {
           const routes = !m.connected ? 0 : 1 + (this.alpha1Survives(th.grid) ? 1 : 0);
           const hoursAfterFood = res.passed && this.mazePassStep !== null ? hours(look, this.mazePassStep - this.foodStep) : Number.NaN;
           metrics = { pass: res.passed, 'maze.pathRatio': m.ratio, 'maze.deadEndRetracted': m.retracted, 'maze.hoursAfterFood': hoursAfterFood, 'maze.routes': routes };
-          rec.maze = { pathMm: m.pathMm, optimalMm: m.optimalMm, ratio: m.ratio, retracted: m.retracted, hoursAfterFood, routes, peakMm: m.peakDeadEndMm };
-          graph = this.lastGraph;
+          // The plate draws the network extracted from this same readback, and the tube D2 scored on it.
+          const o = d2Options(this.params);
+          const w = Math.round(Math.sqrt(th.grid.length));
+          const g = extractNetwork(th.grid, w, w, MAZE.foodNodes.map(([x, y]) => ({ x, y, r: o.foodRadius })), { threshold: o.threshold, thresholdLow: o.thresholdLow, ...(o.extract ?? {}) });
+          const tube = mazeTube(g, o.routeTolMm);
+          rec.maze = { pathMm: m.pathMm, optimalMm: m.optimalMm, ratio: m.ratio, retracted: m.retracted, hoursAfterFood, routes, peakMm: m.peakDeadEndMm, route: tube.route, tube: tube.path };
+          graph = g;
           console.info('[level] D2', res.detail);
         } else if (this.kind === 'tokyo') {
           const res = detectD3(input);
           const m = measureD3(th.grid, d3Options(this.params));
           graph = m.graph;
           metrics = { pass: res.passed, 'net.tl': m.score.tl, 'net.md': m.score.md, 'net.ft': m.score.ft, 'net.connected': m.score.connected, water: m.waterFraction, oatsReached: m.reached };
-          rec.reached = m.reached; rec.water = m.waterFraction;
+          rec.reached = m.reached; rec.water = m.waterFraction; rec.lightStrokes = this.lightUsed;
           console.info('[level] D3', res.detail);
         } else {
           const map = this.map!;

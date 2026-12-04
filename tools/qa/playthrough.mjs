@@ -100,9 +100,16 @@ async function playLevel(page, id) {
     await waitFor(page, () => window.__LEVEL__.flow().waitingFood, null, 600000, 'maze full (food stage)');
     await shot(page, 'maze-food-stage');
     const exits = await page.evaluate(() => window.__LEVEL__.exits().map((e) => window.__LEVEL__.screenOf(e.x, e.y)));
+    // Tweezers over the first exit: its drop zone brightens before the click snaps the block in.
+    await page.mouse.move(exits[0].x + 20, exits[0].y + 10, { steps: 4 });
+    await sleep(400);
+    await shot(page, 'maze-food-hover');
     for (const e of exits) { await page.mouse.click(e.x, e.y); await sleep(300); }
     await waitFor(page, () => !window.__LEVEL__.flow().waitingFood, null, 10000, 'food blocks placed');
     log('placed the food blocks at', JSON.stringify(exits));
+    // The blocks once they have settled on the agar (the drop animation runs about half a second).
+    await sleep(800);
+    await shot(page, 'maze-food-placed');
     const speed = await page.evaluate(() => window.__APP__.hud.speed.value);
     if (speed !== '1000x') await top.click();
   } else if (LABS.has(id)) {
