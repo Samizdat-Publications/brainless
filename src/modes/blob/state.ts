@@ -18,6 +18,7 @@ import { neverDiesCheck, statusOf, type BlobStatus } from './rules.ts';
 import { TimelapsePlayer, nextRender, timelapseFrames, type FrameSource, type KeyframeStore } from './timelapse.ts';
 import { TIMELAPSE_FPS, canRecordMp4, encodeFrames, fadeAt, timelapseActive, type TimelapseFormat } from '../../app/timelapse.ts';
 import { fitEven } from '../../core/recorder/index.ts';
+import { createVoPlayer, stinger, type VoPlayer } from '../../audio/index.ts';
 export type { BlobStatus } from './rules.ts';
 
 /** Snapshot format of the Blob (bump on any change to the saved fields; old saves are refused with a message). */
@@ -336,6 +337,7 @@ async function applyAway(l: Look): Promise<void> {
   addEvent('away', `${fmtDays(res.simulated)} caught up`);
   bl.away.value = res; bl.catchup.value = null;
   await saveNow('manual');
+  returnCue(readStatus(l) === 'dormant');
   if (res.keyframes && res.keyframes.frames.length > 1) {
     replay = { store: res.keyframes, res };
     bl.canReplay.value = true;
@@ -343,6 +345,31 @@ async function applyAway(l: Look): Promise<void> {
   }
   bl.phase.value = 'live';
   if (res.wentDormant) showToast(`${rec.name} dried into a sclerotium while you were away. A few drops of water will wake it.`);
+}
+
+// ---------- the welcome back cue ----------
+let voNow: VoPlayer | null = null;
+/**
+ * The return cue (audio pass assets): the blob-welcome music stinger, then the PI's BLOB-WELCOME memo, or
+ * BLOB-DORMANT when the Blob is a sclerotium. Plays as the time-lapse starts (or on return without one).
+ */
+function returnCue(dormant: boolean): void {
+  stinger('blob-welcome');
+  voNow?.dispose();
+  const v = createVoPlayer(dormant ? 'BLOB-DORMANT' : 'BLOB-WELCOME');
+  voNow = v;
+  const t0 = performance.now();
+  let started = false;
+  const stop = effect(() => {
+    const st = v.state.value;
+    if (!started && st === 'ready') {
+      started = true;
+      // a beat after the stinger opens, so the memo does not step on it
+      window.setTimeout(() => { if (voNow === v) v.play(); }, Math.max(0, 1200 - (performance.now() - t0)));
+    } else if (st === 'ended' || st === 'missing' || performance.now() - t0 > 20000 && st !== 'playing') {
+      queueMicrotask(() => { stop(); if (voNow === v) { v.dispose(); voNow = null; } });
+    }
+  });
 }
 
 // ---------- the "while you were away" time-lapse ----------
@@ -647,6 +674,32 @@ effect(() => {
   }
   wasBlob = m === 'blob';
 });
+// The run HUD (clock, tray, views) steps aside while the time away plays out (blob.css).
+effect(() => {
+  const on = mode.value === 'blob' && bl.phase.value === 'away';
+  if (typeof document !== 'undefined') document.documentElement.classList.toggle('bl-blob-away-on', on);
+});
+
+/**
+ * QA fidelity check: runs `ms` of time away on the live dish with coarse factor k (1 = the full dish, the
+ * reference) and reports what happened. The caller restores the dish between runs (importBytes).
+ */
+async function catchUpProbe(ms: number, k: number): Promise<Record<string, unknown> | null> {
+  const l = liveLook;
+  if (!l || bl.phase.value !== 'live') return null;
+  bl.phase.value = 'away';
+  try {
+    await pumpIdle();
+    const r = await catchUp({ look: l, sim: l.sim, sinceWake: sinceWake(l), log: () => {}, k, frames: 0 }, ms);
+    const th = await l.sim.readThickness(8, true);
+    let cov = 0; for (const v of th.grid) if (v > 0.15) cov++;
+    return {
+      k, wallMs: r.wallMs, simulated: r.simulated, after: r.after, eaten: r.eaten, alive: l.sim.aliveTotal, coverage: cov / th.grid.length,
+      food: l.sim.food.map((f) => (f.P + f.C) / (f.P0 + f.C0)), notes: r.notes.map((n) => ({ kind: n.kind, h: n.simSeconds / 3600 })),
+      grid: Array.from(th.grid), w: th.w,
+    };
+  } finally { bl.phase.value = 'live'; }
+}
 
 // QA hook (tools/qa/blob.mjs).
 declare global { interface Window { __BLOB__?: Record<string, unknown> } }
@@ -660,12 +713,14 @@ async function shiftLastSeen(ms: number): Promise<number | null> {
   const next: BlobRecord = { ...b, lastSeen: b.lastSeen - ms };
   const bytes = await pack({ meta: { ...snap.meta, blob: next }, entries: snap.entries });
   await writeStore(bytes, next);
+  const cur = bl.record.value;
+  if (cur && cur.name === next.name && cur.bornAt === next.bornAt) bl.record.value = { ...cur, lastSeen: cur.lastSeen - ms };
   return next.lastSeen;
 }
 
 if (typeof window !== 'undefined') {
   window.__BLOB__ = {
     bl, openBlob, nameBlob, saveNow, exportBlob, importBytes, readStatus, getScheduler: () => scheduler,
-    shiftLastSeen, skipTimelapse, replayTimelapse, holdTimelapse, timelapseFrameSource, timelapseSeconds, exportAwayVideo,
+    shiftLastSeen, leaveBlob, skipTimelapse, replayTimelapse, holdTimelapse, timelapseFrameSource, timelapseSeconds, exportAwayVideo, catchUpProbe,
   };
 }

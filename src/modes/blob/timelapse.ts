@@ -49,7 +49,12 @@ export interface Keyframe {
   simSeconds: number;
   /** Remaining fraction of each food, in the dish's food-list order. */
   food: Float32Array;
+  /** The Blob was a sclerotium at this moment (dormant stretches play faster). */
+  dormant?: boolean;
 }
+
+/** Playback weight of a stretch between two keyframes: dormant stretches get a fifth of the screen time. */
+export const DORMANT_WEIGHT = 0.2;
 
 /** Keyframes of the coarse run on the GPU (rgba8 texture array at `size` squared) plus their food state. */
 export class KeyframeStore {
@@ -143,8 +148,30 @@ export class TimelapsePlayer {
     return { start: f[0]?.simSeconds ?? 0, end: f[f.length - 1]?.simSeconds ?? 0 };
   }
 
-  /** Sim time at playback position u (0..1). */
-  simAt(u: number): number { const s = this.span; return s.start + (s.end - s.start) * Math.max(0, Math.min(1, u)); }
+  /** Cumulative playback weight at each keyframe (0 .. 1), so dormant stretches pass quickly. */
+  private warpCache: Float64Array | null = null;
+  private get warp(): Float64Array {
+    if (this.warpCache && this.warpCache.length === this.store.frames.length) return this.warpCache;
+    const f = this.store.frames;
+    const c = new Float64Array(Math.max(1, f.length));
+    for (let i = 1; i < f.length; i++) c[i] = c[i - 1]! + (f[i - 1]!.dormant && f[i]!.dormant ? DORMANT_WEIGHT : 1) * (f[i]!.simSeconds - f[i - 1]!.simSeconds);
+    const tot = c[c.length - 1]! || 1;
+    for (let i = 0; i < c.length; i++) c[i] = c[i]! / tot;
+    this.warpCache = c;
+    return c;
+  }
+
+  /** Sim time at playback position u (0..1), through the warp. */
+  simAt(u: number): number {
+    const f = this.store.frames;
+    if (f.length < 2) return f[0]?.simSeconds ?? 0;
+    const x = Math.max(0, Math.min(1, u));
+    let i = 0;
+    while (i < f.length - 2 && this.warp[i + 1]! <= x) i++;
+    const w0 = this.warp[i]!; const w1 = this.warp[i + 1]!;
+    const t = w1 > w0 ? (x - w0) / (w1 - w0) : 0;
+    return f[i]!.simSeconds + (f[i + 1]!.simSeconds - f[i]!.simSeconds) * Math.max(0, Math.min(1, t));
+  }
 
   attach(): void {
     this.look.exportOverride = (enc) => this.encode(enc);

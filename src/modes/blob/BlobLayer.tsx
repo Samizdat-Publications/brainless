@@ -4,7 +4,7 @@
 import { useState } from 'preact/hooks';
 import { Button, Label, Pencil, Stamp, Tape, cx } from '../../ui/kit/kit.tsx';
 import { sfx } from '../../app/sfx.ts';
-import { bl, exportBlob, importBlob, leaveBlob, nameBlob, replayTimelapse, skipTimelapse, type BlobEvent, type BlobStatus } from './state.ts';
+import { bl, exportAwayVideo, exportBlob, importBlob, leaveBlob, nameBlob, replayTimelapse, skipTimelapse, type BlobEvent, type BlobStatus } from './state.ts';
 import type { CatchUpNote } from './catchup.ts';
 import './blob.css';
 
@@ -109,7 +109,8 @@ function Panel() {
         </ol>
       </div>
       <div class="bl-blob-actions">
-        {bl.canReplay.value ? <Button quiet onClick={() => void replayTimelapse()}>Replay time-lapse</Button> : null}
+        {bl.canReplay.value ? <Button quiet onClick={() => void replayTimelapse()} disabled={!!bl.busy.value}>Replay time-lapse</Button> : null}
+        {bl.canReplay.value ? <Button quiet onClick={() => void exportAwayVideo()} disabled={!!bl.busy.value} title="Save the time-lapse as an MP4 (a GIF where the browser cannot write H.264)">Export MP4 / GIF</Button> : null}
         <Button quiet onClick={() => void exportBlob()} disabled={!!bl.busy.value}>Export .blob</Button>
         <Button quiet onClick={() => void importBlob()} disabled={!!bl.busy.value}>Import .blob</Button>
       </div>
@@ -137,7 +138,11 @@ const realText = (ms: number) => { const h = ms / 3600_000; return h >= 48 ? `${
 function CatchUpCard() {
   const p = bl.catchup.value;
   const rec = bl.record.value;
-  if (!p || !rec) return null;
+  if (!rec) return null;
+  if (!p) {
+    // the time-lapse export drives the dish itself; only its progress shows
+    return bl.busy.value ? <div class="bl-blob-center"><div class="bl-blob-name bl-blob-away bl-card bl-paper bl-index"><Label>While you were away</Label><p class="bl-blob-body">{bl.busy.value}...</p></div></div> : null;
+  }
   const frac = p.simTotal > 0 ? Math.min(1, p.simDone / p.simTotal) : 0;
   const away = Date.now() - rec.lastSeen;
   const line = p.phase === 'prepare' ? 'Setting the dish under the time-lapse camera...'
@@ -183,8 +188,9 @@ function TimelapseOverlay() {
         {notes.map((n) => <li key={`${n.simSeconds}-${n.kind}`} class="bl-tl-note bl-card bl-paper"><span class="bl-blob-when">{simStamp(n.simSeconds)}</span><span>{noteText(n)}</span></li>)}
       </ol>
       <div class="bl-tl-actions">
-        <Button quiet onClick={() => void replayTimelapse()}>Replay</Button>
-        <Button onClick={() => skipTimelapse()} disabled={t.easing}>Skip</Button>
+        <Button quiet onClick={() => void replayTimelapse()} disabled={!!bl.busy.value}>Replay</Button>
+        <Button quiet onClick={() => void exportAwayVideo()} disabled={!!bl.busy.value || t.easing}>{bl.busy.value ? `${bl.busy.value}...` : 'Export MP4 / GIF'}</Button>
+        <Button onClick={() => skipTimelapse()} disabled={t.easing || !!bl.busy.value}>Skip</Button>
       </div>
     </div>
   );

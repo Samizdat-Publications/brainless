@@ -28,6 +28,7 @@
     "qa:maplab": "node tools/qa/maplab.mjs",
     "qa:stl": "node tools/qa/stl-check.mjs",
     "qa:blob": "node tools/qa/blob.mjs",
+    "qa:catchup": "node tools/qa/catchup.mjs",
     "qa:recorder": "node tools/qa/recorder.mjs"
   },
   "simple-git-hooks": {

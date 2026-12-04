@@ -48,7 +48,7 @@ export interface CatchUpState {
   budgetMs?: number;
   /** Keyframes to record (default BLOB_TIMELAPSE_FRAMES; 0 = none). */
   frames?: number;
-  /** Start on this coarse factor (2 or 4); default 2. */
+  /** Coarse factor to start on: 2 (default) or 4; 1 runs the whole absence on the full dish (QA fidelity check). */
   k?: number;
 }
 
@@ -182,7 +182,7 @@ export async function catchUp(state: CatchUpState, msAway: number): Promise<Catc
   const keeper = new Keeper(full, state.sinceWake ?? Infinity, state.log);
   const progress = (p: Omit<CatchUpProgress, 'elapsedMs' | 'simTotal'>) => state.onProgress?.({ ...p, simTotal: simAway, elapsedMs: performance.now() - t0 });
 
-  if (simAway < BLOB_CATCHUP_FULL_MAX) {
+  if (simAway < BLOB_CATCHUP_FULL_MAX || state.k === 1) {
     // Short absence: the full dish itself, in harness order.
     res.mode = 'full';
     const sps = full.params[0]!.secondsPerStep;
@@ -210,7 +210,7 @@ export async function catchUp(state: CatchUpState, msAway: number): Promise<Catc
       if (!store) return;
       const enc = device.createCommandEncoder();
       coarse.encodeExport(enc);
-      store.capture(enc, coarse.thickness, { simSeconds: coarse.simSeconds, food: foodState(coarse) } satisfies Keyframe);
+      store.capture(enc, coarse.thickness, { simSeconds: coarse.simSeconds, food: foodState(coarse), dormant: statusOf(coarse) === 'dormant' } satisfies Keyframe);
       device.queue.submit([enc.finish()]);
       nextKf += kfEvery;
     };
@@ -264,7 +264,9 @@ export async function catchUp(state: CatchUpState, msAway: number): Promise<Catc
   }
   res.simEnd = full.simSeconds;
   res.simulated = full.simSeconds - simStart;
-  if (res.overCap && encystAll(full)) {
+  if (res.overCap) {
+    // Weeks past the cap: the agar has dried out, so whatever was still moving encysts.
+    encystAll(full);
     full.relaxHumidity(BLOB_DRY_HUMIDITY, 1);
     const weeks = Math.max(1, Math.round(raw / BLOB_AWAY_SIM_PER_REAL / (7 * 86400)));
     keeper.notes.push({ simSeconds: full.simSeconds, kind: 'dormant', note: `the agar dried out over ${weeks} ${weeks === 1 ? 'week' : 'weeks'}` });
