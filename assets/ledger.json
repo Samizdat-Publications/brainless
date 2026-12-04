@@ -1591,6 +1591,18 @@
       "output": "assets/audio/voice/L4-MISSED.ogg, assets/audio/voice/L4-MISSED.m4a (raw TTS: assets/build/gen/vo-L4-MISSED.mp3)",
       "status": "draft",
       "milestone": "M5"
+    },
+    {
+      "id": "critic-2026-12-04T01-33-58-079Z",
+      "date": "2026-12-04",
+      "tool": "Gemini critic",
+      "model": "gemini-3.8-flash",
+      "prompt": "critic run over qa/shots/m7",
+      "usd": 0.001521,
+      "output": "qa/results/critic-2026-12-04T01-33-58-079Z.json",
+      "status": "draft",
+      "notes": "1 shot(s)",
+      "milestone": "M7"
     }
   ]
 }

@@ -369,6 +369,23 @@ Numbers on the card (shuttle streaming about 2 minutes, peak flow about 1 mm/s, 
 
 ---
 
+## Microscope view: shuttle streaming in one tube (M7, DESIGN 9)
+
+**Sources (not re-read for this pass; numbers as remembered, marked approximate until checked):** Kamiya N (1959), *Protoplasmic streaming*, Protoplasmatologia VIII/3a, Springer (velocities up to about 1.35 mm/s in large strands, period of the reversal about 1 to 3 minutes); Nakagaki T and Guy R (2008), *Soft Matter* 4:57-67 (period about 2 minutes, peak sol speed about 1 mm/s; already in "Biology numbers" above); Alim et al. 2013 (*PNAS*, above) for the peristaltic contraction of the tube wall that drives the flow.
+
+**In plain English:** the tube is a gel wall (ectoplasm) around a channel of liquid, granular cytoplasm (endoplasm). The wall squeezes rhythmically, so the liquid streams one way, slows, stops and streams back, about once every two minutes. The middle of the channel runs fastest and the liquid at the wall barely moves (a parabolic, Poiseuille-like profile), and in big tubes the peak speed reaches about a millimetre a second, fast enough to see granules race across a microscope field.
+
+### What the game shows (`src/render/microscope*.ts`, all approximate)
+- **Width:** the tube's width is the chord across the visible gel at half coverage, minus the two texels the render blur adds, times the texel size (dish diameter, 90 mm by default, over its share of the field: about 47 um per texel on a 2048 field). Clamped to 45 to 1400 um.
+- **Objective:** phase objectives 10x, 20x, 40x and 63x through a field-number 18 eyepiece (fields of 1800, 900, 450 and 286 um); the one that makes the tube span closest to half the field is used, and the scale bar is the longest round length under a quarter of the field.
+- **Peak speed:** 1350 x w / (w + 300) um/s for a tube w um wide, capped at 1100 (about 340 um/s at 100 um, 900 um/s at 600 um): a game curve shaped to "up to about 1 mm/s in large tubes, slower in thin ones", not a fit. When dye is on the dish, the dye tracer's solver speed in that tube (fastest tube = 1) sets it instead, as 1 mm/s times that speed (never below a third of the size curve).
+- **Reversal:** centreline velocity = peak x (0.12 + cos phase) / 1.12, with the phase taken from the colony oscillator nearest the tube (period `oscPeriod`, 120 sim s). The 0.12 is a small net drift (the forward stroke outlasts the backward one), a game choice. Each particle moves at v (1 - (r / r_endo)^2) for its radius in the circular cross-section, so depth matters as well as position. The wall contracts by about 2% with the same phase.
+- **Time:** granules move at the real speed in real time (a microscope shows real motion), while the reversal follows the sim clock, capped at one cycle per 10 real seconds; above that clock speed the shown phase runs free of the sim's so it never strobes. At 1x it is locked to the sim's oscillator (a full cycle every 2 real minutes).
+- **Depth of field:** the circle of confusion grows 0.085 um per um of defocus, which is far shallower in effect than the eye sees at 20x; real phase objectives have a depth of field of a few micrometres, so the game's crisp layer is a little thicker than reality to keep the picture readable.
+
+
+---
+
 ## Data sources
 
 | Data | Source | Licence | Used in |

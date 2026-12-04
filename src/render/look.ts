@@ -36,6 +36,7 @@ import { mstGraph, gabrielGraph, rngGraph, delaunayGraph } from '../analysis/pro
 import type { Graph } from '../analysis/graph.ts';
 import { TOKYO } from '../data/tokyo.ts';
 import type { ResultsPanel } from '../ui/results.ts';
+import { MicroscopeController } from './microscope-control.ts';
 
 export type OverlayName = 'rail' | 'mold' | 'mst' | 'gabriel' | 'rng' | 'delaunay';
 const OVERLAY_NAMES: OverlayName[] = ['rail', 'mold', 'mst', 'gabriel', 'rng', 'delaunay'];
@@ -98,6 +99,8 @@ export interface LookApi {
   dropDye(x: number, y: number, r: number): void;
   /** The dye flow worker (last flow: source, sinks, tubes). */
   dyeFlow: DyeFlowClient;
+  /** M7 microscope view (render/microscope-control.ts): enter(x, y) on a tube, exit(), state. */
+  microscope: MicroscopeController;
 }
 
 export interface LookOptions {
@@ -374,6 +377,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       results?.root.remove();
       overlay.group.removeFromParent();
       fruiting.dispose();
+      microscope.dispose();
       void device.queue.onSubmittedWorkDone().then(() => {
         world.renderer.dispose();
         gel.destroy();
@@ -495,11 +499,19 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     },
     overlay, setOverlay, analyzeNow, live: null, results, gelGrid: () => readGel(), run, consolidation, fruiting, devFruit,
     dyeFlow,
+    microscope: null as unknown as MicroscopeController,
     dropDye(x, y, r) {
       sim.dropDye(x, y, r, gel.texture);
       void dyeFlow.refresh(sim, readGel, DYE_EXTRACT).catch((e: unknown) => { if (!disposed) console.warn('dye flow failed', e); });
     },
   };
+  const microscope = new MicroscopeController({
+    world, sim, device, gelTexture: gel.texture, dishMm: run?.dishMm ?? 90,
+    isPaused: () => api.paused,
+    readGel: () => readGel(),
+    dyeField: () => (sim.dye?.active ? dyeFlow.field : null),
+  });
+  api.microscope = microscope;
   const ovQuery = q.get('ov') ?? (preset.level === 'tokyo' ? 'rail' : '');
   for (const name of ovQuery.split(',').filter(Boolean)) if ((OVERLAY_NAMES as string[]).includes(name)) setOverlay(name as OverlayName, true);
 
@@ -540,6 +552,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     if (dye?.active && !dyeFlow.busy && sim.stepIndex - dyeFlow.lastStep >= DYE_FLOW_EVERY) void dyeFlow.refresh(sim, readGel, DYE_EXTRACT).catch((e: unknown) => { if (!disposed) console.warn('dye flow failed', e); });
     world.floor.uniforms.time.value += dt;
     if (!api.paused) world.floor.uniforms.oscPhase.value += dt * (2 * Math.PI / 6); // render pulse between labelings
+    microscope.update(dt);
     world.update(dt);
     fruiting.update(dt);
     overlay.update(canvas.width, canvas.height, world.view === 'macro' ? world.zoom : 1);

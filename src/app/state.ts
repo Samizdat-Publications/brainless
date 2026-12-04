@@ -13,6 +13,7 @@ export type MenuPage = 'home' | 'experiments' | 'settings' | 'credits';
 export type ToolId = 'tweezers' | 'pipette' | 'projector' | 'salt' | 'scalpel' | 'tablets' | 'bridge' | 'fuse' | 'env' | 'strain' | 'dye';
 export type PillId = 'rail' | 'mst' | 'gabriel' | 'rng' | 'delaunay' | 'light' | 'labels';
 export type ViewId = 'bench' | 'macro';
+export type MicroPhase = 'off' | 'pick' | 'enter' | 'on' | 'exit';
 
 export const ALL_TOOLS: readonly ToolId[] = ['tweezers', 'tablets', 'pipette', 'projector', 'salt', 'bridge', 'scalpel', 'fuse', 'dye', 'env', 'strain'];
 /** Tools only the Sandbox offers (experiments without their own tool list get the rest). */
@@ -72,6 +73,8 @@ export const hud = {
   toast: signal<string | null>(null),
   /** Sandbox stress test panel open (M5 task 9). */
   stressOpen: signal(false),
+  /** M7 microscope: off, armed (pick a tube), diving in, on, or easing back out. */
+  micro: signal<MicroPhase>('off'),
 };
 export const guidance = computed(() => hud.guidanceOverride.value ?? hud.autoGuidance.value);
 

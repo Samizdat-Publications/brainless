@@ -94,6 +94,7 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
   await sleep(260); // let the loading card ease in before the old dish goes
   const old = look;
   look = null; applier = null; currentDish = '';
+  hud.micro.value = 'off';
   old?.dispose();
   try {
     const { startLook } = await import('../render/look.ts');
@@ -105,6 +106,11 @@ async function loadDish(query: string, title: string): Promise<Look | null> {
     l.setRenderScale(RENDER_SCALE[settings.value.quality]);
     l.onFrame = (dt) => tick(l, dt);
     look = l; applier = new ToolApplier(l); currentDish = q;
+    l.microscope.onChange = (s) => {
+      hud.micro.value = s;
+      // Back on the dish: the camera follows the HUD's view again (it may have changed meanwhile).
+      if (s === 'off') applyModeToLook();
+    };
     // A fresh dish starts on the lab strain with the pulses off.
     hud.strain.value = 'default';
     hud.pulse.value = { ...hud.pulse.value, running: false };
@@ -131,6 +137,9 @@ function applyModeToLook(): void {
   if (!look) return;
   const m = mode.value;
   const run = isRunMode(m);
+  // Leaving a run (menu, results) closes the microscope at once; while it is open it owns the camera.
+  if (!run && hud.micro.value !== 'off') { if (look.microscope.active) look.microscope.exit({ instant: true }); hud.micro.value = 'off'; }
+  if (run && look.microscope.active) { applySpeed(); return; }
   // Beat the Mold: the dish sits right of the player's notebook map.
   look.world.viewShift = m === 'menu' ? 0.2 : m === 'beat' ? BEAT_VIEW_SHIFT : run ? 0 : 0.12;
   if (!run) { look.world.setView('bench'); look.world.setLightBox(false); }
@@ -154,6 +163,8 @@ export async function boot(c: HTMLCanvasElement): Promise<void> {
   effect(() => { void hud.overlays.value; applyOverlays(); });
   effect(() => { const s = RENDER_SCALE[settings.value.quality]; look?.setRenderScale(s); });
   effect(() => { document.documentElement.classList.toggle('bl-reduce-motion', settings.value.reduceMotion); });
+  // Microscope armed: the HUD draws an objective reticle in place of the pointer.
+  effect(() => { if (canvas) canvas.style.cursor = hud.micro.value === 'pick' ? 'none' : ''; });
   if (!('gpu' in navigator)) {
     loading.value = { ...loading.value, visible: true, error: 'webgpu' };
     return;
@@ -245,10 +256,47 @@ export async function startBeatDish(run: number): Promise<Look | null> {
 
 // ---------- HUD controls ----------
 export function setSpeed(id: SpeedId): void { hud.speed.value = id; }
-export function setView(v: ViewId): void { hud.view.value = v; }
+export function setView(v: ViewId): void {
+  if (hud.micro.value !== 'off') exitMicroscope();
+  hud.view.value = v;
+}
+
+// ---------- M7 microscope (render/microscope-control.ts) ----------
+/** Microscope chip and key 3: arm it (the next click on a tube dives in), or leave it. */
+export function toggleMicroscope(): void {
+  if (hud.micro.value === 'off') armMicroscope(); else exitMicroscope();
+}
+/** Arms the microscope: tools go down, the next click on a tube puts it under the objective. */
+export function armMicroscope(): void {
+  if (!look || !isRunMode(mode.value) || hud.micro.value !== 'off') return;
+  hud.tool.value = null;
+  if (hud.view.value === 'bench') hud.view.value = 'macro';
+  hud.micro.value = 'pick';
+  void look.microscope.preparePick().catch(() => {});
+}
+/** Leaves the microscope (or disarms it), easing back to the dish. */
+export function exitMicroscope(instant = false): void {
+  const m = hud.micro.value;
+  if (m === 'off') return;
+  if (m === 'pick' || !look?.microscope.active) { hud.micro.value = 'off'; return; }
+  look.microscope.exit({ instant });
+}
+/** True when the pointer is over a tube (the HUD's objective reticle). */
+export function microHover(clientX: number, clientY: number): boolean {
+  if (!look || !canvas) return false;
+  const p = screenToDish(look, canvas, clientX, clientY);
+  return !!p && look.microscope.isTube(p.x, p.y);
+}
+async function enterMicroscopeAt(p: DishPoint): Promise<void> {
+  if (!look) return;
+  const ok = await look.microscope.enter(p.x, p.y, { reduceMotion: settings.value.reduceMotion });
+  if (!ok) showToast('That is bare agar. Click on a yellow tube to look inside it.');
+}
 export function toggleLightBox(): void { hud.lightBox.value = !hud.lightBox.value; }
 export function selectTool(t: ToolId | null): void {
   if (t && !hud.toolsAllowed.value.includes(t)) return;
+  if (hud.micro.value === 'pick') hud.micro.value = 'off';
+  else if (hud.micro.value !== 'off') return;
   hud.tool.value = hud.tool.value === t ? null : t;
 }
 export function setOverlay(p: PillId, on: boolean): void { hud.overlays.value = { ...hud.overlays.value, [p]: on }; }
@@ -373,6 +421,18 @@ function installInput(): void {
   let lastPaint = 0;
   const onCanvas = (e: PointerEvent) => e.target === canvas;
   window.addEventListener('pointerdown', (e) => {
+    // Microscope armed: this click picks the tube (or says it missed); while it is open the dish takes no input.
+    const micro = hud.micro.value;
+    if (micro !== 'off' && look && canvas && onCanvas(e) && isRunMode(mode.value)) {
+      e.stopImmediatePropagation();
+      if (micro !== 'pick' || e.button !== 0) return;
+      const p = screenToDish(look, canvas, e.clientX, e.clientY);
+      fx('flash', e.clientX, e.clientY);
+      if (!p) { showToast('That is off the dish. Click on a yellow tube to look inside it.'); return; }
+      sfx('tap');
+      void enterMicroscopeAt(p);
+      return;
+    }
     const tool = hud.tool.value;
     if (!look || !applier || !canvas || !tool || PANEL_TOOLS.has(tool) || !isRunMode(mode.value) || !onCanvas(e) || e.button !== 0) return;
     e.stopPropagation(); // no pan while a tool is in hand
@@ -421,6 +481,7 @@ function installInput(): void {
     if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
     const m = mode.value;
     if (e.key === 'Escape') {
+      if (hud.micro.value !== 'off') { exitMicroscope(); sfx('page'); return; }
       if (isRunMode(m) && hud.tool.value) { hud.tool.value = null; return; }
       if (m === 'menu' && menuPage.value !== 'home') { menuPage.value = 'home'; sfx('page'); return; }
       if (m !== 'menu' && m !== 'boot') { goToMenu(); sfx('page'); }
@@ -430,6 +491,7 @@ function installInput(): void {
     const k = e.key.toLowerCase();
     if (k === '1') setView('bench');
     else if (k === '2') setView('macro');
+    else if (k === '3' || k === 'm') toggleMicroscope();
     else if (k === 'l') toggleLightBox();
     else if (e.key === ' ') {
       e.preventDefault();
