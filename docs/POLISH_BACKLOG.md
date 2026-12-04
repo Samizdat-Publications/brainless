@@ -13,6 +13,8 @@ Sources: blind critic round r00 (`qa/critic/r00/summary.md`, Gemini 57.75, Claud
 - O8 Fruiting-body stalks lean far over in Macro (M5 gap).
 - O9 Harsh specular hotspot over the upper left of the dish in Macro (both critics).
 
+- O10 Eaten oats should visibly shrink or pale as their nutrient falls (M7 verifier: the journal says fed and eaten while every oat looks whole).
+
 ## T2 Experiments and results
 - E1 Results plate: remove "scored by the same detector the QA harness runs"; plain in-world wording. **Fixed (845197d):** plain footnotes on every plate.
 - E2 Tape timer clipped ("0:09 / 0:0"); fit the player row. **Fixed (845197d):** the tape deck has its own row under the cassette.
