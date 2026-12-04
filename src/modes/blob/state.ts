@@ -8,11 +8,11 @@ import {
   stateEntries, stateFromEntries, unpackSnapshot, watchDeviceLoss, type Snapshot, type SnapshotReason,
 } from '../../core/save/index.ts';
 import { hud, mode } from '../../app/state.ts';
-import { getLook, goToMenu, onDishFrame, paintLightVisual, setToolHook, showToast, startBlobDish } from '../../app/shell.ts';
+import { getLook, goToMenu, onDishFrame, paintLightVisual, setInputBlocked, setToolHook, showToast, startBlobDish } from '../../app/shell.ts';
 import type { Look } from '../../app/tools.ts';
 import { simRateFor } from '../../app/speed.ts';
 import type { FoodKind } from '../../render/food.ts';
-import { BLOB_DRY_HUMIDITY, BLOB_DRY_TAU_HOURS, BLOB_FLOOR_AGENTS, BLOB_FLOOR_GRACE_HOURS, BLOB_SNAPSHOT_MS } from '../../data/blob.ts';
+import { BLOB_DEFAULT_SPEED, BLOB_DRY_HUMIDITY, BLOB_DRY_TAU_HOURS, BLOB_FLOOR_AGENTS, BLOB_FLOOR_GRACE_HOURS, BLOB_SNAPSHOT_MS } from '../../data/blob.ts';
 import { awaySimSeconds, catchUp, type CatchUpProgress, type CatchUpResult } from './catchup.ts';
 import { neverDiesCheck, statusOf, type BlobStatus } from './rules.ts';
 import { TimelapsePlayer, nextRender, timelapseFrames, type FrameSource, type KeyframeStore } from './timelapse.ts';
@@ -682,6 +682,23 @@ effect(() => {
 effect(() => {
   const on = mode.value === 'blob' && bl.phase.value === 'away';
   if (typeof document !== 'undefined') document.documentElement.classList.toggle('bl-blob-away-on', on);
+});
+
+// First visit (release blocker): the name card is modal. Until the Blob has a name the run HUD is dimmed
+// and inert, the dish takes no clicks or tool keys, and the clock reads paused (nothing is stepping it
+// yet; it used to say "running at 0x" under a lit 100x). Naming it (or importing one) starts the clock
+// at the Blob's default speed.
+let wasNaming = false;
+effect(() => {
+  const on = mode.value === 'blob' && bl.phase.value === 'naming';
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.toggle('bl-blob-naming-on', on);
+    document.querySelector('[data-layer="hud"]')?.toggleAttribute('inert', on);
+  }
+  setInputBlocked(on);
+  if (on) { hud.tool.value = null; hud.speed.value = 'pause'; hud.lightBox.value = false; }
+  else if (wasNaming && mode.value === 'blob' && hud.speed.value === 'pause') hud.speed.value = BLOB_DEFAULT_SPEED;
+  wasNaming = on;
 });
 
 /**

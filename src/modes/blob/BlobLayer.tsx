@@ -1,7 +1,8 @@
 // The Blob's screens: the naming card on the first visit, a loading card while the dish is restored, and
 // the panel beside the live dish (name, age in sim days, state, journal, .blob export and import). The
 // run HUD (clock, tray, views) sits around it; the tray offers tweezers, pipette and projector.
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { loading } from '../../app/state.ts';
 import { Button, Label, Pencil, Stamp, Tape, cx } from '../../ui/kit/kit.tsx';
 import { sfx } from '../../app/sfx.ts';
 import { bl, exportAwayVideo, exportBlob, importBlob, leaveBlob, nameBlob, replayTimelapse, skipTimelapse, type BlobEvent, type BlobStatus } from './state.ts';
@@ -54,18 +55,24 @@ function NameCard() {
   const [name, setName] = useState('');
   const ok = name.trim().length > 0;
   const submit = () => { if (ok) { sfx('page'); void nameBlob(name); } };
+  // Modal: focus goes to the name field as soon as the loading card is gone (autoFocus alone fired while
+  // the card was still up, so the field was not focused when the player could see it).
+  const field = useRef<HTMLInputElement>(null);
+  const loadingUp = loading.value.visible;
+  useEffect(() => { if (!loadingUp) field.current?.focus(); }, [loadingUp]);
   return (
-    <div class="bl-blob-center">
-      <div class="bl-blob-name bl-card bl-paper bl-index bl-enter">
+    <div class="bl-blob-center bl-blob-modal">
+      <div class="bl-blob-name bl-card bl-paper bl-index bl-enter" role="dialog" aria-modal="true" aria-labelledby="bl-blob-name-h" aria-describedby="bl-blob-name-hint">
         <Tape x="44%" y="-0.7rem" angle={-3} />
         <div class="bl-blob-head"><Label>The Blob</Label><Stamp ink angle={-6}>New culture</Stamp></div>
-        <h2 class="bl-h2">A culture of your own</h2>
+        <h2 class="bl-h2" id="bl-blob-name-h">A culture of your own</h2>
         <p class="bl-blob-body">A small plasmodium on fresh agar, with three oats to start. It lives on this bench from now on: feed it, water it, and it will be here when you come back. Leave it hungry and it dries into a sclerotium. It never dies.</p>
         <label class="bl-blob-field">
           <Label>Its name</Label>
-          <input type="text" maxLength={24} value={name} placeholder="Write a name" autoFocus
+          <input ref={field} type="text" maxLength={24} value={name} placeholder="Write a name" autoFocus
             onInput={(e) => setName((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} />
+          <span class="bl-blob-hint" id="bl-blob-name-hint">Give it a name to set it out on the agar. The clock starts once it has one.</span>
         </label>
         <div class="bl-blob-actions">
           <Button quiet onClick={() => void importBlob()}>Import a .blob</Button>

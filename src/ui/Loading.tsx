@@ -22,6 +22,11 @@ export function Loading() {
   const pctEl = useRef<HTMLSpanElement>(null);
   const shown = useRef(0);
   const active = l.visible && !l.error;
+  // Release blocker: once the last shader pass starts, the card lets the bench scene show through (the
+  // dish draws whatever has compiled) instead of a blank plate. Stays on until this load's card lifts.
+  const peek = useRef(false);
+  if (!l.visible || l.error) peek.current = false;
+  else if (l.stage === 'shaders') peek.current = true;
   useEffect(() => {
     if (!active) return;
     let raf = 0; let last = performance.now();
@@ -44,7 +49,7 @@ export function Loading() {
   if (l.error === 'webgpu') return <NoGpu />;
   const s = shown.current;
   return (
-    <div ref={root} class="bl-ld" style={{ '--p': String(l.error ? 0.4 : Math.max(0.04, s)) }}>
+    <div ref={root} class={peek.current ? 'bl-ld is-peek' : 'bl-ld'} style={{ '--p': String(l.error ? 0.4 : Math.max(0.04, s)) }}>
       <div class="bl-ld-plate" />
       <div class="bl-ld-glow" />
       <PaperCard index class="bl-ld-label">

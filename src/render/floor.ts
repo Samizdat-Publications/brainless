@@ -68,6 +68,12 @@ export interface FloorUniforms {
 function blankMask(): THREE.DataTexture {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.colorSpace = THREE.NoColorSpace;
+  // Filtered like the level masks that replace it (render/level.ts): a nearest-filtered texture compiles
+  // to a different shader (textureLoad, no sampler), so swapping in a level mask recompiled the floor.
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.flipY = false;
   t.needsUpdate = true;
   return t;
 }
@@ -94,8 +100,11 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     dyeTex: texture(dyeTex ?? blankMask()),
     dyeStrength: uniform(2.2),
   };
-  const N = float(fieldSize);
-  const texel = float(1 / fieldSize);
+  // Uniforms, not constants: a constant baked the field size into the WGSL, so each dish size (2048 on
+  // the menu, smaller on the levels and the Blob) was a different shader and paid a fresh 7 to 8 s
+  // compile on every mode entry. As uniforms every dish shares one floor pipeline.
+  const N = uniform(fieldSize);
+  const texel = uniform(1 / fieldSize);
 
   // Albedos are pre-saturated so that after AgX the displayed gel matches the bible (#F6E27A thin, #E8A317 thick).
   const thin = vec3(...lin(0xf6dc4a).toArray());

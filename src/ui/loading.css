@@ -9,7 +9,12 @@
   position: absolute; inset: 0; overflow: hidden; background: #0e1216;
   --p: 0;
 }
-.bl-ld-plate, .bl-ld-glow { position: absolute; inset: -4%; pointer-events: none; }
+.bl-ld-plate, .bl-ld-glow { position: absolute; inset: -4%; pointer-events: none; transition: opacity 500ms ease; }
+.bl-ld { transition: background-color 500ms ease; }
+/* The last shader pass: the bench scene behind the card shows through the backdrop. */
+.bl-ld.is-peek { background-color: rgba(14, 18, 22, 0.25); }
+.bl-ld.is-peek .bl-ld-plate { opacity: 0; }
+.bl-ld.is-peek .bl-ld-glow { opacity: 0.55; }
 .bl-ld-plate {
   background: url('../../assets/art/poster-1280.jpg') center / cover no-repeat;
   filter: saturate(0.9) brightness(0.62);

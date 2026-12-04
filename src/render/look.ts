@@ -9,7 +9,7 @@
 // fractional-step accumulator, capped at api.maxSpf), api.keysEnabled, api.syncFood(),
 // api.onFrame, api.setRenderScale(), api.presetName / api.level, and api.dispose() for mode switches.
 import * as THREE from 'three/webgpu';
-import { createGpu } from '../core/gpu/device.ts';
+import { createGpu, type GpuContext } from '../core/gpu/device.ts';
 import { TimestampProfiler } from '../core/gpu/timestamps.ts';
 import { PhysarumSim } from '../sim/physarum/sim.ts';
 import { PhysarumRun } from '../sim/physarum/run.ts';
@@ -37,7 +37,7 @@ import type { Graph } from '../analysis/graph.ts';
 import { TOKYO } from '../data/tokyo.ts';
 import type { ResultsPanel } from '../ui/results.ts';
 import { MicroscopeController } from './microscope-control.ts';
-import { COMPILE_WATCHDOG_MS, compileFraction, frameOrTimeout, installAsyncPipelines, SYNC_PIPELINES, type PipelineWarmth } from './async-pipelines.ts';
+import { COMPILE_WATCHDOG_MS, compileFraction, frameOrTimeout, installAsyncPipelines, retainPipelines, SYNC_PIPELINES, type PipelineWarmth } from './async-pipelines.ts';
 
 export type OverlayName = 'rail' | 'mold' | 'mst' | 'gabriel' | 'rng' | 'delaunay';
 const OVERLAY_NAMES: OverlayName[] = ['rail', 'mold', 'mst', 'gabriel', 'rng', 'delaunay'];
@@ -129,8 +129,14 @@ export interface LookOptions {
   query?: string | URLSearchParams;
   /** Load progress: a stage key and the overall fraction 0..1 (GPU init, sim, scene, assets, warm-up). */
   onProgress?: (stage: LookStage, frac: number) => void;
+  /**
+   * The view the compile stage ends on and leaves the camera in (the app passes 'bench', where its
+   * camera starts before easing into the dish). The other view compiles first; the last pass reports
+   * the 'shaders' stage, while the loading card lets the dish show through.
+   */
+  settleView?: ViewName;
 }
-export type LookStage = 'gpu' | 'sim' | 'scene' | 'assets' | 'warm' | 'compile' | 'ready';
+export type LookStage = 'gpu' | 'sim' | 'scene' | 'assets' | 'warm' | 'compile' | 'shaders' | 'ready';
 
 /** App-shell hooks on the look API (M4). */
 export interface LookShellApi {
@@ -216,13 +222,30 @@ function wrapTexture(tex: GPUTexture, mips: number): THREE.ExternalTexture {
   return ext;
 }
 
+/**
+ * The device and renderer kept across dishes (M8 release blocker). Every dish used to create its own
+ * GPUDevice and WebGPURenderer and destroy both on dispose, so each mode entry started with an empty
+ * pipeline cache and recompiled every shader (7 to 8 s for the slowest pipeline on this PC, behind
+ * "Preparing the shaders"). Now the first dish creates them and later dishes on the same canvas reuse
+ * them, with retainPipelines() keeping every compiled pipeline. A real device loss drops the pair so the
+ * next dish starts clean. ?sharedgpu=0 restores the old one-device-per-dish path (QA comparison).
+ */
+let shared: { canvas: HTMLCanvasElement; gpu: GpuContext; renderer: THREE.WebGPURenderer | null; warmth: PipelineWarmth | null; lost: boolean } | null = null;
+
 export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement | null, opts: LookOptions = {}): Promise<LookApi & LookShellApi> {
   const q = new URLSearchParams(opts.query ?? location.search);
   const num = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d);
   const progress = opts.onProgress ?? (() => {});
   progress('gpu', 0.02);
-  const gpu = await createGpu();
+  const keep = q.get('sharedgpu') !== '0';
+  const reuse = keep && shared && shared.canvas === canvas && !shared.lost ? shared : null;
+  const gpu = reuse?.gpu ?? await createGpu();
   const device = gpu.device;
+  const slot = keep ? (reuse ?? { canvas, gpu, renderer: null, warmth: null, lost: false }) : null;
+  if (slot && !reuse) {
+    shared = slot;
+    void gpu.lost.then((info) => { slot.lost = true; if (info.reason !== 'destroyed') console.warn('GPU device lost; the next dish creates a new one'); if (shared === slot) shared = null; });
+  }
   progress('sim', 0.15);
   const presetName = (q.get('preset') ?? 'growth') as keyof typeof PRESETS;
   const preset: Preset = (presetName as string) === 'highways' ? await highwaysPreset(q.get('country'))
@@ -259,10 +282,16 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   // Dye tracer render texture (half-res, R = dye; written by sim.dye.encodeExport only while dye is present).
   const dyeTex = device.createTexture({ label: 'dye', size: [size / 2, size / 2], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
   const dyeFlow = new DyeFlowClient();
-  const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size, dyeTex: wrapTexture(dyeTex, 1) });
+  const world = new World({ canvas, device, width: w, height: h, gelTex: wrapTexture(gel.texture, gel.mipCount), fieldSize: size, dyeTex: wrapTexture(dyeTex, 1), renderer: slot?.renderer ?? undefined });
   await world.init();
   // M8 S1: pipelines compile off the main thread (the first frame used to freeze the page for seconds).
-  const warmth = q.get('asyncpipe') === '0' ? SYNC_PIPELINES : installAsyncPipelines(world.renderer);
+  // Installed once per renderer; a reused renderer keeps its compiled pipelines (retainPipelines).
+  let warmth: PipelineWarmth;
+  if (slot?.warmth) warmth = slot.warmth;
+  else {
+    warmth = q.get('asyncpipe') === '0' ? SYNC_PIPELINES : installAsyncPipelines(world.renderer);
+    if (slot) { retainPipelines(world.renderer); slot.renderer = world.renderer; slot.warmth = warmth; }
+  }
   (window as unknown as { __PIPES__?: PipelineWarmth }).__PIPES__ = warmth; // QA (tools/qa/reload.mjs)
   progress('assets', 0.45);
   await world.bench.ready.catch((e: unknown) => console.warn('bench props failed to load', e));
@@ -439,12 +468,16 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       overlay.group.removeFromParent();
       fruiting.dispose();
       microscope.dispose();
+      // A shared device and renderer stay for the next dish (only this dish's scene and buffers go);
+      // the old path (?sharedgpu=0) destroys both.
+      const keepGpu = !!slot && shared === slot;
+      if (keepGpu) world.disposeScene();
       void device.queue.onSubmittedWorkDone().then(() => {
-        world.renderer.dispose();
+        if (!keepGpu) world.renderer.dispose();
         gel.destroy();
         dyeTex.destroy();
         if (run) run.destroy(); else sim.destroy();
-        device.destroy();
+        if (!keepGpu) device.destroy();
       });
       if (window.__LOOK__ === api) delete window.__LOOK__;
     },
@@ -720,14 +753,18 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     const startView = world.view;
     let overran = false;
     const watchdogMs = num('cwd', COMPILE_WATCHDOG_MS); // ?cwd=ms forces the fallback early (qa:reload --watchdog)
-    for (const v of [startView, startView === 'bench' ? 'macro' : 'bench'] as ViewName[]) {
+    // Without a settle view (the bare look build) the order stays: the start view, then the other one.
+    const lastView: ViewName = opts.settleView ?? (startView === 'bench' ? 'macro' : 'bench');
+    const passes: ViewName[] = [lastView === 'bench' ? 'macro' : 'bench', lastView];
+    for (const [pass, v] of passes.entries()) {
+      const stage: LookStage = opts.settleView && pass === 1 ? 'shaders' : 'compile';
       world.setView(v); world.snapCamera();
       let calm = 0;
       for (;;) {
         frame(1 / 60);
         await frameOrTimeout();
         const elapsed = performance.now() - t0;
-        progress('compile', 0.82 + 0.15 * compileFraction(warmth.created(), warmth.pending(), elapsed));
+        progress(stage, 0.82 + 0.15 * compileFraction(warmth.created(), warmth.pending(), elapsed));
         calm = warmth.pending() === 0 ? calm + 1 : 0;
         if (calm >= 3) break;
         if (elapsed > watchdogMs) {
@@ -739,7 +776,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
       }
       if (overran) break;
     }
-    world.setView(startView); world.snapCamera();
+    world.setView(opts.settleView ?? startView); world.snapCamera();
     api.paused = held;
   }
   api.pipelines = warmth;
