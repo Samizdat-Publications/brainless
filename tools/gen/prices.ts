@@ -35,7 +35,10 @@ export function geminiImageCost(model: string, imageSize: string, count = 1): Co
 }
 
 /** Gemini text and vision token prices, USD per 1M tokens (input, output). Estimates. */
+// gemini-4-neon: approximate ($2.50 in, $15 out per 1M tokens), assumed at Pro rates on 2026-12-03, not checked
+// against a published price sheet. Listed first so its row wins.
 const GEMINI_TOKEN_USD_PER_M: Array<{ match: string; input: number; output: number }> = [
+  { match: 'gemini-4-neon', input: 2.5, output: 15.0 },
   { match: 'flash', input: 1.0, output: 4.0 },
   { match: 'hydrogen', input: 1.5, output: 7.5 },
   { match: 'pro', input: 2.5, output: 15.0 },

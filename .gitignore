@@ -14,3 +14,8 @@ qa/shots/m4/
 qa/shots/m4-s9/
 qa/shots/m5/
 qa/shots/m6/
+qa/video/
+qa/critic/**
+!qa/critic/*/
+!qa/critic/*/summary.md
+!qa/critic/*/*.json

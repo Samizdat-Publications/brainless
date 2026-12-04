@@ -26,7 +26,9 @@
     "qa:play": "node tools/qa/playthrough.mjs",
     "qa:dye": "node tools/qa/dye.mjs",
     "qa:maplab": "node tools/qa/maplab.mjs",
-    "qa:stl": "node tools/qa/stl-check.mjs"
+    "qa:stl": "node tools/qa/stl-check.mjs",
+    "qa:film": "node tools/qa/film.mjs",
+    "critic:blind": "tsx tools/critic/blind/gemini.ts"
   },
   "simple-git-hooks": {
     "pre-commit": "node tools/hooks/pre-commit.mjs",
