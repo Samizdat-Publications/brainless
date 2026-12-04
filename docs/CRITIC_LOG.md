@@ -1,0 +1,71 @@
+# Blind critic log
+
+Two critics that see only footage of the game, never code, score the same fixed rubric every round, so polish iterations show up as scores that climb (or do not). Newest round section at the bottom; the rounds table is the scoreboard.
+
+- **Gemini** (`gemini-4-neon`, `tools/critic/blind/gemini.ts`) watches each tour video with its sound, plus about three 2560x1440 stills per tour.
+- **Claude** (a subagent pointed at a folder outside the repo, built by `tools/critic/blind/packet.mjs`) reads contact sheets (one frame per 4 s, 3x3 per sheet, time-labeled) and the same stills. It cannot hear, so its audio score is always null.
+
+Both get the same framing, word for word: "You are a player and a store-page reviewer seeing this game for the first time. You know nothing about how it was made." The only other thing they are told is what a store page would show (title, one-line pitch, about $15) and what each tour is in player terms (for example "a first-time player trying the free-play bench and its tools").
+
+## Rubric v1 (fixed)
+
+Integer scores 1 to 10 (`tools/critic/blind/rubric.ts`):
+
+| Key | Item |
+| --- | --- |
+| visual | Visual appeal (art, lighting, how good the organism and the scene look) |
+| clarity | Clarity (a newcomer can tell what is happening and what to do) |
+| polish | Polish (no bugs, placeholders, glitches, debug text or rough edges) |
+| motion | Feel in motion (smooth frame pacing, eased transitions, no stutter, popping or jumps) |
+| ui | UI legibility (text readable, aligned, consistent, nothing clipped or overlapping) |
+| first | First impression (the first 10 seconds) |
+| audio | Audio (music, sound, voice, and their sync with the picture); null when the critic cannot hear |
+| buy | Would you buy it (at about $15 on a store page) |
+
+Plus `overall` 0 to 100 and an `issues` array of `{id, severity: "blocker" | "major" | "minor", where, what, fix}`, where `where` is the tour name plus mm:ss, or a still's file name. A changed rubric is v2 and starts new columns; never edit v1 in place.
+
+## How a round runs
+
+From the repo root, on the build being judged (commit first, so the round names a commit):
+
+1. Film the tours (headed Chrome, about 10 minutes; do not use the PC while it films, a focus change can stall a frame):
+   `npm run qa:film -- --round r01 --tours menu,level,sandbox,maplab`
+   Writes `qa/video/r01/<tour>.mp4`, `qa/video/r01/stills/*.png`, `qa/video/r01/film.json` (frame pacing per tour) and the contact sheets in `qa/critic/r01/claude/`.
+2. Gemini critic (cash; the cap is checked before every call):
+   `npm run critic:blind -- --round r01 --max-usd 3`
+   Writes `qa/critic/r01/gemini.json` and `qa/critic/r01/summary.md`, and a ledger row in `assets/ledger.json`.
+3. Claude critic: build its folder outside the repo, point a fresh subagent at only that folder ("read README_FOR_CRITIC.md and do what it says"), then record its `answer.json`:
+   `node tools/critic/blind/packet.mjs r01 C:\Users\stewa\Documents\Claude\_critic\brainless-r01`
+   `npm run critic:blind -- --round r01 --claude-file C:\Users\stewa\Documents\Claude\_critic\brainless-r01\answer.json`
+4. Add the round to the table below and a section for it; commit `qa/critic/r01/*.json`, `summary.md` and this file (videos, stills and sheets stay local, they are gitignored).
+
+## Rounds
+
+| Round | Date | Commit | Gemini overall | Gemini visual / clarity / polish / motion / ui / first / audio / buy | Claude overall | Claude visual / clarity / polish / motion / ui / first / audio / buy | Top fixes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| r00 | 2026-12-04 | 444d0cc | 57.75 | 7.25 / 6 / 4.5 / 6.5 / 6.25 / 7 / 3 / 5.25 | pending | pending | Music and ambience everywhere (only UI clicks are audible); remove the "QA harness" footnote and fix the clipped tape time and the contradictory numbers on the results plate; make 100x and 1000x reach their speed (or relabel); keep the toy box off the tool tray; make the food dye visible |
+
+## r00: baseline (2026-12-04)
+
+Build: commit 444d0cc (the M6 build plus the critic tooling; no game changes). Tours filmed from the production bundle: menu 1:33, level (The Maze) 1:48, sandbox 2:22, maplab (Ohio) 1:34. Gemini cost about $0.46 (cap $3). Full answers: `qa/critic/r00/gemini.json`; readable version: `qa/critic/r00/summary.md`.
+
+Gemini per tour (visual, clarity, polish, motion, ui, first, audio, buy; overall):
+
+- menu: 8, 7, 5, 6, 8, 6, 3, 6; 62
+- level: 7, 6, 4, 7, 5, 8, 4, 5; 57
+- sandbox: 7, 6, 4, 7, 5, 7, 3, 5; 56
+- maplab: 7, 5, 5, 6, 7, 7, 2, 5; 56
+
+What it liked: the night desk, the notebook look and the organism (visual 7 to 8). What holds it back, in its words: near silence, polish slips a buyer notices, and a fast-forward that does not go fast.
+
+Top issues (all "major"; 19 major and 16 minor in total, no blockers):
+
+1. No music or ambience anywhere, only UI clicks (all four tours); the voice reactions sound dry.
+2. Results plate: a footnote mentions "the QA harness", the tape time 0:09 / 0:09 clips out of its card, and the numbers contradict each other (tube 102 mm against a 107 mm shortest route, 97% against 95% dead ends).
+3. 100x and 1000x read "capped" at 6x to 73x. Part of this is the shared GPU (other builders were running while it filmed), but the label is what a player sees; fix the cap or say less.
+4. The toy box overlaps the right end of the tool tray (Strains); its lower text is dark on dark.
+5. Food dye shows no visible ink in the film; salt crystals are nearly invisible.
+
+Also worth a look: the maze's bottom exit sits under the tool tray in Macro; the Map Lab road overlay is stair-stepped; "Motorways" and "Real roads" are two toggles for one thing; the Map Lab card's "Now, at hour" lags the clock; The Blob says "later build" on the main menu; jargon (MST, Gabriel, RNG, Delaunay, Fault tol.) has no plain explanation; loading sits at 96% and at "Ready 100%" for a few seconds.
+
+Claude critic: pending.

@@ -1,0 +1,406 @@
+{
+  "critic": "gemini",
+  "round": "r00",
+  "date": "2026-12-04",
+  "commit": "444d0cc",
+  "rubric": "v1",
+  "model": "gemini-4-neon",
+  "tours": [
+    {
+      "tour": "menu",
+      "result": {
+        "scores": {
+          "visual": 8,
+          "clarity": 7,
+          "polish": 5,
+          "motion": 6,
+          "ui": 8,
+          "first": 6,
+          "audio": 3,
+          "buy": 6
+        },
+        "overall": 62,
+        "summary": "The lab-notebook aesthetic and night-time desk scene give BRAINLESS a strong, distinctive look with crisp and readable menus. However, the first ten seconds are spent on a silent loading screen that stalls at 96%, and the entire menu lacks music or ambience despite those sliders being turned up. A placeholder mode marked LATER BUILD, missing Quit and display options, and a title-screen culture that quickly withers make it feel unfinished for a $15 release.",
+        "issues": [
+          {
+            "id": "no-menu-audio",
+            "severity": "major",
+            "where": "menu 00:13",
+            "what": "The title screen, menus, and experiment briefing are completely silent except for UI clicks, even though Music, Ambience, and Organism volumes are turned up in Settings.",
+            "fix": "Play subtle lab ambience, music, and soft organism audio on the menus in line with the Settings sliders."
+          },
+          {
+            "id": "unfinished-mode-placeholder",
+            "severity": "major",
+            "where": "menu-01-title.png",
+            "what": "One of the five main menu entries, The Blob, displays a LATER BUILD badge instead of being playable.",
+            "fix": "Finish the mode before release or remove it from the main contents list until it is ready."
+          },
+          {
+            "id": "missing-quit-and-display-settings",
+            "severity": "major",
+            "where": "menu-02-settings.png",
+            "what": "There is no Quit button on the main menu and the Settings page lacks basic PC display controls such as resolution, window mode, or VSync.",
+            "fix": "Add a Quit option to the main menu and standard display settings to the Settings page."
+          },
+          {
+            "id": "loading-screen-stalls",
+            "severity": "minor",
+            "where": "menu 00:08",
+            "what": "The initial loading screen hangs at 96% for several seconds, and the experiment loader pauses on Ready 100% from 01:17 to 01:20 before opening the scene.",
+            "fix": "Report loading progress smoothly and transition into the scene as soon as loading completes."
+          },
+          {
+            "id": "title-culture-withers",
+            "severity": "minor",
+            "where": "menu-03-experiments.png",
+            "what": "The live slime mold in the title-screen petri dish shrinks into sparse yellow fragments within a minute instead of forming a network across the oats.",
+            "fix": "Tune the title-screen simulation so the organism continues growing and connecting to the oats rather than dying back."
+          },
+          {
+            "id": "credits-narrow-column-wrap",
+            "severity": "minor",
+            "where": "menu 00:53",
+            "what": "In the Credits table, long entries like Map Lab elevation wrap into a narrow one-word-per-line column that is awkward to read.",
+            "fix": "Widen the middle attribution column in the Credits layout so multi-word entries read naturally."
+          }
+        ]
+      },
+      "video": "qa/video/r00/menu.mp4",
+      "durationS": 93.3,
+      "stills": [
+        "menu-01-title.png",
+        "menu-02-settings.png",
+        "menu-03-experiments.png"
+      ],
+      "usage": {
+        "input": 13872,
+        "output": 3693,
+        "usd": 0.090075
+      },
+      "attempts": 1
+    },
+    {
+      "tour": "level",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 6,
+          "polish": 4,
+          "motion": 7,
+          "ui": 5,
+          "first": 8,
+          "audio": 4,
+          "buy": 5
+        },
+        "overall": 57,
+        "summary": "BRAINLESS makes a strong visual first impression with its moody nighttime lab bench and tactile notebook presentation. However, the experiment itself plays more like a passive demo where you click twice and fast-forward to a gold medal, while complete audio silence during gameplay makes the lab feel sterile. Obvious polish issues such as clipped text, contradictory result metrics, an obscured exit, and developer QA text left in the UI hold it back from feeling ready for a $15 release.",
+        "issues": [
+          {
+            "id": "qa-harness-dev-text",
+            "severity": "major",
+            "where": "level-03-results.png",
+            "what": "The footer of the results plate says 'scored by the same detector the QA harness runs', exposing internal developer jargon to players.",
+            "fix": "Remove the QA harness mention and rewrite the footnote in plain in-world language."
+          },
+          {
+            "id": "clipped-tape-timestamp",
+            "severity": "major",
+            "where": "level-03-results.png",
+            "what": "On the right-hand Result card, the '0:09 / 0:09' timestamp on the audio player overflows and clips past the right border of the card.",
+            "fix": "Shorten the audio scrubber bar or label width so the full timestamp fits cleanly inside the card margin."
+          },
+          {
+            "id": "no-ambient-or-music",
+            "severity": "major",
+            "where": "level 00:00",
+            "what": "The menu and entire experiment run are completely silent aside from sparse UI clicks, with no music or lab ambience, and the 'on tape' voiceover lacks any tape texture.",
+            "fix": "Add understated nighttime lab ambience or music and apply light microcassette audio filtering to the voiceovers."
+          },
+          {
+            "id": "minimal-player-agency",
+            "severity": "major",
+            "where": "level 00:35",
+            "what": "The experiment only requires placing two food blocks and speeding up time to earn a gold medal, offering almost no puzzle or decision-making.",
+            "fix": "Add meaningful experimental choices, constraints, or failure states so the player has to think rather than just click twice and fast-forward."
+          },
+          {
+            "id": "bottom-exit-obscured",
+            "severity": "major",
+            "where": "level-02-run.png",
+            "what": "The bottom exit pad of the maze and the slime mold growing into it are partially covered by the bottom tool tray in Macro view.",
+            "fix": "Zoom out slightly or shift the petri dish upward in Macro view so the full maze and both exits clear the tool tray."
+          },
+          {
+            "id": "inconsistent-result-metrics",
+            "severity": "major",
+            "where": "level-03-results.png",
+            "what": "The results screen contradicts itself, reporting a tube shorter than the shortest route (102 mm vs 107 mm), 97% dead ends on the graph vs 95% in the summary text, and praising an eight-hour schedule when the chart reports 1.0 hour.",
+            "fix": "Align the route measurement, summary copy, and voiceover conditions so all displayed numbers and commentary match."
+          },
+          {
+            "id": "unclear-exit-targets",
+            "severity": "minor",
+            "where": "level 00:35",
+            "what": "When asked to place food blocks at each exit, there is no visual highlight on the exits and the bottom prompt says 'place an oat' instead of a food block.",
+            "fix": "Subtly highlight valid exit zones when Tweezers are active and update the prompt text to match the food block objective."
+          },
+          {
+            "id": "loading-stall-at-100",
+            "severity": "minor",
+            "where": "level 00:08",
+            "what": "The loading card reaches 'Ready 100%' at 00:08 and then stalls for about four seconds before entering the level.",
+            "fix": "Keep the loading progress bar tied to the final initialization step so it does not sit frozen at 100%."
+          },
+          {
+            "id": "irrelevant-overlays-clutter",
+            "severity": "minor",
+            "where": "level-01-brief.png",
+            "what": "The Overlays panel displays unexplained graph-theory toggles (MST, Gabriel, RNG, Delaunay) and greyed-out map options (Real rail, City labels) that do not apply to the maze level.",
+            "fix": "Hide overlays that are not relevant to the current experiment and add brief tooltips explaining the remaining toggles."
+          },
+          {
+            "id": "harsh-dish-glare",
+            "severity": "minor",
+            "where": "level-02-run.png",
+            "what": "A bright specular glare spot on the upper-left rim washes out part of the dish, and the dark rectangular exit pads have sharp, abrupt edges against the agar.",
+            "fix": "Soften the overhead specular reflection in Macro view and blend the exit pad edges more naturally into the dish."
+          }
+        ]
+      },
+      "video": "qa/video/r00/level.mp4",
+      "durationS": 108.1,
+      "stills": [
+        "level-01-brief.png",
+        "level-02-run.png",
+        "level-03-results.png"
+      ],
+      "usage": {
+        "input": 15445,
+        "output": 5748,
+        "usd": 0.124833
+      },
+      "attempts": 1
+    },
+    {
+      "tour": "sandbox",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 6,
+          "polish": 4,
+          "motion": 7,
+          "ui": 5,
+          "first": 7,
+          "audio": 3,
+          "buy": 5
+        },
+        "overall": 56,
+        "summary": "BRAINLESS has a charming rainy-night lab aesthetic and an intriguing slime mold simulation, but it currently feels unfinished for a $15 release. Fast-forward speeds cap out slower than 10x, the Toy Box opens on top of the toolbar, several tools like food dye and salt give weak or missing visual feedback, and the game is almost completely silent. With better performance, UI cleanup, and an ambient soundscape, it could be a compelling science toy.",
+        "issues": [
+          {
+            "id": "sim-speed-capped",
+            "severity": "major",
+            "where": "sandbox-02-grown.png",
+            "what": "Selecting the 100x or 1000x speed buttons caps the simulation at 5.8x to 7.4x, which is slower than the 10x setting.",
+            "fix": "Optimize the simulation step so high speed multipliers actually run faster, or remove unsupported multipliers from the speed bar."
+          },
+          {
+            "id": "toybox-overlaps-toolbar",
+            "severity": "major",
+            "where": "sandbox-01-start.png",
+            "what": "The Toy Box panel is open by default on entry and overlaps the right side of the bottom tool tray, covering part of the Strains button.",
+            "fix": "Start with the Toy Box collapsed or anchor it above the bottom toolbar so the two panels never intersect."
+          },
+          {
+            "id": "food-dye-no-visual-effect",
+            "severity": "major",
+            "where": "sandbox 01:38",
+            "what": "Clicking on the organism with the Food Dye tool produces no visible blue ink or streaming motion in the tubes despite the tooltip description.",
+            "fix": "Render a clear, high-contrast blue dye pulse that visibly travels through the connected tubes when applied."
+          },
+          {
+            "id": "missing-ambient-audio",
+            "severity": "major",
+            "where": "sandbox 00:00",
+            "what": "There is no music or ambient rain and lab soundscape, leaving the game almost silent except for dry UI clicks and a few brief placement sounds.",
+            "fix": "Add a subtle ambient soundscape matching the rainy night desk setting along with softer, more varied tool foley."
+          },
+          {
+            "id": "lightbox-hides-organism",
+            "severity": "major",
+            "where": "sandbox-03-lightbox.png",
+            "what": "Turning on the Light box floods the dish with bright white light that washes out the pale yellow slime mold and makes it harder to see.",
+            "fix": "Increase the contrast and dark-edge shading of the organism when backlit so the Light box highlights its structure."
+          },
+          {
+            "id": "toybox-low-contrast-text",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "The bottom section of the Toy Box uses dark gray text on a dark background, making the heading above the text box and the Clear the toys button nearly unreadable.",
+            "fix": "Use light, high-contrast text and clearer button fills for all controls inside the dark Toy Box drawer."
+          },
+          {
+            "id": "salt-crystals-barely-visible",
+            "severity": "minor",
+            "where": "sandbox 00:44",
+            "what": "Dropping salt onto the dish leaves tiny specks that are almost invisible against the agar, giving poor feedback on where repellent was placed.",
+            "fix": "Make salt crystals larger and brighter or add a subtle translucent dissolution ring so players can see the affected zone."
+          },
+          {
+            "id": "misleading-oat-counter",
+            "severity": "minor",
+            "where": "sandbox 02:10",
+            "what": "The top-left status card still says the mold has reached 7 of 11 oats and is thickening tubes even after it has retreated and shrunk to a small fragment.",
+            "fix": "Update the status card dynamically to reflect currently connected oats and whether the organism is actively retreating or stressed."
+          },
+          {
+            "id": "abrupt-menu-cut",
+            "severity": "minor",
+            "where": "sandbox 00:03",
+            "what": "Clicking Sandbox on the main menu hard-cuts directly to the top-down macro view, which feels jarring compared to the smooth Bench-to-Macro camera transition.",
+            "fix": "Animate the camera smoothly from the main menu desk view into the petri dish when starting a mode."
+          },
+          {
+            "id": "scrambled-tool-hotkeys",
+            "severity": "minor",
+            "where": "sandbox-01-start.png",
+            "what": "The bottom toolbar hotkeys (Q, Y, W, E, R, U, T, I, A, O, P) are out of order, and the Bitter Bridge label wraps onto two lines with a misaligned keycap.",
+            "fix": "Assign sequential keyboard shortcuts across the toolbar and adjust card padding so all tool labels and keycaps align cleanly."
+          }
+        ]
+      },
+      "video": "qa/video/r00/sandbox.mp4",
+      "durationS": 142.4,
+      "stills": [
+        "sandbox-01-start.png",
+        "sandbox-02-grown.png",
+        "sandbox-03-lightbox.png"
+      ],
+      "usage": {
+        "input": 19015,
+        "output": 5062,
+        "usd": 0.123468
+      },
+      "attempts": 1
+    },
+    {
+      "tour": "maplab",
+      "result": {
+        "scores": {
+          "visual": 7,
+          "clarity": 5,
+          "polish": 5,
+          "motion": 6,
+          "ui": 7,
+          "first": 7,
+          "audio": 2,
+          "buy": 5
+        },
+        "overall": 56,
+        "summary": "The lab-notebook aesthetic and organic slime-mold simulation look distinctive and make an intriguing first impression. However, the complete lack of music or soundscape, rough stair-stepped road overlays, unexplained academic jargon, and a 1000x speed button capped at 73x make this mode feel like an unfinished prototype rather than a $15 release.",
+        "issues": [
+          {
+            "id": "missing-soundscape",
+            "severity": "major",
+            "where": "maplab 00:00",
+            "what": "The entire session has no music, lab ambience, growth sound, or feedback cues on evaluation and export, only sparse button clicks.",
+            "fix": "Add a subtle ambient lab soundscape, organic growth audio, and distinct feedback chimes for milestones and exports."
+          },
+          {
+            "id": "jagged-road-overlay",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "The real road network overlay draws as jagged, stair-stepped grid lines over a blurry dark terrain mask.",
+            "fix": "Render the road network as smooth vector curves and sharpen the elevation mask."
+          },
+          {
+            "id": "unexplained-jargon-and-metrics",
+            "severity": "major",
+            "where": "maplab-02-judged.png",
+            "what": "Overlay terms (MST, Gabriel, RNG, Delaunay), score metrics (Cost, Travel, Fault tol.), and the STL RELIEF button are never explained for newcomers, and it is unclear whether higher or lower metric values are better.",
+            "fix": "Add plain-language tooltips for every overlay, metric, and export button, and indicate whether higher or lower numbers are better."
+          },
+          {
+            "id": "capped-fast-forward",
+            "severity": "major",
+            "where": "maplab 00:39",
+            "what": "Choosing 1000x speed displays 'running at 73x (capped)', leaving the player waiting passively for the day-one judgment.",
+            "fix": "Optimize the simulation step or adjust the speed presets to match rates the game can actually sustain."
+          },
+          {
+            "id": "stale-score-clock",
+            "severity": "major",
+            "where": "maplab-03-overlays.png",
+            "what": "The Map Lab card stays stuck on 'Now, at hour 26' through hour 45 and then reads 'Now, at hour 47' while the paused top clock shows 'Hour 46 :39'.",
+            "fix": "Sync the Map Lab card with the main simulation clock and update the live match percentage smoothly as the network prunes."
+          },
+          {
+            "id": "poster-export-no-path",
+            "severity": "minor",
+            "where": "maplab 01:25",
+            "what": "Clicking POSTER freezes the button for eight seconds with no progress bar and then reports that the image was saved without showing where it went.",
+            "fix": "Show rendering progress while exporting and include the saved file path or an open-folder button in the confirmation toast."
+          },
+          {
+            "id": "redundant-road-toggles",
+            "severity": "minor",
+            "where": "maplab-02-judged.png",
+            "what": "Both 'Motorways' in the Overlays card and 'Real roads' in the Map Lab card appear active right next to each other for the same overlay.",
+            "fix": "Consolidate the road overlay into a single clearly labeled toggle."
+          },
+          {
+            "id": "picker-map-no-daily-pin",
+            "severity": "minor",
+            "where": "maplab 00:10",
+            "what": "Selecting the daily preset 'Around Kampala' updates the footer description but does not move or show a selection marker on Kampala on the world map.",
+            "fix": "Highlight the selected preset's coordinates on the world map whenever any list item, including the daily region, is clicked."
+          },
+          {
+            "id": "clashing-picker-scrollbar",
+            "severity": "minor",
+            "where": "maplab-01-picker.png",
+            "what": "The region index uses a stark white-and-gray default scrollbar that clashes with the warm graph-paper card.",
+            "fix": "Style the scrollbar to match the paper and ink palette of the notebook interface."
+          },
+          {
+            "id": "abrupt-screen-transitions",
+            "severity": "minor",
+            "where": "maplab 00:31",
+            "what": "The loading card sits motionless at 'Ready 100%' for two seconds before hard-cutting directly into the petri dish.",
+            "fix": "Add a brief eased transition out of the loading card as soon as the map finishes baking."
+          }
+        ]
+      },
+      "video": "qa/video/r00/maplab.mp4",
+      "durationS": 93.5,
+      "stills": [
+        "maplab-01-picker.png",
+        "maplab-02-judged.png",
+        "maplab-03-overlays.png"
+      ],
+      "usage": {
+        "input": 13979,
+        "output": 5824,
+        "usd": 0.122308
+      },
+      "attempts": 1
+    }
+  ],
+  "mean": {
+    "scores": {
+      "visual": 7.25,
+      "clarity": 6,
+      "polish": 4.5,
+      "motion": 6.5,
+      "ui": 6.25,
+      "first": 7,
+      "audio": 3,
+      "buy": 5.25
+    },
+    "overall": 57.75,
+    "n": 4
+  },
+  "totalUsd": 0.460684,
+  "skipped": []
+}
