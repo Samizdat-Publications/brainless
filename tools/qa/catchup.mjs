@@ -18,6 +18,8 @@ import { launchChrome, launchChromeLowPower, openPage, assertAdapter } from './b
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const LOW = args.includes('--low');
+/** --awake: a well-fed Blob that stays awake the whole week away (the 60 s gate for a dish that never sleeps). */
+const AWAKE = args.includes('--awake');
 const RUNS = Number(arg('--runs', LOW ? 1 : 3));
 const W = 2560; const H = 1440;
 const SHOTS = resolve('qa/shots/m7'); const EVIDENCE = resolve('docs/evidence/m7');
@@ -116,6 +118,23 @@ async function main(base) {
     await sleep(500);
     const base0 = await readDish(page);
     log(`Blob before: ${(base0.sim / 3600).toFixed(2)} h, ${base0.alive} agents, food ${base0.foodUnits.toFixed(1)} units (${base0.food.map((f) => f.toFixed(2)).join(' ')}), status ${base0.status}`);
+    if (AWAKE) {
+      // A well-fed Blob (M8 T1): oat heaps around it (each 20 oats' worth), enough to keep it eating, so it
+      // never meets the dormancy condition (6 sim hours without a bite on dry agar) and every sim second of
+      // the week away is stepped, none slept.
+      const heaps = await page.evaluate(([cx, cy]) => {
+        const l = window.__APP__.getLook(); const out = [];
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2 + 0.3; const r = 0.13 + 0.07 * (k % 2);
+          let x = cx + Math.cos(a) * r; let y = cy + Math.sin(a) * r;
+          const dx = x - 0.5, dy = y - 0.5, d = Math.hypot(dx, dy); if (d > 0.38) { x = 0.5 + dx * 0.38 / d; y = 0.5 + dy * 0.38 / d; }
+          l.sim.addFood(x, y, 0.016, 1200, 600); out.push([x, y]);
+        }
+        l.syncFood?.();
+        return out;
+      }, [base0.centroid.x, base0.centroid.y]);
+      log(`awake case: ${heaps.length} oat heaps of 1800 units each`);
+    }
     // keep the bytes so every timing run starts from the same Blob
     await page.evaluate(async () => { window.__QA_SNAP__ = await window.__BLOB__.saveNow('manual'); });
 
@@ -179,6 +198,12 @@ async function main(base) {
     log(`7-day catch-up wall time: best ${best.toFixed(1)} s, median ${median.toFixed(1)} s over ${walls.length} runs (${walls.map((w) => w.toFixed(1)).join(', ')})`);
     if (!LOW) check(median <= 60, `7 sim days caught up in 60 s or less on High (median ${median.toFixed(1)} s, best ${best.toFixed(1)} s)`);
     check(last.simulated >= 6.95 * 86400, `simulated the whole absence (${(last.simulated / 86400).toFixed(2)} of ${(last.simAway / 86400).toFixed(2)} sim days)`);
+    if (AWAKE) {
+      log(`awake: status after ${last.after}, slept ${(last.slept / 86400).toFixed(2)} d, eaten ${last.eaten.toFixed(1)} units, notes ${last.notes.map((n) => `${n.kind}@${(n.simSeconds / 3600).toFixed(1)}h`).join(' ')}`);
+      check(last.slept < 0.05 * 86400 && last.after !== 'dormant', `stayed awake the whole week (status ${last.after}, slept ${(last.slept / 86400).toFixed(2)} d)`);
+      writeFileSync(resolve('qa/results/catchup-awake.json'), JSON.stringify({ adapter: `${adapter.vendor} ${adapter.description}`, walls, best, median, last }, null, 2));
+      return;
+    }
 
     // ---- S12: mid time-lapse ----
     // Hold where the Blob is still foraging: halfway to its first dormant note (or HOLD_U of the span).
@@ -271,7 +296,7 @@ async function main(base) {
 }
 
 mkdirSync(resolve('qa/results'), { recursive: true });
-const server = await createServer({ server: { port: 5251, strictPort: false, host: '127.0.0.1', hmr: false, watch: { ignored: ['**/qa/**', '**/docs/**'] } }, logLevel: 'error' });
+const server = await createServer({ server: { port: Number(process.env.BRAINLESS_QA_PORT ?? 5251), strictPort: false, host: '127.0.0.1', hmr: false, watch: { ignored: ['**/qa/**', '**/docs/**'] } }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 try { await main(base); } finally { await server.close(); }

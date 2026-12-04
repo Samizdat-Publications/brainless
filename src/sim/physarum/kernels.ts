@@ -50,7 +50,7 @@ struct Layout {
   oDep: u32, oCount: u32, oColonyGrid: u32, oFoodGrid: u32,
   stamp: f32, thickScale: f32, trailScale: f32, trailToDensity: f32,
   oFlux: u32, oAccA: u32, oAccB: u32, oSolver: u32,
-  solverStamp: f32, oSolverKeep: u32, oFoodBal: u32, padO: u32,
+  solverStamp: f32, oSolverKeep: u32, oFoodBal: u32, solverFirst: f32,
 };
 const S_STEP = ${S_STEP}u;
 const S_ALIVE = ${S_ALIVE}u;
@@ -65,6 +65,12 @@ const LIGHT_FX = ${LIGHT_FX}.0;
 const MOVE_FX = ${MOVE_FX}.0;
 const FX = ${FX}.0;
 ${PARAMS_WGSL}
+// Consolidation eases in over solverRamp steps from the first solve (L.solverFirst), so tubes the solver
+// finds weak retract over hours instead of in one jump (O7). 0 = full strength at once.
+fn solverRamp(ramp: f32, step: f32) -> f32 {
+  if (ramp <= 0.0 || L.solverFirst <= 0.0) { return 1.0; }
+  return clamp((step - L.solverFirst) / ramp, 0.0, 1.0);
+}
 fn pcg(v: u32) -> u32 {
   let s = v * 747796405u + 2891336453u;
   let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
@@ -331,7 +337,12 @@ fn agentStep(i: u32, step: u32) -> u32 {
     // The limit is higher on the front (dense sheet) and on veins (1 + guideDensity * G).
     let gLim = 1.0 + P(lane, P_guideDensity) * G;
     let dmax = mix(P(lane, P_deathMaxDensity), P(lane, P_frontDeathMaxDensity), front) * gLim;
-    if (dens > dmax && fid == 0u) { pdie = pdie + 0.5; }
+    // While drying (cstate 1) the plasmodium contracts and thickens into a sclerotium: the crowding of that
+    // contraction thins it only down to its budget, which drying sets to the sclerotium's share of the
+    // mass (scleroMassFraction, sim.ts stepStateMachine), never to nothing (at the full rate a big colony
+    // fell from 33,000 agents to none in half a sim hour of drying, M8 T1).
+    let crowdKill = select(0.5, select(0.0, 0.5, alivePrev > budget), cstate == 1u);
+    if (dens > dmax && fid == 0u) { pdie = pdie + crowdKill; }
     // Nutrient balancing: biomass leaves a food whose preference is negative (it unbalances the diet).
     if (fid > 0u && fid <= ${MAX_FOOD}u) { pdie = pdie + P(lane, P_balKill) * max(0.0, -colony[L.oFoodBal + fid - 1u]); }
     // Young agar behind the front with little guidance (G under 0.25) thins out: space opens between veins.
@@ -346,7 +357,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
       let sv = F[L.oSolverKeep + cell(np, 2u)];
       if (sv > 0.0 && colC > 0.0 && colC < L.solverStamp && fid == 0u) {
         let lo = max(P(lane, P_solverLo), 1e-4);
-        pdie = pdie + P(lane, P_solverKill) * (1.0 - front) * clamp(1.0 - sv / lo, 0.0, 1.0);
+        pdie = pdie + P(lane, P_solverKill) * (1.0 - front) * clamp(1.0 - sv / lo, 0.0, 1.0) * solverRamp(P(lane, P_solverRamp), f32(step));
       }
     }
     let fed = exp(-colony[cb + 8u] / max(1.0, P(lane, P_exploreHours) * 3600.0));
@@ -489,7 +500,7 @@ fn guideFromFlow(x: i32, y: i32, i: u32, occ: u32) {
   }
   // guideSource 2: blend the consolidation solver's conductivity (0..1, written by the Consolidator) into the target.
   if (u32(prm[P_guideSource] + 0.5) == 2u && L.solverStamp > 0.0) {
-    m = mix(m, F[L.oSolver + i], prm[P_solverWeight]);
+    m = mix(m, F[L.oSolver + i], prm[P_solverWeight] * solverRamp(prm[P_solverRamp], f32(atomicLoad(&S[S_STEP]))));
   }
   F[L.oGuide + i] = mix(F[L.oGuide + i], m, prm[P_guideEase]);
 }
@@ -574,6 +585,8 @@ ${LAYOUT_WGSL}
 @group(0) @binding(1) var<storage, read> F: array<f32>;
 @group(0) @binding(2) var outTex: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(3) var<storage, read> prm: array<f32>;
+@group(0) @binding(4) var<storage, read> Uc: array<u32>;
+@group(0) @binding(5) var<storage, read> colony: array<f32>;
 fn guideAt(q: vec2f, hw: u32) -> f32 {
   // q in full-res cells; half-res cell centres sit at 2k + 1.
   let h = q * 0.5 - 0.5;
@@ -606,7 +619,13 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let col = F[L.oColonized + i];
   let age = f32(L.nowStep) - col;
   let front = select(0.0, 1.0 - clamp(age / max(L.stamp, 1.0), 0.0, 1.0), col > 0.0);
-  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), G, front, min(1.0, s)));
+  // Drying (S7): the colony's dryness (drying 0 to 1, sclerotium 1, reviving 1 to 0) rides in B as a
+  // negative value (a drying colony is never fresh front), so the gel shader can turn it into the crust.
+  var slot = Uc[L.oColonyGrid + (gid.y / 8u) * (L.N / 8u) + gid.x / 8u] & 63u;
+  if (slot == 0u) { slot = u32(colony[14u] + 0.5) & 63u; }
+  let cst = u32(colony[slot * ${TABLE_STRIDE}u + 7u] + 0.5);
+  let dry = select(0.0, clamp(colony[slot * ${TABLE_STRIDE}u + 9u], 0.0, 1.0), cst >= 1u && cst <= 3u);
+  textureStore(outTex, vec2i(gid.xy), vec4f(1.0 - exp(-d * L.thickScale), G, front - dry * (1.0 - front), min(1.0, s)));
 }
 `;
 

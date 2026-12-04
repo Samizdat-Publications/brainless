@@ -388,6 +388,15 @@ Numbers on the card (shuttle streaming about 2 minutes, peak flow about 1 mm/s, 
 
 ---
 
+## Free play: how long a plasmodium lives on a few oats (M8, D-025)
+
+**What is known (approximate, no paper read for these numbers):** a plasmodium on plain, humid agar keeps migrating and searching for food for a day or more before it shrinks away or, as the agar dries, turns into a sclerotium; one or two oat flakes feed a culture for about a day. Starved organisms also slow their own metabolism.
+
+### What the game builds (all approximate, game choices)
+- The detector scenarios and levels keep their calibrated rates (D-020): the D1 organism burns its mass budget at 0.5 per sim hour so D1 and D9 finish inside a short harness run.
+- The dishes nobody scores, which run for many sim hours (the culture behind the menus, the Sandbox, The Blob), burn at 0.06 per sim hour (`src/data/freeplay.ts`): a starving colony loses about half its mass in 12 sim hours instead of 1.4. After its last bite it keeps migrating for about 4 sim hours (`exploreHours`) before it settles and retracts.
+- Measured: an unattended Sandbox dish (six oats) is still a connected network of about 50,000 agents at sim hour 24 (it died at hour 14 before); a Blob given four more oats eats every oat it can reach within about 12 sim hours and keeps a living network for about 3.5 sim days on wet agar (no keeper); in the app the drying agar puts it to sleep after about 2.4 sim days unless watered (57 sim hours, full and downscaled dish alike).
+
 ## Data sources
 
 | Data | Source | Licence | Used in |

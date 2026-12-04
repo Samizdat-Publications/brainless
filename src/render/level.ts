@@ -9,7 +9,7 @@
 //   faint wide halo (light scattering in the agar), so it reads as light, not an outline.
 import * as THREE from 'three/webgpu';
 import { AGAR_TOP } from './floor.ts';
-import { MAZE, type Vec2 } from '../data/maze.ts';
+import { MAZE, MAZE_PAD_CORNERS, type Vec2 } from '../data/maze.ts';
 import { TOKYO } from '../data/tokyo.ts';
 import type { LevelId } from './presets.ts';
 
@@ -168,7 +168,7 @@ export function buildLevel(level: LevelId, maskPolygons?: readonly (readonly Vec
     group.add(foodBlock(b.id, b.rect));
     group.add(foodGhost(b.id, b.rect));
   }
-  return { group, mask: makeLevelMask([], MAZE.plastic), lightPool: 0 };
+  return { group, mask: makeLevelMask([], [...MAZE.plastic, ...MAZE_PAD_CORNERS]), lightPool: 0 };
 }
 
 // ---------- maze food blocks (POLISH_BACKLOG E6, E7) ----------

@@ -184,8 +184,10 @@ function applyModeToLook(): void {
 function applySpeed(): void {
   if (!look) return;
   const run = isRunMode(mode.value);
-  // Behind the menus the dish keeps growing at 10x whatever the run clock was set to.
-  const id: SpeedId = run ? hud.speed.value : '10x';
+  // Behind the menus the dish keeps growing at 1x (one sim hour per real minute) whatever the run clock
+  // was set to: at 10x a menu left open for 20 minutes ran the culture through 200 sim hours, far past its
+  // oats, and it withered on the title screen (O5). At 1x it is still foraging and growing after 20 minutes.
+  const id: SpeedId = run ? hud.speed.value : '1x';
   look.paused = id === 'pause';
   look.simRate = simRateFor(id);
 }

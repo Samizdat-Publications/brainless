@@ -291,7 +291,7 @@ async function longRun(base) {
   }
 }
 
-const server = await createServer({ server: { port: 5241, strictPort: false, host: '127.0.0.1', hmr: false, watch: { ignored: ['**/qa/**'] } }, logLevel: 'error' });
+const server = await createServer({ server: { port: Number(process.env.BRAINLESS_QA_PORT ?? 5241), strictPort: false, host: '127.0.0.1', hmr: false, watch: { ignored: ['**/qa/**'] } }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls.local[0].replace(/\/$/, '');
 try {

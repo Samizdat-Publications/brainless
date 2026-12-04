@@ -139,9 +139,11 @@ export function makeDish(opts: { lid: boolean; density?: 0 | 1 | 2 }): { group: 
     lidMat.normalNode = transformNormalToView(normalize(vec3(nx.mul(2.2), float(1), nz.mul(2.2))));
     const rr = length(luv.sub(0.5)).mul(2.0);
     const fog = humid.mul(0.012).mul(smoothstep(0.55, 1.0, rr).add(0.1));
-    lidMat.roughnessNode = clamp(float(0.04).add(fog), 0.0, 0.5);
+    // Roughness floor 0.1, not a mirror: the desk lamp's reflection in the lid was a hard white starburst
+    // over the upper left of the dish in Macro (O9); now it is a soft, low glow that leaves the gel readable.
+    lidMat.roughnessNode = clamp(float(0.1).add(fog), 0.0, 0.5);
     lidMat.colorNode = vec4(0, 0, 0, 1);
-    lidMat.specularIntensityNode = cover.mul(0.9).add(0.12);
+    lidMat.specularIntensityNode = cover.mul(0.5).add(0.06);
     lidMat.emissiveNode = vec3(0.55, 0.6, 0.66).mul(fog).mul(float(1).sub(U.lightBox.mul(0.7)));
     lid = new THREE.Mesh(new THREE.CircleGeometry(LID_R, 192), lidMat);
     lid.rotation.x = -Math.PI / 2;

@@ -12,6 +12,7 @@ import type { MeasureKind } from '../sim/physarum/consolidate-protocol.ts';
 import { labScenarioParams } from '../data/levels/lab-params.ts';
 import { BLOB_SCENARIO } from '../data/blob.ts';
 import { smoothGraph } from '../maplab/smooth.ts';
+import { FREE_PLAY_OVERRIDES } from '../data/freeplay.ts';
 import { HIGHWAY_COUNTRIES, highwayMaskPainters, loadHighwayMap, type HighwayCountryId, type HighwayMap, type Vec2 } from '../data/maps/index.ts';
 
 export type LevelId = 'maze' | 'tokyo' | 'highways';
@@ -60,6 +61,8 @@ export const PRESETS = {
   /** Mid-growth: inoculum at the left, oats spread to the right, so a broad front advances. */
   growth: {
     warm: 0,
+    // The culture behind the menus and the Sandbox: the free-play calibration (src/data/freeplay.ts).
+    params: { ...FREE_PLAY_OVERRIDES },
     inoculum: [{ x: 0.3, y: 0.52, radius: 0.035, agents: 6000 }],
     food: [oat(0.22, 0.4), oat(0.5, 0.3), oat(0.62, 0.6), oat(0.78, 0.42), oat(0.45, 0.75), oat(0.75, 0.75, 0.014)],
   },

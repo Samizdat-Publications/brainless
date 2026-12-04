@@ -33,6 +33,7 @@
     "overrides": {
       "guideSource": 2,
       "solverKill": 0.04,
+      "solverRamp": 1500,
       "metabolicPerHour": 0.2
     },
     "events": [

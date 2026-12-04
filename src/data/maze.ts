@@ -55,3 +55,28 @@ export function pathLengthMm(path: readonly Vec2[], mmPerUnit = MAZE.mmPerUnit):
   for (let i = 1; i < path.length; i++) s += Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]);
   return s * mmPerUnit;
 }
+
+/**
+ * Rounded corners for the two food-block wells (M8 T1, O2). The plastic cut-out where each block goes
+ * was a sharp rectangle, so the plasmodium filling it before the food went in drew as a square patch
+ * with branches cut off at straight edges. The well is now a superellipse (exponent PAD_ROUND) inside
+ * the block's rectangle: these polygons are the plastic that fills each rectangle's four corners, painted
+ * as barrier with the rest of the plastic and drawn as flat film. The food disc (half the short side,
+ * centred) lies wholly inside the well.
+ */
+export const PAD_ROUND = 2.6;
+export const MAZE_PAD_CORNERS: Vec2[][] = MAZE.foodBlocks.flatMap((b) => {
+  const [x0, y0, x1, y1] = b.rect;
+  const cx = (x0 + x1) / 2; const cy = (y0 + y1) / 2; const ax = (x1 - x0) / 2; const ay = (y1 - y0) / 2;
+  const curve = (sx: number, sy: number): Vec2[] => {
+    const pts: Vec2[] = [];
+    for (let k = 0; k <= 16; k++) {
+      const t = (k / 16) * (Math.PI / 2);
+      const c = Math.cos(t); const s = Math.sin(t);
+      pts.push([cx + sx * ax * Math.pow(c, 2 / PAD_ROUND), cy + sy * ay * Math.pow(s, 2 / PAD_ROUND)]);
+    }
+    return pts;
+  };
+  // Each corner: the rectangle corner, then the superellipse arc of that quadrant (from its x-axis end to its y-axis end).
+  return ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).map(([sx, sy]) => [[cx + sx * ax, cy + sy * ay] as Vec2, ...curve(sx, sy)]);
+});

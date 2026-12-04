@@ -83,7 +83,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     sheet: uniform(0.0),
     glint: uniform(1.0),
     lampPos: uniform(new THREE.Vector3(-0.9, 1.35, -0.55)),
-    backlight: uniform(0.95),
+    backlight: uniform(1.1),
     time: uniform(0),
     aaOff: uniform(0),
     specAA: uniform(0.0),
@@ -190,7 +190,14 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const gelAmt = clamp(max(cov, f.film), 0.0, 1.0);
     // Physarum is strongly pigmented: even a thin film reads clearly yellow.
     const opacity = float(1).sub(exp(od.mul(-8.0)));
-    const body = mix(thin, thick, smoothstep(0.15, 0.85, s.g));
+    // Sclerotium crust (S7, ART_BIBLE #A0522D, matte and cracked): the colony's dryness rides in B as a
+    // negative value. The crust darkens toward rust-brown and splits along static cracks (Worley edges in
+    // dish space, so nothing boils); a drying colony shades over gradually, a reviving one back.
+    const dry = clamp(s.b.negate(), 0.0, 1.0);
+    const crackW = mx_worley_noise_vec2(fuv.mul(420.0));
+    const crack = float(1).sub(smoothstep(0.02, 0.09, crackW.y.sub(crackW.x))).mul(dry);
+    const crust = mix(vec3(...lin(0x8c5a33).toArray()), vec3(...lin(0x45291a).toArray()), crack.mul(0.8));
+    const body = mix(mix(thin, thick, smoothstep(0.15, 0.85, s.g)), crust, smoothstep(0.1, 0.9, dry));
 
     // Albedo: agar seen through the gel (tinted by T), blended toward the gel body by opacity.
     const agar = mix(agarCol, agarCol.mul(vec3(0.97, 0.985, 1.0)), mx_noise_float(vec3(fuv.mul(9.0), 3.1)).mul(0.5).add(0.5));
@@ -222,16 +229,33 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const dnx = dFdx(nW); const dny = dFdy(nW);
     const kVar = min(dot(dnx, dnx).add(dot(dny, dny)).mul(U.specAA), float(0.25));
     const filt = (r: THREE.Node<'float'>) => sqrt(sqrt(r.mul(r).mul(r).mul(r).add(kVar)));
-    const baseR = mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic);
+    // The desk lamp is a shaded bulb, not a point: around its mirror point (the upper left of the dish
+    // in Macro) the gel's highlight spreads into a broad, dim sheen instead of a white starburst through
+    // bloom (O9). mirrorZone is 1 where the flat agar would mirror the lamp into the camera.
+    const Hflat = normalize(normalize(U.lampPos.sub(positionWorld)).add(normalize(cameraPosition.sub(positionWorld))));
+    const mirrorZone = smoothstep(0.992, 0.9992, Hflat.y);
+    const baseR = max(max(mix(mix(float(0.42), float(0.16), gelAmt), float(0.22), plastic), mirrorZone.mul(0.2)), dry.mul(gelAmt).mul(0.62));
     const rough = clamp(filt(baseR), 0.08, 0.95);
-    const ccRough = clamp(filt(float(0.06)), 0.04, 0.95);
+    const ccRough = clamp(filt(max(float(0.1), mirrorZone.mul(0.18))), 0.04, 0.95);
 
     // Light box: backlight through agar, then through the gel. Thick tubes go deep orange.
     // Backlit path length is longer (light crosses the whole gel), so absorption is stronger.
-    const Tb = exp(sigma.mul(od).mul(9.0).negate());
-    const back = agarLit.mul(Tb.mul(Tdye).mul(Tdye).mul(Tdye).mul(gelAmt).add(float(1).sub(gelAmt))).mul(U.backlight).mul(U.lightBox);
+    const Tb = exp(sigma.mul(od).mul(7.0).negate());
+    // Stained glass (O4): every bit of gel filters the light lemon at least (a thin film must read when
+    // backlit, not vanish into the white), tube walls bend light away and draw as dark amber outlines
+    // (slope of the gel surface), and the LED panel is brightest under the centre of the dish, falling
+    // off toward the rim, so the plate has depth instead of a flat grey.
+    const slope = length(vec2(dx, dz));
+    const wall = smoothstep(0.12, 0.8, slope).mul(gelAmt);
+    const lemon = mix(vec3(1.0), vec3(1.0, 0.86, 0.42), clamp(gelAmt.mul(1.4), 0.0, 1.0));
+    const plateR = length(vec2(positionWorld.x, positionWorld.z));
+    const plate = float(1).sub(smoothstep(0.04, 0.47, plateR).mul(0.58));
+    const backGel = Tb.mul(Tdye).mul(Tdye).mul(Tdye).mul(lemon).mul(float(1).sub(wall.mul(0.45)));
+    const back = agarLit.mul(mix(vec3(1.0), backGel, gelAmt)).mul(plate).mul(U.backlight).mul(U.lightBox);
     // A soft inner glow in thick gel even under the lamp (subsurface stand-in).
-    const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox)).mul(float(1).sub(inkAmt));
+    const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox)).mul(float(1).sub(inkAmt))
+      // Backlit, the tube cores glow amber (light scattered inside the gel), so the network reads as lit glass.
+      .add(vec3(...lin(0xe79a1c).toArray()).mul(opacity).mul(gelAmt).mul(float(1).sub(wall)).mul(0.22).mul(U.lightBox).mul(U.backlight));
 
     // Wet glint: the lamp reflected in the gel's skin. Exponent drops where the normal varies
     // within the pixel footprint so thin ridges do not sparkle.
@@ -241,9 +265,11 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const expo = mix(float(70), float(20), clamp(fp.sub(1.0), 0.0, 1.0));
     const lampLin = vec3(...lin(0xffd8a0).toArray());
     const nh = max(dot(nW, Hw), float(0));
-    const glintTerm = lampLin.mul(pow(nh, expo)).mul(gelAmt).mul(U.glint).mul(1.6);
+    // Capped: where the gel lies on the lamp's mirror point (upper left of the dish in Macro) the uncapped
+    // lobe summed to a white starburst through bloom (O9); capped it stays a wet ridge highlight.
+    const glintTerm = lampLin.mul(min(pow(nh, expo).mul(1.6), float(0.5))).mul(gelAmt).mul(U.glint).mul(float(1).sub(mirrorZone.mul(0.8))).mul(float(1).sub(dry.mul(0.85)));
     // Wet agar: a broad, faint sheen of the lamp so the bare surface reads as glossy, not void.
-    const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox));
+    const sheen = lampLin.mul(pow(nh, float(40))).mul(float(1).sub(gelAmt)).mul(0.06).mul(float(1).sub(U.lightBox)).mul(float(1).sub(mirrorZone.mul(0.6)));
     // Light pool: light falling on clear agar lights the agar and the surface below it. Warm
     // white, strongest in the core; dimmed under the light box (the backlight swamps it).
     // A projector throws a crisp-edged pool of cool white light (critic r00: the soft warm ramp read as a
@@ -254,17 +280,17 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const pool = poolCol.mul(core.mul(0.45).add(rimL.mul(0.15)).add(lit.mul(0.03))).mul(float(1).sub(U.lightBox.mul(0.75)));
     // Plastic catches a broad lamp sheen of its own.
     const filmSheen = lampLin.mul(pow(nh, float(24))).mul(plastic).mul(0.1).mul(float(1).sub(U.lightBox));
-    return { albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen).add(inkGlow) };
+    return { mirrorZone, dry, albedo, nW, rough, ccRough, gelAmt: max(gelAmt, plastic.mul(0.8)), slime, emissive: back.add(glow).add(glintTerm).add(sheen).add(pool).add(filmSheen).add(inkGlow) };
   };
 
   const r = shade();
   mat.colorNode = vec4(r.albedo.mul(float(1).sub(U.lightBox.mul(0.85))), 1.0);
   mat.normalNode = transformNormalToView(r.nW);
   mat.roughnessNode = r.rough;
-  mat.clearcoatNode = clamp(r.gelAmt.add(r.slime.mul(0.35)), 0.0, 1.0);
+  mat.clearcoatNode = clamp(r.gelAmt.mul(float(1).sub(r.dry.mul(0.9))).add(r.slime.mul(0.35).mul(float(1).sub(r.mirrorZone))), 0.0, 1.0).mul(float(1).sub(r.mirrorZone.mul(0.8)));
   mat.clearcoatRoughnessNode = r.ccRough;
   mat.emissiveNode = r.emissive;
-  mat.specularIntensityNode = float(1);
+  mat.specularIntensityNode = float(1).sub(r.mirrorZone.mul(0.85));
 
   const geo = new THREE.CircleGeometry(DISH_R, 256);
   const mesh = new THREE.Mesh(geo, mat);
