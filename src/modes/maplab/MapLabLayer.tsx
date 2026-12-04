@@ -9,6 +9,7 @@ import { sfx } from '../../app/sfx.ts';
 import { CURATED, utcDate } from '../../maplab/regions.ts';
 import type { WorldData } from '../../maplab/region.ts';
 import { JUDGE_HOURS, choose, chooseCustom, exportPoster, exportStl, grow, ml, openMapLab, todaySpecName, todayToken } from './state.ts';
+import { TimelapseControl } from '../../ui/hud/Timelapse.tsx';
 import './maplab.css';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -162,6 +163,7 @@ export function MapLabPanel() {
         <Button quiet onClick={() => void exportStl()} disabled={!!ml.busy.value}>STL relief</Button>
         <Button quiet onClick={() => { sfx('page'); void openMapLab(); }}>Other region</Button>
       </div>
+      <TimelapseControl label={`Map Lab: ${map.title}`} slug="maplab" />
       {ml.busy.value ? <div class="bl-ml-busy">{ml.busy.value}...</div> : null}
     </div>
   );

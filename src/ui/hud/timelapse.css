@@ -1,0 +1,22 @@
+/* Time-lapse control: a quiet button that opens an index card (Sandbox HUD, Map Lab panel). */
+.bl-tl { pointer-events: auto; }
+.bl-tl-open { padding: 0.35rem 0.6rem; }
+.bl-tl-card { width: 20.5rem; padding: 0.7rem 0.9rem 0.8rem; display: flex; flex-direction: column; gap: 0.55rem; }
+.bl-tl-head { display: flex; align-items: center; justify-content: space-between; }
+.bl-tl-x { border: 0; background: none; color: var(--ink-60); font: 500 0.9rem/1 var(--mono); cursor: pointer; padding: 0.1rem 0.3rem; border-radius: 2px; transition: color 120ms, background 120ms; }
+.bl-tl-x:hover { color: var(--ink); background: var(--ink-15); }
+.bl-tl-row { display: flex; align-items: center; gap: 0.6rem; }
+.bl-tl-row.is-end { justify-content: flex-end; }
+.bl-tl-k { font: 500 0.7rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-60); width: 4.2rem; flex: none; }
+.bl-tl-note { margin: 0; font: italic 400 0.86rem/1.35 var(--serif); color: var(--graphite, var(--ink-60)); }
+.bl-tl-done { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; font: 400 0.82rem/1.3 var(--serif); }
+.bl-tl-done b { font-family: var(--mono); font-weight: 500; font-size: 0.74rem; word-break: break-all; }
+.bl-tl-err { margin: 0; font: 400 0.84rem/1.3 var(--serif); color: #9a3a22; }
+.bl-tl-status { font: 500 0.78rem/1.3 var(--mono); color: var(--ink); }
+.bl-tl-bar { height: 6px; border: var(--u, 1px) solid var(--ink-15); border-radius: 3px; overflow: hidden; background: rgba(31, 42, 68, 0.05); }
+.bl-tl-bar > span { display: block; height: 100%; background: #b06a14; transition: width 180ms linear; }
+.bl-tl-bar > span.is-wait { width: 30% !important; animation: bl-tl-wait 1.1s ease-in-out infinite alternate; }
+@keyframes bl-tl-wait { from { transform: translateX(-20%); } to { transform: translateX(260%); } }
+.bl-reduce-motion .bl-tl-bar > span.is-wait { animation: none; }
+.bl-ml-panel .bl-tl { margin-top: 0.4rem; }
+.bl-ml-panel .bl-tl-card, .bl-ml-panel .bl-tl-open { box-shadow: none; width: auto; }

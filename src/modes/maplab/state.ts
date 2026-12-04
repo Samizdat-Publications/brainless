@@ -10,6 +10,7 @@ import { highwaysOptions, measureHighways } from '../../sim/physarum/detectors/h
 import { linkF1, townLinks } from '../../sim/physarum/detectors/d12.ts';
 import { customSpec, dailySpec, mapForRegion, utcDate } from '../../maplab/regions.ts';
 import { simRateFor } from '../../app/speed.ts';
+import { setTimelapseBarrier, timelapseActive } from '../../app/timelapse.ts';
 import { loadWorld } from '../../maplab/world.ts';
 import type { WorldData } from '../../maplab/region.ts';
 import D3_TOKYO from '../../../qa/scenarios/d3-tokyo.json';
@@ -125,6 +126,8 @@ onDishFrame((l, dt) => {
   if (mode.value !== 'mapgrow' || !ml.map.value) return;
   const map = ml.map.value;
   l.externalStepping = true;
+  // A time-lapse drives the dish itself while it records (it stops at the judging step, see below).
+  if (timelapseActive()) { stepDebt = 0; return; }
   // pump
   const speed = hud.speed.value;
   const sps = l.sim.params[0]?.secondsPerStep ?? 2;
@@ -148,6 +151,22 @@ onDishFrame((l, dt) => {
     ml.live.value = s;
     if (judging) recordFinal(map, s);
   }).catch(() => {}).finally(() => { busyScore = false; });
+});
+
+// A time-lapse recording through hour 26 stops exactly on the judging step so the day-one score is taken
+// there, as the pump does.
+setTimelapseBarrier(() => {
+  const l = getLook(); const map = ml.map.value;
+  if (mode.value !== 'mapgrow' || !l || !map || ml.final.value) return null;
+  return {
+    step: JUDGE_STEP,
+    reach: async () => {
+      const s = await scoreNow(l, map).catch(() => null);
+      if (!s || ml.map.value !== map || ml.final.value) return;
+      ml.live.value = s;
+      recordFinal(map, s);
+    },
+  };
 });
 
 // ---------- exports ----------
