@@ -26,6 +26,9 @@ Sources: blind critic round r00 (`qa/critic/r00/summary.md`, Gemini 57.75, Claud
 - E10 Experiments list: one subtitle style, fits without a scrollbar, completion and medal per row. **Fixed (845197d):** one "authors year, journal" subtitle, nine rows that fit without a scrollbar, best medal or "tried" per row.
 - E11 Player agency (Gemini): levels feel like "click twice and fast-forward". Add at least one meaningful decision or constraint per level where the paper allows it (design note first). **Partly fixed (845197d):** design note `docs/AGENCY.md`; Tokyo has a budget of three light strokes. Maze food timing, level 9 lamp brightness and level 5 start positions are proposed there and need `qa:sim` sweeps first.
 
+- E12 Levels 5 to 9 results plates: the Fig. 1 panels draw empty (found by T2, open).
+- E13 Agency items proposed in docs/AGENCY.md but not built: maze food timing, level 9 lamp brightness, level 5 start positions (each needs a qa:sim sweep, open).
+
 ## T3 Map Lab and Beat the Mold
 - M1 Real roads overlay is stair-stepped; draw smooth anti-aliased vector polylines (both critics, M6 gap). Fixed (df6dca0): the scoring graph stays snapped; the drawing is Douglas-Peucker plus Chaikin smoothed (`src/maplab/smooth.ts`) in the overlay and on the poster.
 - M2 Headline score drops from 67% to 51% while "judged on day one: 67%"; the judged score is the headline, live value secondary. Fixed (df6dca0): the judged score is the headline once in, "Still growing: N% now" under it.
