@@ -249,7 +249,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const wall = smoothstep(0.12, 0.8, slope).mul(gelAmt);
     const lemon = mix(vec3(1.0), vec3(1.0, 0.86, 0.42), clamp(gelAmt.mul(1.4), 0.0, 1.0));
     const plateR = length(vec2(positionWorld.x, positionWorld.z));
-    const plate = float(1).sub(smoothstep(0.06, 0.5, plateR).mul(0.42));
+    const plate = float(1).sub(smoothstep(0.04, 0.47, plateR).mul(0.58));
     const backGel = Tb.mul(Tdye).mul(Tdye).mul(Tdye).mul(lemon).mul(float(1).sub(wall.mul(0.45)));
     const back = agarLit.mul(mix(vec3(1.0), backGel, gelAmt)).mul(plate).mul(U.backlight).mul(U.lightBox);
     // A soft inner glow in thick gel even under the lamp (subsurface stand-in).
