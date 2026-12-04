@@ -96,7 +96,8 @@ try {
 
   if (want('light')) {
     // Across the thickest tube near the middle of the network.
-    const p = await page.evaluate(async () => {
+    const fixed = arg('--lightAt', '');
+    const p = fixed ? { x: Number(fixed.split(',')[0]), y: Number(fixed.split(',')[1]) } : await page.evaluate(async () => {
       const l = window.__APP__.getLook();
       const live = await l.analyzeNow();
       let best = null; let bs = -1;
