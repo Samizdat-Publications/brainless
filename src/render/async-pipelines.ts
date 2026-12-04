@@ -28,6 +28,8 @@ export interface PipelineWarmth {
   slowestMs(): number;
   /** How long the oldest pipeline still compiling has waited, in ms (0 when none). */
   oldestPendingMs(): number;
+  /** Every settled async compile so far, as [object/material, ms] (QA). */
+  compiles(): ReadonlyArray<readonly [string, number]>;
   /** Names of the objects still compiling (QA). */
   pendingLabels(): string[];
   /** 'sync' once fallbackToSync() has run. */
@@ -38,10 +40,15 @@ export interface PipelineWarmth {
 
 interface PipelineUtilsLike { createRenderPipeline(renderObject: unknown, promises: Promise<unknown>[] | null): void }
 
-export const SYNC_PIPELINES: PipelineWarmth = { created: () => 0, pending: () => 0, slowestMs: () => 0, oldestPendingMs: () => 0, pendingLabels: () => [], mode: () => 'sync', fallbackToSync: () => 0 };
+function labelOf(ro: unknown): string {
+  const r = ro as { object?: { name?: string; type?: string }; material?: { name?: string; type?: string } };
+  return `${r.object?.name || r.object?.type || '?'}/${r.material?.name || r.material?.type || '?'}`;
+}
+
+export const SYNC_PIPELINES: PipelineWarmth = { created: () => 0, pending: () => 0, slowestMs: () => 0, compiles: () => [], oldestPendingMs: () => 0, pendingLabels: () => [], mode: () => 'sync', fallbackToSync: () => 0 };
 
 export function installAsyncPipelines(renderer: THREE.WebGPURenderer): PipelineWarmth {
-  let created = 0; let slowest = 0; let sync = false;
+  let created = 0; let slowest = 0; const log: [string, number][] = []; let sync = false;
   /** Render objects whose async compile has not settled, with the time it was asked for. */
   const waiting = new Map<unknown, number>();
   const utils = (renderer.backend as unknown as { pipelineUtils?: PipelineUtilsLike }).pipelineUtils;
@@ -56,7 +63,9 @@ export function installAsyncPipelines(renderer: THREE.WebGPURenderer): PipelineW
     waiting.set(renderObject, t0);
     void Promise.all(ps).finally(() => {
       if (waiting.get(renderObject) === t0) waiting.delete(renderObject);
-      slowest = Math.max(slowest, performance.now() - t0);
+      const took = performance.now() - t0;
+      slowest = Math.max(slowest, took);
+      log.push([labelOf(renderObject), Math.round(took)]);
     });
   };
   return {
@@ -64,7 +73,8 @@ export function installAsyncPipelines(renderer: THREE.WebGPURenderer): PipelineW
     pending: () => waiting.size,
     slowestMs: () => slowest,
     oldestPendingMs: () => { let o = Infinity; for (const t of waiting.values()) o = Math.min(o, t); return o === Infinity ? 0 : performance.now() - o; },
-    pendingLabels: () => [...waiting.keys()].map((ro) => { const r = ro as { object?: { name?: string; type?: string }; material?: { name?: string; type?: string } }; return `${r.object?.name || r.object?.type || '?'}/${r.material?.name || r.material?.type || '?'}`; }),
+    compiles: () => log,
+    pendingLabels: () => [...waiting.keys()].map(labelOf),
     mode: () => (sync ? 'sync' : 'async'),
     fallbackToSync(reason) {
       if (sync) return 0;
@@ -108,4 +118,22 @@ export function frameOrTimeout(ms = 100): Promise<void> {
     const timer = setTimeout(finish, ms);
     raf = requestAnimationFrame(finish);
   });
+}
+
+interface PipelineCacheLike { _releasePipeline(p: unknown): void; _releaseProgram(p: unknown): void }
+
+/**
+ * Keeps every compiled render pipeline and shader program in the renderer's cache for the life of the
+ * page (M8 release blocker: shaders recompiled on every mode entry). three drops a pipeline from its
+ * cache as soon as no live object uses it, so a mode switch, which disposes one dish before the next is
+ * built, threw away every pipeline the next dish was about to ask for again with the identical WGSL.
+ * Kept, the next dish finds them in the cache and draws on its first frame. A pipeline is a few KB of
+ * driver state; the whole game makes a few dozen. Returns false when the renderer has no such cache.
+ */
+export function retainPipelines(renderer: THREE.WebGPURenderer): boolean {
+  const p = (renderer as unknown as { _pipelines?: Partial<PipelineCacheLike> | null })._pipelines;
+  if (!p || typeof p._releasePipeline !== 'function' || typeof p._releaseProgram !== 'function') return false;
+  p._releasePipeline = () => {};
+  p._releaseProgram = () => {};
+  return true;
 }

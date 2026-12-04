@@ -24,7 +24,11 @@ class Spring {
   snap(x: number): void { this.x = x; this.v = 0; }
 }
 
-export interface WorldOptions { canvas: HTMLCanvasElement; device: GPUDevice; width: number; height: number; gelTex: THREE.Texture; fieldSize: number; dyeTex?: THREE.Texture }
+export interface WorldOptions {
+  canvas: HTMLCanvasElement; device: GPUDevice; width: number; height: number; gelTex: THREE.Texture; fieldSize: number; dyeTex?: THREE.Texture;
+  /** A renderer kept from an earlier dish on the same canvas and device (its compiled pipelines carry over). */
+  renderer?: THREE.WebGPURenderer;
+}
 
 export class World {
   readonly renderer: THREE.WebGPURenderer;
@@ -57,7 +61,7 @@ export class World {
   altRender: (() => void) | null = null;
 
   constructor(private readonly opts: WorldOptions) {
-    this.renderer = new THREE.WebGPURenderer({ canvas: opts.canvas, device: opts.device, antialias: false, alpha: false });
+    this.renderer = opts.renderer ?? new THREE.WebGPURenderer({ canvas: opts.canvas, device: opts.device, antialias: false, alpha: false });
     this.camera = new THREE.PerspectiveCamera(30, opts.width / opts.height, 0.01, 40);
     this.pose = this.macroPose();
   }
@@ -260,6 +264,34 @@ export class World {
     this.opts.width = w; this.opts.height = h;
     this.renderer.setSize(w, h, false);
     this.applyCamera();
+  }
+
+  /**
+   * Frees this dish's scene (geometry, materials, their textures, shadow maps, the post chain) and leaves
+   * the renderer alive, for a renderer that the next dish reuses. The old path disposed the renderer
+   * itself, which also dropped every compiled pipeline.
+   */
+  disposeScene(): void {
+    const textures = new Set<THREE.Texture>();
+    const materials = new Set<THREE.Material>();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+      const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+      for (const mat of mats) materials.add(mat);
+      const l = o as THREE.Light & { shadow?: THREE.LightShadow };
+      if (l.isLight && l.shadow) l.shadow.dispose();
+    });
+    for (const mat of materials) {
+      for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture) textures.add(v as THREE.Texture);
+      mat.dispose();
+    }
+    if (this.scene.environment) textures.add(this.scene.environment);
+    // The gel and dye textures wrap GPU textures the sim owns and destroys; disposing the wrappers is enough.
+    for (const t of textures) t.dispose();
+    this.post.pipeline.dispose();
+    this.plain?.dispose();
+    this.scene.clear();
   }
 
   /** No-TRAA pipeline for the flicker metric's ceiling (TRAA jitters the camera even when muted). */

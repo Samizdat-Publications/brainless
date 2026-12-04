@@ -8,6 +8,11 @@
 .bl-blob-field input:hover { border-bottom-color: var(--ink-60); }
 .bl-blob-field input:focus { border-bottom-color: #b06a14; }
 .bl-blob-field input::placeholder { color: var(--ink-35); font-style: italic; font-weight: 400; }
+.bl-blob-hint { font: 400 0.84rem/1.15rem var(--serif); font-style: italic; color: var(--ink-60); }
+/* First visit: the name card is modal. A dim scrim takes every click, and the run HUD is dimmed (it is
+   also inert, set in state.ts) until the Blob has a name. */
+.bl-blob-modal { pointer-events: auto; background: rgba(8, 10, 13, 0.5); z-index: 5; }
+.bl-blob-naming-on [data-layer="hud"] { opacity: 0.3; filter: saturate(0.4); pointer-events: none !important; transition: opacity 300ms ease; }
 .bl-blob-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .bl-blob-err { display: block; margin-top: 0.8rem; }
 

@@ -590,11 +590,16 @@ export function applyStrain(id: string): void {
   applier?.setStrain(id);
 }
 
+/** A modal card is up (the Blob's name card): the dish takes no pointer input and no game keys. Esc still works. */
+let inputBlocked = false;
+export function setInputBlocked(on: boolean): void { inputBlocked = on; }
+
 function installInput(): void {
   let active: { tool: ToolId; last: DishPoint; start: DishPoint; sx: number; sy: number; id: number } | null = null;
   let lastPaint = 0;
   const onCanvas = (e: PointerEvent) => e.target === canvas;
   window.addEventListener('pointerdown', (e) => {
+    if (inputBlocked) return;
     // Microscope armed: this click picks the tube (or says it missed); while it is open the dish takes no input.
     const micro = hud.micro.value;
     if (micro !== 'off' && look && canvas && onCanvas(e) && isRunMode(mode.value)) {
@@ -671,7 +676,7 @@ function installInput(): void {
       if (m !== 'menu' && m !== 'boot') { goToMenu(); sfx('page'); }
       return;
     }
-    if (!isRunMode(m) || keyCapture) return;
+    if (!isRunMode(m) || keyCapture || inputBlocked) return;
     const a: GameAction | null = keys.actionFor(e.key);
     if (!a) return;
     if (a === 'viewBench') setView('bench');
