@@ -124,6 +124,14 @@ export interface LookShellApi {
   refreshProximity(): void;
   /** Called after every rendered frame with the real dt (seconds). */
   onFrame: ((dt: number) => void) | null;
+  /**
+   * Called right after each frame that was actually drawn, in the same task as the render, so the WebGPU
+   * canvas is still readable (the time-lapse recorder snapshots it here). Frames skipped while a level
+   * steps in harness order do not call it.
+   */
+  readonly renderListeners: Set<() => void>;
+  /** runSteps calls in flight (0 when nothing is stepping the sim from outside the frame loop). */
+  stepsInFlight(): number;
   /** Level flow (M4): hears every consolidation reply (with its detector-style measure). */
   readonly consolidationListeners: Set<(r: ConsolidateReply) => void>;
   /**
@@ -358,7 +366,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
   const api: LookApi & LookShellApi = {
     presetName: presetName in PRESETS ? presetName : 'growth', level: preset.level ?? null,
     simRate: null, maxSpf: 160, keysEnabled: true, syncFood: () => syncCpu(), onFrame: null,
-    consolidationListeners: new Set(), externalStepping: false, foodKinds,
+    consolidationListeners: new Set(), externalStepping: false, foodKinds, renderListeners: new Set(), stepsInFlight: () => stepping,
     places: preset.level === 'tokyo' ? TOKYO.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y })) : (preset.places ?? []),
     refreshProximity() {
       for (const n of ['mst', 'gabriel', 'rng', 'delaunay'] as const) if (overlay.has(n)) overlay.setLayer(n, proximity[n]!(towns()), OVERLAY_STYLE[n]);
@@ -547,6 +555,7 @@ export async function startLook(canvas: HTMLCanvasElement, statusEl: HTMLElement
     analysisClock += dt;
     if (analysisClock >= 1 && !analysisBusy && (!preset.measure || preset.measure === 'd2') && (overlay.isOn('mold') || results)) { analysisClock = 0; void analyzeNow(); }
     world.render();
+    for (const cb of api.renderListeners) cb();
     frameNo++;
     api.onFrame?.(dt);
   }

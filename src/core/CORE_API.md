@@ -36,8 +36,16 @@ Version: see `VERSION`. Changes after the freeze go in the changelog at the bott
 ## harness
 - URL mode `?harness=<scenario>&seed=<n>&ticks=<n>&speed=max|<x>`. `runHarness(params)` loads `qa/scenarios/<name>.json`, builds the scenario kind registered with `registerScenarioKind(kind, factory)`, runs it in GPU-watchdog-safe chunks, snapshots `readback()` through a non-stalling `ReadbackRing`, runs detectors, and writes `window.__HARNESS_RESULT__`. `ScenarioInstance = { step(n), readback(), destroy(), update?(), meta?() }`: `update()` runs between chunks with the GPU idle, `meta()` hands CPU-side state to detectors. `tools/qa/sim.mjs` drives every scenario and seed in Chrome and applies the 4-of-5 rule.
 
+## recorder
+- `createRecorder({ format: 'mp4' | 'gif', width, height, fps?, bitrate?, keyframeSeconds?, onProgress? }) -> Promise<FrameRecorder>`. `FrameRecorder`: `addFrame(src)` (a `VideoFrame`, `ImageBitmap`, `HTMLCanvasElement` or `OffscreenCanvas`; a canvas is snapshotted before the call returns, so call it in the task that drew it, for WebGPU right after the render; frames and bitmaps passed in are closed by the recorder; await it for backpressure), `finish() -> Blob`, `cancel()`, `frames`, `fps`, `width`, `height`, `codec`. Rejects for MP4 when the browser has no H.264 encoder at that size (fall back to GIF).
+- Timing is by frame index at a fixed fps (default 30 for MP4, 15 for GIF), never by capture time: frame i starts at `frameTimeUs(i, fps)`; durations sum exactly. `gifDelaysCs(n, fps)` alternates centisecond delays to keep the exact total (30 fps: 3, 4, 3). `stepSchedule(totalSteps, frames)` spreads sim steps over the frames for a steady compression (frame 0 is the start, the last frame lands on the end).
+- MP4: WebCodecs `VideoEncoder` plus Mediabunny (`EncodedVideoPacketSource('avc')`, `Mp4OutputFormat({ fastStart: 'in-memory' })`, track `frameRate` fixed). `probeMp4(w, h, fps)` returns the first supported of `avcCandidates`: High, Main, Constrained Baseline at the lowest level that fits (`avcLevel`, ITU-T H.264 Table A-1; 1920 x 1080 at 30 fps is level 4.0, `avc1.640028`), all playable by Windows Media Foundation. 4:2:0 output (yuv420p), even sizes (`fitEven`), key frames every 2 s, `avcBitrate` about 0.16 bits per pixel per frame.
+- GIF: gifenc in a module worker. Frames are reduced to RGB565 and stored deflated (CompressionStream); one palette per clip from a histogram of every frame (`ColorHistogram`, rare colors keep a vote), a 65536-entry nearest-color lookup (`buildLut565`), infinite loop. After the first frame only changed pixels are written (`deltaFrame`: unchanged pixels use a reserved transparent index with "do not dispose"), which keeps a 10 s clip at a few MB.
+- Dependencies: `mediabunny` and `gifenc` (pinned). No three, nothing game-specific: captions, fades and what to step live in the game.
+
 ## Not in core yet (planned)
-`input` (pointer and key rebinding, M4), `save` (IndexedDB, fflate, snapshots, M7), `recorder` (WebCodecs MP4 and GIF, M7). The readback ring may move from `harness` to `gpu` when a second user needs it.
+`input` (pointer and key rebinding, M4), `save` (IndexedDB, fflate, snapshots, M7). The readback ring may move from `harness` to `gpu` when a second user needs it.
 
 ## Changelog
 - 1.0.0 (M1 freeze): first frozen API.
+- 1.1.0 (M7): `recorder` added (MP4 through WebCodecs and Mediabunny, GIF through gifenc in a worker, fixed-fps timing helpers).

@@ -14,6 +14,7 @@ import { Button, Chip, Label, Segmented, Tip, cx, inkFlash } from '../kit/kit.ts
 import { ToolDrawing } from '../kit/icons.tsx';
 import { ToyDrawer } from '../../toybox/Drawer.tsx';
 import { StressPanel } from './StressPanel.tsx';
+import { TimelapseControl } from './Timelapse.tsx';
 
 function GuidanceCard() {
   const g = guidance.value;
@@ -112,6 +113,7 @@ function TopRight() {
         </Tip>
       )}
       {mode.value === 'sandbox' && hud.stressOpen.value && <StressPanel />}
+      {mode.value === 'sandbox' && <TimelapseControl label="Sandbox" slug="sandbox" />}
       <div class="bl-pills bl-card bl-paper">
         <Label>Overlays</Label>
         <div class="bl-chips is-wrap">
