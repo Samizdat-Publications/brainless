@@ -25,8 +25,8 @@ describe('quality benchmark', () => {
   });
 
   it('holds the live loop, times frames and releases it', async () => {
-    const dish = { holdLoop: false, scale: 0, held: [] as boolean[], async frames() { this.held.push(this.holdLoop); await new Promise((r) => setTimeout(r, 2)); }, setRenderScale(s: number) { this.scale = s; } };
-    const ms = await runBenchmark(dish, 0.1);
+    const dish = { holdLoop: false, scale: 0, held: [] as boolean[], async frames() { this.held.push(this.holdLoop); const t = performance.now(); while (performance.now() - t < 1) { /* 1 ms of work */ } await Promise.resolve(); }, setRenderScale(s: number) { this.scale = s; } };
+    const ms = await runBenchmark(dish, 0.2);
     expect(ms).not.toBeNull();
     expect(ms!).toBeGreaterThan(0);
     expect(dish.held.every(Boolean)).toBe(true);
