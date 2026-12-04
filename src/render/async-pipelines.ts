@@ -104,9 +104,8 @@ export function frameOrTimeout(ms = 100): Promise<void> {
   return new Promise<void>((resolve) => {
     let done = false;
     let raf = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(timer); resolve(); };
+    const timer = setTimeout(finish, ms);
     raf = requestAnimationFrame(finish);
-    timer = setTimeout(finish, ms);
   });
 }
