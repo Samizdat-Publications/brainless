@@ -15,8 +15,8 @@
 // Tours are plain async functions in TOURS below; a new one (blob) is one more entry.
 process.env.BRAINLESS_HEADED ??= '1';
 process.env.BRAINLESS_VSYNC ??= '1';
-import { build, createServer, preview } from 'vite';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { build, createServer } from 'vite';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -511,8 +511,18 @@ async function startServer() {
   const outDir = resolve('qa/video/.dist');
   log('building the production bundle into qa/video/.dist');
   await build({ logLevel: 'warn', build: { outDir, emptyOutDir: true } });
-  const s = await preview({ build: { outDir }, preview: { port: 5217, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
-  return { url: s.resolvedUrls.local[0].replace(/\/$/, ''), close: () => new Promise((r) => s.httpServer.close(() => r())), kind: 'production build (vite preview)' };
+  // The preview server runs in its own process: in this process the screencast decodes and writes about
+  // 70 JPEG frames a second, and an in-process server then answered page requests too late (Chrome gave up
+  // with ERR_CONNECTION_TIMED_OUT and assets were missing from the footage).
+  const port = 5217;
+  const child = spawn(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'preview', '--outDir', outDir, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) {
+    const ok = await fetch(url).then((r) => r.ok, () => false);
+    if (ok) break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return { url, close: async () => { child.kill(); }, kind: 'production build (vite preview, own process)' };
 }
 
 const tours = (arg('--tours', 'menu,level,sandbox,maplab')).split(',').map((t) => t.trim()).filter(Boolean);
