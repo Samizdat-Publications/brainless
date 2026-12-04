@@ -3,7 +3,7 @@
 // solver pick weights, and the dish size. Positions are dish units (0..1 across the field).
 
 import type { FieldPainter } from '../../core/fields/ops.ts';
-import { MAZE } from '../../data/maze';
+import { MAZE, MAZE_PAD_CORNERS } from '../../data/maze';
 import { TOKYO, tokyoMaskPainters } from '../../data/tokyo';
 import { mazeInoculumPoints } from './maze-geom.ts';
 import type { Inoculum } from './sim.ts';
@@ -44,7 +44,9 @@ function mazeLayout(o: Record<string, unknown>): Layout {
       laterFood.push({ x, y, radius: r, P: P / discs, C: C / discs, weight: 1 });
     }
   }
-  return { id: MAZE.id, dishMm: MAZE.dishMm, painters: MAZE.paint as unknown as FieldPainter[], food: [], laterFood };
+  // The block wells get rounded corners (MAZE_PAD_CORNERS), so no straight-edged patch of plasmodium.
+  const corners = MAZE_PAD_CORNERS.map((polygon) => ({ channel: 'barrier', shape: { polygon }, value: 1, mode: 'max' }) as unknown as FieldPainter);
+  return { id: MAZE.id, dishMm: MAZE.dishMm, painters: [...(MAZE.paint as unknown as FieldPainter[]), ...corners], food: [], laterFood };
 }
 
 /** Tokyo: the water mask painted into light (strength `light`, default 1), 36 oats, the hub bigger and weighted. */

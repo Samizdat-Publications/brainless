@@ -50,7 +50,7 @@ struct Layout {
   oDep: u32, oCount: u32, oColonyGrid: u32, oFoodGrid: u32,
   stamp: f32, thickScale: f32, trailScale: f32, trailToDensity: f32,
   oFlux: u32, oAccA: u32, oAccB: u32, oSolver: u32,
-  solverStamp: f32, oSolverKeep: u32, oFoodBal: u32, padO: u32,
+  solverStamp: f32, oSolverKeep: u32, oFoodBal: u32, solverFirst: f32,
 };
 const S_STEP = ${S_STEP}u;
 const S_ALIVE = ${S_ALIVE}u;
@@ -65,6 +65,12 @@ const LIGHT_FX = ${LIGHT_FX}.0;
 const MOVE_FX = ${MOVE_FX}.0;
 const FX = ${FX}.0;
 ${PARAMS_WGSL}
+// Consolidation eases in over solverRamp steps from the first solve (L.solverFirst), so tubes the solver
+// finds weak retract over hours instead of in one jump (O7). 0 = full strength at once.
+fn solverRamp(ramp: f32, step: f32) -> f32 {
+  if (ramp <= 0.0 || L.solverFirst <= 0.0) { return 1.0; }
+  return clamp((step - L.solverFirst) / ramp, 0.0, 1.0);
+}
 fn pcg(v: u32) -> u32 {
   let s = v * 747796405u + 2891336453u;
   let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
@@ -346,7 +352,7 @@ fn agentStep(i: u32, step: u32) -> u32 {
       let sv = F[L.oSolverKeep + cell(np, 2u)];
       if (sv > 0.0 && colC > 0.0 && colC < L.solverStamp && fid == 0u) {
         let lo = max(P(lane, P_solverLo), 1e-4);
-        pdie = pdie + P(lane, P_solverKill) * (1.0 - front) * clamp(1.0 - sv / lo, 0.0, 1.0);
+        pdie = pdie + P(lane, P_solverKill) * (1.0 - front) * clamp(1.0 - sv / lo, 0.0, 1.0) * solverRamp(P(lane, P_solverRamp), f32(step));
       }
     }
     let fed = exp(-colony[cb + 8u] / max(1.0, P(lane, P_exploreHours) * 3600.0));
@@ -489,7 +495,7 @@ fn guideFromFlow(x: i32, y: i32, i: u32, occ: u32) {
   }
   // guideSource 2: blend the consolidation solver's conductivity (0..1, written by the Consolidator) into the target.
   if (u32(prm[P_guideSource] + 0.5) == 2u && L.solverStamp > 0.0) {
-    m = mix(m, F[L.oSolver + i], prm[P_solverWeight]);
+    m = mix(m, F[L.oSolver + i], prm[P_solverWeight] * solverRamp(prm[P_solverRamp], f32(atomicLoad(&S[S_STEP]))));
   }
   F[L.oGuide + i] = mix(F[L.oGuide + i], m, prm[P_guideEase]);
 }

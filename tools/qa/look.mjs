@@ -8,7 +8,7 @@
 //          {"fruitClear":true} | {"micro":{"phase":rad}} (M7 microscope on the thickest tube) | {"microPhase":rad} | {"microExit":{}}
 // Also exported as runLook() for qa:shots.
 import { createServer } from 'vite';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { launchChrome, openPage } from './browser.mjs';
 
@@ -45,12 +45,13 @@ export async function withLook(query, fn, opts = {}) {
  */
 export async function settlePipelines(page) {
   await page.evaluate(async () => {
-    const L = window.__LOOK__; const t0 = performance.now(); let calm = 0;
+    const L = window.__LOOK__; const t0 = performance.now(); let calm = 0; const was = L.paused; L.paused = true;
     while (performance.now() - t0 < 30000 && calm < 4) {
       await L.frames(1);
       await new Promise((r) => setTimeout(r, 30));
       calm = (L.pipelines?.pending() ?? 0) === 0 ? calm + 1 : 0;
     }
+    L.paused = was;
   });
 }
 
@@ -104,7 +105,8 @@ export async function runActions(page, actions, log = console.log) {
 
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
   const query = process.argv[2] ?? '';
-  const actions = JSON.parse(process.argv[3] ?? '[{"frames":30},{"shot":"qa/shots/dev/look.png"}]');
+  const actArg = process.argv[3]?.startsWith('@') ? readFileSync(process.argv[3].slice(1), 'utf8') : process.argv[3];
+  const actions = JSON.parse(actArg ??'[{"frames":30},{"shot":"qa/shots/dev/look.png"}]');
   const res = await withLook(query, async (page, errors) => {
     const r = await runActions(page, actions);
     r.consoleErrors = errors.slice(0, 10);

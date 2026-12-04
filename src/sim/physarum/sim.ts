@@ -273,6 +273,8 @@ export class PhysarumSim {
   private dyeT: DyeTracer | null = null;
   /** Step index of the readback the uploaded solver field came from (0 = none yet; gates guideSource 2). */
   private solverStamp = 0;
+  /** Step of the first consolidation readback (the solver ramp counts from it; 0 = none yet). */
+  private solverFirst = 0;
   /** Thickness reductions by block size and pooling (each keeps its buffer, so readbacks of different sizes coexist). */
   private readonly thickDowns = new Map<string, { k: number; useMax: boolean; w: number; buf: GPUBuffer; staging: GPUBuffer; ubuf: GPUBuffer; bg: GPUBindGroup }>();
   private thickPipe: GPUComputePipeline | null = null;
@@ -381,7 +383,7 @@ export class PhysarumSim {
     u[16] = o('humidity'); u[17] = o('temperature'); u[18] = o('colonized');
     u[20] = o('dep'); u[21] = o('count'); u[22] = o('colonyGrid'); u[23] = o('foodGrid');
     u[28] = o('flux'); u[29] = o('accA'); u[30] = o('accB'); u[31] = o('solver');
-    f[32] = this.solverStamp; u[33] = o('solverKeep'); u[34] = this.foodBalOffset;
+    f[32] = this.solverStamp; u[33] = o('solverKeep'); u[34] = this.foodBalOffset; f[35] = this.solverFirst;
     const p0 = this.params[0]!;
     f[24] = stamp; f[25] = 1.5 / Math.max(1, p0.cellCap); f[26] = 0.05; f[27] = p0.trailDecay / Math.max(1e-6, p0.deposit * 0.6);
     this.device.queue.writeBuffer(this.layoutBuf, 0, b);
@@ -958,6 +960,7 @@ export class PhysarumSim {
     this.fields.upload('solver', grid);
     this.fields.upload('solverKeep', keep);
     this.solverStamp = Math.max(1, stamp);
+    if (this.solverFirst <= 0) this.solverFirst = this.solverStamp;
     this.writeLayout();
   }
 

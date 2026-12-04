@@ -164,6 +164,7 @@ export const PARAM_DEFS = [
   { key: 'solverWeight', value: 0.7, min: 0, max: 1, step: 0.05, group: 'guide', gpu: true, note: 'guideSource 2: G target = mix(flow G, solver conductivity, solverWeight)' },
   { key: 'solverKill', value: 0.04, min: 0, max: 1, step: 0.005, group: 'guide', gpu: true, note: 'extra death chance per check behind the front, off food, on agar the last consolidation saw where solver conductivity is below solverLo (scaled by how far below)' },
   { key: 'solverLo', value: 0.15, min: 0.001, max: 1, step: 0.01, group: 'guide', gpu: true, note: 'solver conductivity (0..1 of the strongest tube) under which solverKill applies' },
+  { key: 'solverRamp', value: 0, min: 0, max: 20000, step: 50, group: 'guide', gpu: true, note: 'steps over which solverWeight and solverKill ease in from the first consolidation (0 = at once): weak tubes retract over hours, not in one jump' },
   // mass budget
   { key: 'eatRate', value: 5e-05, min: 0, max: 0.05, step: 0.0005, group: 'mass', gpu: false, note: 'nutrient units taken per agent step on food' },
   { key: 'massPerNutrient', value: 200, min: 10, max: 20000, group: 'mass', gpu: false, note: 'agents of budget per nutrient unit' },
