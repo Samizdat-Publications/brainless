@@ -83,7 +83,7 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     sheet: uniform(0.0),
     glint: uniform(1.0),
     lampPos: uniform(new THREE.Vector3(-0.9, 1.35, -0.55)),
-    backlight: uniform(0.95),
+    backlight: uniform(1.1),
     time: uniform(0),
     aaOff: uniform(0),
     specAA: uniform(0.0),
@@ -233,10 +233,22 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
 
     // Light box: backlight through agar, then through the gel. Thick tubes go deep orange.
     // Backlit path length is longer (light crosses the whole gel), so absorption is stronger.
-    const Tb = exp(sigma.mul(od).mul(9.0).negate());
-    const back = agarLit.mul(Tb.mul(Tdye).mul(Tdye).mul(Tdye).mul(gelAmt).add(float(1).sub(gelAmt))).mul(U.backlight).mul(U.lightBox);
+    const Tb = exp(sigma.mul(od).mul(7.0).negate());
+    // Stained glass (O4): every bit of gel filters the light lemon at least (a thin film must read when
+    // backlit, not vanish into the white), tube walls bend light away and draw as dark amber outlines
+    // (slope of the gel surface), and the LED panel is brightest under the centre of the dish, falling
+    // off toward the rim, so the plate has depth instead of a flat grey.
+    const slope = length(vec2(dx, dz));
+    const wall = smoothstep(0.12, 0.8, slope).mul(gelAmt);
+    const lemon = mix(vec3(1.0), vec3(1.0, 0.86, 0.42), clamp(gelAmt.mul(1.4), 0.0, 1.0));
+    const plateR = length(vec2(positionWorld.x, positionWorld.z));
+    const plate = float(1).sub(smoothstep(0.06, 0.5, plateR).mul(0.42));
+    const backGel = Tb.mul(Tdye).mul(Tdye).mul(Tdye).mul(lemon).mul(float(1).sub(wall.mul(0.45)));
+    const back = agarLit.mul(mix(vec3(1.0), backGel, gelAmt)).mul(plate).mul(U.backlight).mul(U.lightBox);
     // A soft inner glow in thick gel even under the lamp (subsurface stand-in).
-    const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox)).mul(float(1).sub(inkAmt));
+    const glow = body.mul(opacity).mul(gelAmt).mul(0.09).mul(float(1).sub(U.lightBox)).mul(float(1).sub(inkAmt))
+      // Backlit, the tube cores glow amber (light scattered inside the gel), so the network reads as lit glass.
+      .add(vec3(...lin(0xe79a1c).toArray()).mul(opacity).mul(gelAmt).mul(float(1).sub(wall)).mul(0.22).mul(U.lightBox).mul(U.backlight));
 
     // Wet glint: the lamp reflected in the gel's skin. Exponent drops where the normal varies
     // within the pixel footprint so thin ridges do not sparkle.
