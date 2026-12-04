@@ -225,8 +225,8 @@ export class FoodLayer {
     // The rim itself is alpha to coverage over the scene pass's 4x MSAA, so the silhouette is soft, not a
     // hard paper cut-out edge (critic r00).
     const crumbleN = mx_noise_float(vec3(uv().mul(9.0), 2.3)).mul(0.5).add(mx_noise_float(vec3(uv().mul(23.0), 5.1)).mul(0.25)).add(0.5);
-    const crumble = crumbleN.sub(eaten.mul(0.62));
-    const rimCut = float(0.12).add(eaten.mul(0.45));
+    const crumble = crumbleN.sub(eaten.mul(0.42));
+    const rimCut = float(0.12).add(eaten.mul(0.3));
     m.maskNode = alb.a.greaterThan(rimCut).and(crumble.greaterThan(0.18));
     m.opacityNode = smoothstep(0.25, 0.75, alb.a).mul(float(1).sub(eaten.mul(0.25)));
     m.alphaToCoverage = true;
@@ -343,6 +343,8 @@ export class FoodLayer {
         // Contact shadow offset fixed in world space (away from the lamp) whatever the flake's turn.
         const th = o.rotation.y; const c = o.children[0];
         if (c) c.position.set(0.06 * Math.cos(th) - 0.05 * Math.sin(th), 0, 0.06 * Math.sin(th) + 0.05 * Math.cos(th));
+        // The contact shadow thins with the flake: a crumbled husk barely shades the agar.
+        if (c) { const k = 1.14 * (1 - 0.75 * (1 - rem)); c.scale.set(k, 0, k); }
       } else if (kind === 'salt') {
         const r = f.radius * SALT_SCALE * (0.7 + 0.3 * rem);
         o.scale.set(r, r, r);

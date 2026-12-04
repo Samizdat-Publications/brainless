@@ -20,7 +20,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, textureBicubicLevel, uniform, positionWorld, vec2, vec3, vec4, float, exp, mix, smoothstep, clamp,
-  max, min, dot, dFdx, dFdy, sin, length, log2, fwidth, normalize, transformNormalToView, mx_noise_float, mx_worley_noise_vec2, sqrt, pow, cameraPosition,
+  max, min, dot, dFdx, dFdy, sin, length, log2, fwidth, int, floor, fract, normalize, transformNormalToView, mx_noise_float, mx_worley_noise_vec2, sqrt, pow, cameraPosition,
 } from 'three/tsl';
 
 export type UF = THREE.UniformNode<'float', number>;
@@ -164,7 +164,15 @@ export function makeFloor(gelTex: THREE.Texture, fieldSize: number, dyeTex?: THR
     const cov = s.r;
     const slime = s.a;
     const mask = U.levelMask.sample(fuv);
-    const lit = mask.r.mul(U.lightPool);
+    // Light: filtered by hand (smooth bilinear over the mask's texels), so a 512 mask seen at Macro zoom
+    // has a soft edge instead of a staircase of texels.
+    const mSize = vec2(U.levelMask.size(int(0)) as unknown as THREE.Node<'ivec2'>);
+    const mp = fuv.mul(mSize).sub(0.5);
+    const m0 = floor(mp);
+    const mfr = fract(mp);
+    const mw = mfr.mul(mfr).mul(float(3).sub(mfr.mul(2)));
+    const tap = (ox: number, oy: number) => U.levelMask.sample(m0.add(vec2(ox, oy)).add(0.5).div(mSize)).r;
+    const lit = mix(mix(tap(0, 0), tap(1, 0), mw.x), mix(tap(0, 1), tap(1, 1), mw.x), mw.y).mul(U.lightPool);
     const plastic = mask.g;
     const f = frontLayers(fuv);
 
