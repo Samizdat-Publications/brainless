@@ -3,15 +3,13 @@
 Source of truth for where the build stands. Newest entry at the top. Each milestone ends with a CHECKPOINT in the format from `handoff/STUDIO_PIPELINE.md` section 8.
 
 ## Current state
-- **Version 1.0.0** (tag `v1.0.0`): M0 to M9 done. Build, deploy config and a local production preview are ready; nothing is deployed and the repository stays private until Stewart says so.
-- **Play it:** `npm run dev`, open http://127.0.0.1:5199/ ; or the release build: `npm run build` then `npm run preview`, open http://127.0.0.1:5198/ (README has the PowerShell lines).
-- **Blind critics:** Gemini 57.75 (r00) to 58.8 (r02), Claude 49.5 (r00) to 66 (r02); audio fixes after r02 spot-checked on the Sandbox tour (`docs/CRITIC_LOG.md`).
-- **ElevenLabs:** about 81,000 characters left this cycle.
+- **Version 1.0.1** (tag `v1.0.1`): live at https://brainless.stewartgregerson.workers.dev; the repository https://github.com/Samizdat-Publications/brainless is public (both approved by Stewart on 2026-12-04).
+- **Play it locally:** `npm run dev`, open http://127.0.0.1:5199/ ; publish a new version with `npm run deploy` (README has the PowerShell lines).
+- **Blind critics:** Gemini 57.75 (r00) to 58.8 (r02), Claude 49.5 (r00) to 66 (r02); Gemini audio spot checks after the sound fixes: Sandbox 73 with audio 7 (`docs/CRITIC_LOG.md`).
+- **ElevenLabs:** about 80,000 characters left this cycle.
 - **Making of:** https://claude.ai/artifact/JPgL3bQvLR9gC5t44PPyMK
-- **Cash spend to date:** about $7 (Gemini; this run about $3.50: critics r00 to r02 and spot checks, audio checks)
-- **Prepaid credits used:** Meshy 0, ElevenLabs 16,998 (M7)
-- **Fable calls:** M2 1 of 3; M3 0; M4 0; M5 1 of 3; M6 0; M7 0; M8 0; M9 0
-- **Weekly Claude quota:** about 27% at the release (cap 40% for this run, reset 2026-12-10).
+- **Cash spend to date:** about $7.50 (Gemini)
+- **Fable calls:** M2 1 of 3; M5 1 of 3; none since.
 
 ## Standing approvals from Stewart (2026-11-19)
 - The build thread may read `C:\Users\stewa\ClaudeProjects\Noclip\.env` once and copy only the Gemini, Meshy, ElevenLabs and Sketchfab keys into this repo's `.env` (gitignored, never printed).
@@ -28,6 +26,9 @@ Source of truth for where the build stands. Newest entry at the top. Each milest
 | 2026-11-20 | M5 | D6 habituation and transfer by fusion passes 2 to 3 of 5 after two Opus attempts (crossing time set by the first agent across is noisy; harder slowing strands the front) | Fix within the papers' protocol, prototyped in a scratch copy | Agents on repellent act one step in dil (stochastic clock) instead of moving 1/dil as fast, which curled paths and stranded the front; scenario repelSlow 4 and fuseBias 1 (Vogel and Dussutour 2016). D6 15 of 15 in its copy. Patch in docs/evidence/m5 |
 
 ## Log
+
+### 2026-12-04: 1.0.1 released publicly
+Stewart approved the public deploy and the public repository and confirmed the remaining M9 answers (rain re-take wanted; organism sound off by default, level 5's wall choice dropped and the Blob defaults all fine; his ElevenLabs licence covers a public release). Done: a new rain take (three ElevenLabs candidates, chosen by a Gemini listening check; any rain normalized to -20 LUFS sizzled, so it sits at -26 LUFS under the room tone), an "Enter the lab" button at the end of the first loading screen so music and the welcome line start with the menu (sound began 9 s into the menu tour instead of 29 s), and a release build that ships the game only. Gemini spot checks: Sandbox 73 (audio 7), menu 64. Gates on v1.0.1: tsc, eslint, vitest 505/505, lint:text, build; gitleaks over all history and a search for the four API keys found nothing. Deployed with `npm run deploy` to https://brainless.stewartgregerson.workers.dev (live smoke test: menu, Sandbox, no console errors; the debug page is not served), then the repository was made public with the live site as its homepage.
 
 ### 2026-12-04: CHECKPOINT M9: Ship (v1.0.0)
 ```

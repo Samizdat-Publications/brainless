@@ -2,8 +2,8 @@
   "name": "BRAINLESS",
   "repo": "brainless",
   "pitch": "It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.",
-  "status": "complete",
-  "version": "1.0.0",
+  "status": "released",
+  "version": "1.0.1",
   "kind": "game",
   "started": "2026-11-19",
   "updated": "2026-12-04",
@@ -18,7 +18,7 @@
   ],
   "models": [],
   "links": {
-    "play": "",
+    "play": "https://brainless.stewartgregerson.workers.dev",
     "landing": "",
     "devlog": ""
   },

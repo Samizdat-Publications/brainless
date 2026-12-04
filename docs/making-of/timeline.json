@@ -3,7 +3,7 @@
  "pitch": "It has no brain. It just redesigned Tokyo's rail network. A scientifically faithful slime mold lab game for the web.",
  "credit": "Designed and directed by Stewart Gregerson. Built with Claude Opus 5.5, with Fable 5.2 consults and Sonnet 5.5 helpers.",
  "updated": "2026-12-04",
- "status": "Version 1.0.0 is finished: nine experiments, Map Lab, Beat the Mold, The Blob and the Sandbox, every science detector passing, judged round after round by two blind critics. The release build is ready; putting it online waits for a yes.",
+ "status": "Released: version 1.0.1 is live at brainless.stewartgregerson.workers.dev and the code is public on GitHub. Nine experiments, Map Lab, Beat the Mold, The Blob and the Sandbox, every science detector passing, judged by two blind critics.",
  "milestones": [
   {
    "id": "M0",
@@ -161,12 +161,12 @@
   {
    "id": "m9",
    "date": "2026-12-04",
-   "title": "M9: Version 1.0.0",
+   "title": "M9: Version 1.0, released",
    "summary": "The release: a README anyone can follow, a changelog, a 30-second trailer cut from real play, a production build that runs from a local preview, and a deploy configuration that waits for the go-ahead.",
    "bullets": [
     "Release checks on the tagged commit: type checks, lint, 505 unit tests and the text rule pass; every science detector passes at least 4 of 5 seeds, D1 to D12, plus the variants behind the player choices.",
     "The trailer was cut from the release footage with FFmpeg and the game's own menu theme; browsers without WebGPU now see a styled page that plays it.",
-    "Nothing is deployed and the repository stays private: the static build and its Cloudflare configuration are ready for whenever the answer is yes."
+    "Released the same day as 1.0.1: a new rain recording chosen by a listening check, an \"Enter the lab\" button so the music starts with the menu, the game live at brainless.stewartgregerson.workers.dev and the code public on GitHub."
    ],
    "images": [
     [
