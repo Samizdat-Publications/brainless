@@ -376,6 +376,8 @@ function returnCue(dormant: boolean): void {
 let replay: { store: KeyframeStore; res: CatchUpResult } | null = null;
 let tl: { l: Look; player: TimelapsePlayer; t: number; dur: number; easing: boolean; paused: boolean; done: () => void } | null = null;
 const EASE_S = 1.6;
+/** True while exportAwayVideo drives its own playback (the on-screen one holds). */
+let exporting = false;
 
 /** Time-lapse length in real seconds: 10 to 18 s, longer for longer absences. */
 export function timelapseSeconds(simSpan: number): number { return Math.max(10, Math.min(18, 8 + 1.5 * (simSpan / 86400))); }
@@ -415,7 +417,7 @@ function finishTimelapse(): void {
 }
 
 onDishFrame((l, dt) => {
-  if (!tl || l !== tl.l) return;
+  if (!tl || l !== tl.l || exporting) return;
   if (!tl.paused) tl.t += dt;
   if (!tl.easing) {
     tl.player.setTime(tl.t / tl.dur);
@@ -479,6 +481,7 @@ export async function exportAwayVideo(prefer: TimelapseFormat = 'mp4'): Promise<
   bl.busy.value = 'Writing the time-lapse';
   // The playback on screen (if any) holds while the export draws its own frames.
   const playing = tl;
+  exporting = true;
   if (playing) { playing.paused = true; playing.player.detach(); }
   const player = new TimelapsePlayer(l, replay.store);
   try {
@@ -513,6 +516,7 @@ export async function exportAwayVideo(prefer: TimelapseFormat = 'mp4'): Promise<
     return null;
   } finally {
     player.destroy();
+    exporting = false;
     if (playing && tl === playing) { playing.player.attach(); playing.paused = false; }
     bl.busy.value = null;
     if (!tl) bl.phase.value = wasPhase === 'away' ? 'live' : wasPhase;
